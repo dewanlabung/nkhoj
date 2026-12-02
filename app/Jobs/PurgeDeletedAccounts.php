@@ -13,6 +13,9 @@ class PurgeDeletedAccounts implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    /** Run on the account queue for isolation */
+    public string $queue = 'account';
+
     public function handle(): void
     {
         User::whereNotNull('deletion_requested_at')
