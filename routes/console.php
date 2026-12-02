@@ -37,7 +37,26 @@ Schedule::command('bans:delete-expired')->daily();
 // Purge expired OTP verification codes
 Schedule::command('otp:delete-expired')->hourly();
 
-// ── Schedule monitoring ─────────────────────────────────────────────────────
+// ── Domain-isolated queue workers (shared hosting friendly) ───────────────
+// Use --stop-when-empty so processes exit and do not stay running.
+// Adjust max-jobs / max-time if your host has strict limits.
+
+Schedule::command('queue:work --queue=blog,default --stop-when-empty --max-jobs=25 --max-time=50')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->name('queue-blog');
+
+Schedule::command('queue:work --queue=qna --stop-when-empty --max-jobs=25 --max-time=50')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->name('queue-qna');
+
+Schedule::command('queue:work --queue=support,account,notifications --stop-when-empty --max-jobs=25 --max-time=50')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->name('queue-other');
+
+// ── Schedule monitoring ─────────────────────────────────────────────────
 // Attach before/after hooks to every scheduled event to record run history.
 app()->booted(function () {
     $schedule = app(\Illuminate\Console\Scheduling\Schedule::class);
