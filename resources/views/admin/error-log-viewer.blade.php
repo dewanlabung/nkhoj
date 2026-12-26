@@ -37,7 +37,7 @@
                         <option value="">-- Select File --</option>
                         @foreach($files as $file)
                         <option value="{{ $file->name }}" {{ $selected === $file->name ? 'selected' : '' }}>
-                            {{ $file->name }} ({{ $file->size }})
+                            {{ $file->name }} ({{ $file->sizeFormatted() }})
                         </option>
                         @endforeach
                     </select>

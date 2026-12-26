@@ -2,7 +2,7 @@
 
 namespace App\Domains\Admin\Http\Controllers;
 
-use Opcodesio\LogViewer\Facades\LogViewer;
+use Opcodes\LogViewer\Facades\LogViewer;
 use Illuminate\Http\Request;
 
 class ErrorLogViewerController extends BaseAdminController
@@ -14,11 +14,11 @@ class ErrorLogViewerController extends BaseAdminController
         try {
             $files = LogViewer::getFiles();
 
-            $selected = $request->query('file', $files->first()?->name ?? null);
-            $level = $request->query('level', 'all');
+            $selected = $request->query('file', $files->sortByLatestFirst()->first()?->name);
+            $level = (string) $request->query('level', 'all');
             $search = $request->query('search', '');
-            $perPage = (int)($request->query('per_page', 50));
-            $page = (int)($request->query('page', 1));
+            $perPage = max(1, min(200, (int) $request->query('per_page', 50)));
+            $page = max(1, (int) $request->query('page', 1));
 
             $logFile = null;
             $logs = [];
@@ -26,10 +26,15 @@ class ErrorLogViewerController extends BaseAdminController
             $pagination = null;
 
             if ($selected) {
-                $logFile = LogViewer::getFile($selected);
+                $logFile = $files->first(fn($f) => $f->name === $selected);
 
                 if ($logFile) {
-                    $logEntries = $logFile->logs();
+                    // Newest entries first, capped so a very large file cannot exhaust memory.
+                    $logEntries = collect($logFile->logs()->reverse()->scan()->get(2000))->map(fn($log) => (object) [
+                        'datetime' => $log->datetime,
+                        'level' => (string) $log->level,
+                        'text' => $log->message ?: (string) $log->getOriginalText(),
+                    ]);
 
                     if ($level && $level !== 'all') {
                         $logEntries = $logEntries->filter(fn($log) => strtolower($log->level) === strtolower($level));
@@ -49,7 +54,7 @@ class ErrorLogViewerController extends BaseAdminController
                     $logs = $logEntries
                         ->slice($offset, $perPage)
                         ->values()
-                        ->toArray();
+                        ->all();
 
                     $pagination = [
                         'total' => $total,
@@ -87,7 +92,7 @@ class ErrorLogViewerController extends BaseAdminController
                 return back()->withError('No file specified');
             }
 
-            $logFile = LogViewer::getFile($file);
+            $logFile = LogViewer::getFiles()->first(fn($f) => $f->name === $file);
 
             if (!$logFile) {
                 return back()->withError('File not found');
@@ -115,7 +120,7 @@ class ErrorLogViewerController extends BaseAdminController
 
         try {
             $file = $request->input('file');
-            $logFile = LogViewer::getFile($file);
+            $logFile = LogViewer::getFiles()->first(fn($f) => $f->name === $file);
 
             if (!$logFile) {
                 return back()->withError('File not found');
