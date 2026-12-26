@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 
 class Post extends Model
 {
@@ -78,6 +80,16 @@ class Post extends Model
         return $query->where('status', 'published')
                      ->whereNotNull('published_at')
                      ->where('published_at', '<=', now());
+    }
+
+    /** For post lists: every column except the (large) article body. */
+    public function scopeWithoutBody($query)
+    {
+        $columns = Cache::rememberForever('posts_list_columns', fn() =>
+            array_values(array_diff(Schema::getColumnListing('posts'), ['body']))
+        );
+
+        return $query->select(array_map(fn($column) => "posts.$column", $columns));
     }
 
     public function scopeFeatured($query)

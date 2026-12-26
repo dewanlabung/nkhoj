@@ -59,6 +59,7 @@ class ContentController extends BaseAdminController
         foreach ($request->input('order', []) as $index => $id) {
             Category::where('id', $id)->update(['sort_order' => $index + 1]);
         }
+        \App\Models\Blog\Category::forgetMenu();
         return response()->json(['ok' => true]);
     }
 

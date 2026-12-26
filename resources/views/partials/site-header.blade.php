@@ -111,7 +111,7 @@
                 @endif
 
                 @if($useFallback)
-                    @foreach((\App\Models\Blog\Category::orderBy('sort_order')->limit(7)->get() ?? collect()) as $cat)
+                    @foreach(\App\Models\Blog\Category::menu()->take(7) as $cat)
                     <a href="/category/{{ $cat->slug }}"
                         class="whitespace-nowrap px-3 py-4 text-sm font-medium font-nepali {{ request()->is('category/'.$cat->slug) ? 'text-brand-600 border-b-2 border-brand-500' : 'text-gray-600 dark:text-gray-300 hover:text-brand-600 border-b-2 border-transparent' }} transition-colors">
                         {{ $cat->name_ne ?? $cat->name_en }}
@@ -163,7 +163,7 @@
                                 .catch(() => { this.loading = false; });
                         }, 200);
                     }
-                }" class="relative">
+                }" class="sm:relative">
                     <button @click="searchOpen = !searchOpen; if(searchOpen) $nextTick(() => $refs.searchInput.focus())"
                         class="w-9 h-9 flex items-center justify-center rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
@@ -171,7 +171,7 @@
                     <div x-show="searchOpen" x-cloak x-transition:enter="transition ease-out duration-150"
                         x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
                         @click.outside="searchOpen = false"
-                        class="absolute right-0 top-11 w-72 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg z-50 overflow-hidden">
+                        class="absolute left-2 right-2 top-full sm:left-auto sm:right-0 sm:top-11 sm:w-72 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg z-50 overflow-hidden">
                         <form action="/search" method="GET" class="p-3">
                             <input type="text" name="q" x-ref="searchInput" x-model="q" @input="fetchSuggestions()"
                                 @keydown.enter="searchOpen = false"
@@ -192,7 +192,7 @@
                 </div>
                 @auth
                 {{-- Notification bell with dropdown --}}
-                <div class="relative" x-data="{
+                <div class="sm:relative" x-data="{
                     open: false,
                     count: 0,
                     items: [],
@@ -217,7 +217,7 @@
                     </button>
                     {{-- Dropdown panel --}}
                     <div x-show="open" x-cloak x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
-                         class="absolute right-0 top-11 w-[min(20rem,calc(100vw-1rem))] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl z-50 flex flex-col"
+                         class="absolute left-2 right-2 top-full sm:left-auto sm:right-0 sm:top-11 sm:w-80 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl z-50 flex flex-col"
                          style="max-height: min(28rem, calc(100dvh - 5rem));">
                         <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex-shrink-0">
                             <span class="text-sm font-bold text-gray-900 dark:text-white">Notifications</span>
@@ -578,7 +578,7 @@
             </a>
             @endif
             @if($useFallback)
-                @foreach((\App\Models\Blog\Category::orderBy('sort_order')->limit(10)->get() ?? collect()) as $cat)
+                @foreach(\App\Models\Blog\Category::menu()->take(10) as $cat)
                 <a href="/category/{{ $cat->slug }}" @click="mobileMenu = false"
                     class="flex items-center justify-between px-5 py-3 text-sm font-medium font-nepali {{ request()->is('category/'.$cat->slug) ? 'text-brand-600 bg-brand-50 dark:bg-brand-900/20' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800' }} transition-colors">
                     {{ $cat->name_ne ?? $cat->name_en }}

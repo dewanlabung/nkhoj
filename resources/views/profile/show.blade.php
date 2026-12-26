@@ -180,7 +180,7 @@ $socialDefs = [
             <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
                 <div class="grid grid-cols-4 gap-2 text-center">
                     <div>
-                        <p class="text-lg font-black text-gray-900 dark:text-white">{{ $user->posts()->published()->count() }}</p>
+                        <p class="text-lg font-black text-gray-900 dark:text-white">{{ $posts->total() }}</p>
                         <p class="text-[11px] text-gray-400 font-nepali">लेखहरू</p>
                     </div>
                     <div x-data="{ c: {{ $followerCount }} }">
@@ -254,7 +254,7 @@ $socialDefs = [
                 <ul class="space-y-1.5">
                     <li class="flex items-center justify-between text-sm">
                         <a href="/profile/{{ $user->username }}" class="text-brand-600 hover:underline font-medium">View all</a>
-                        <span class="text-gray-400 text-xs">({{ $user->posts()->published()->count() }})</span>
+                        <span class="text-gray-400 text-xs">({{ $posts->total() }})</span>
                     </li>
                     @foreach($categoryBreakdown as $cat)
                     <li class="flex items-center justify-between text-sm border-t border-gray-50 dark:border-gray-700 pt-1.5">
@@ -275,7 +275,7 @@ $socialDefs = [
                         <span>blog neighbors</span>
                     </li>
                     <li class="flex items-center gap-2">
-                        <span class="text-gray-400">{{ $user->posts()->published()->count() }}</span>
+                        <span class="text-gray-400">{{ $posts->total() }}</span>
                         <span>posts</span>
                     </li>
                     <li class="flex items-center gap-2">
@@ -463,7 +463,7 @@ $socialDefs = [
                             </div>
                             <div>
                                 <p class="text-xs text-gray-400 mb-0.5">Published Articles</p>
-                                <p class="font-medium text-gray-700 dark:text-gray-300">{{ $user->posts()->published()->count() }}</p>
+                                <p class="font-medium text-gray-700 dark:text-gray-300">{{ $posts->total() }}</p>
                             </div>
                             <div>
                                 <p class="text-xs text-gray-400 mb-0.5">Total Views</p>

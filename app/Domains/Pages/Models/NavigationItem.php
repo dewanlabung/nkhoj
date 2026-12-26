@@ -2,7 +2,9 @@
 
 namespace App\Domains\Pages\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,6 +16,28 @@ class NavigationItem extends Model
     ];
 
     protected $casts = ['is_active' => 'boolean'];
+
+    protected static function booted(): void
+    {
+        static::saved(fn() => self::forgetMenu());
+        static::deleted(fn() => self::forgetMenu());
+    }
+
+    /** Top-level English menu with children, cached because every page shows it. */
+    public static function menu(): Collection
+    {
+        return Cache::remember('menu_navigation', 600, fn() => static::where('is_active', true)
+            ->whereNull('parent_id')
+            ->where('language', 'en')
+            ->orderBy('sort_order')
+            ->with('children')
+            ->get());
+    }
+
+    public static function forgetMenu(): void
+    {
+        Cache::forget('menu_navigation');
+    }
 
     public function children(): HasMany
     {

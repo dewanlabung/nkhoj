@@ -18,6 +18,7 @@ class ProfileController extends Controller
         $user = User::where('username', $username)->firstOrFail();
 
         $posts = $user->posts()
+            ->withoutBody()
             ->with(['category', 'tags'])
             ->published()
             ->latest('published_at')
@@ -41,10 +42,11 @@ class ProfileController extends Controller
 
         $categoryBreakdown = $user->posts()
             ->published()
+            ->selectRaw('category_id, count(*) as total')
+            ->groupBy('category_id')
             ->with('category')
             ->get()
-            ->groupBy('category_id')
-            ->map(fn($g) => ['name' => $g->first()->category?->name_ne ?? $g->first()->category?->name_en ?? 'Uncategorized', 'slug' => $g->first()->category?->slug, 'count' => $g->count()])
+            ->map(fn($row) => ['name' => $row->category?->name_ne ?? $row->category?->name_en ?? 'Uncategorized', 'slug' => $row->category?->slug, 'count' => (int) $row->total])
             ->sortByDesc('count')
             ->values();
 

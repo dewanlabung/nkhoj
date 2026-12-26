@@ -34,7 +34,7 @@ class HomeController extends Controller
     {
         // 3-card hero strip (featured or top 3 by views)
         $heroStrip = Cache::remember('home_hero_strip', 600, fn() =>
-            Post::with(['author', 'category'])->published()
+            Post::withoutBody()->with(['author', 'category'])->published()
                 ->orderByDesc('is_featured')->orderByDesc('view_count')
                 ->limit(3)->get()
         );
@@ -42,18 +42,18 @@ class HomeController extends Controller
         // Editor's pick (next 3 after hero)
         $heroIds     = $heroStrip->pluck('id');
         $editorsPick = Cache::remember('home_editors_pick', 600, fn() =>
-            Post::with(['author', 'category'])->published()
+            Post::withoutBody()->with(['author', 'category'])->published()
                 ->whereNotIn('id', $heroIds)
                 ->orderByDesc('view_count')
                 ->limit(3)->get()
         );
 
-        $posts = Post::with(['author', 'category', 'tags'])->published()
+        $posts = Post::withoutBody()->with(['author', 'category', 'tags'])->published()
                     ->latest('published_at')->paginate(12);
 
         // Fallback sidebar data (used when no matching widget exists)
         $trending   = Cache::remember('home_trending', 600, fn() =>
-            Post::published()->orderByDesc('view_count')->limit(5)->get()
+            Post::withoutBody()->published()->orderByDesc('view_count')->limit(5)->get()
         );
         $categories = Cache::remember('home_categories', 900, fn() =>
             Category::withCount(['posts' => fn($q) => $q->published()])->orderBy('sort_order')->get()
@@ -72,7 +72,7 @@ class HomeController extends Controller
 
         if ($widgetTypes->contains('popular_posts')) {
             $widgetData['popular_posts'] = Cache::remember('widget_popular_posts', 600, fn() =>
-                Post::with(['author','category'])->published()->orderByDesc('view_count')->limit(5)->get()
+                Post::withoutBody()->with(['author','category'])->published()->orderByDesc('view_count')->limit(5)->get()
             );
         }
         if ($widgetTypes->contains('popular_tags')) {
@@ -83,7 +83,7 @@ class HomeController extends Controller
         }
         if ($widgetTypes->contains('recommended_posts')) {
             $widgetData['recommended_posts'] = Cache::remember('widget_recommended_posts', 600, fn() =>
-                Post::with(['author','category'])->published()->latest('published_at')->limit(5)->get()
+                Post::withoutBody()->with(['author','category'])->published()->latest('published_at')->limit(5)->get()
             );
         }
         if ($widgetTypes->contains('voting_poll')) {
@@ -98,13 +98,13 @@ class HomeController extends Controller
         }
         if ($widgetTypes->contains('trending_now')) {
             $widgetData['trending_now'] = Cache::remember('widget_trending_now', 300, fn() =>
-                Post::with(['author','category'])
+                Post::withoutBody()->with(['author','category'])
                     ->published()
                     ->where('published_at', '>=', now()->subHours(24))
                     ->orderByDesc('view_count')
                     ->limit(5)
                     ->get()
-                    ->whenEmpty(fn() => Post::with(['author','category'])->published()->orderByDesc('view_count')->limit(5)->get())
+                    ->whenEmpty(fn() => Post::withoutBody()->with(['author','category'])->published()->orderByDesc('view_count')->limit(5)->get())
             );
         }
         if ($widgetTypes->contains('comment_highlights')) {

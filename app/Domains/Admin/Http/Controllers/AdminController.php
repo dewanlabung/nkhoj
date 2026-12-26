@@ -371,6 +371,7 @@ class AdminController extends Controller
         foreach ($order as $index => $id) {
             Category::where('id', $id)->update(['sort_order' => $index + 1]);
         }
+        \App\Models\Blog\Category::forgetMenu();
         return response()->json(['ok' => true]);
     }
 

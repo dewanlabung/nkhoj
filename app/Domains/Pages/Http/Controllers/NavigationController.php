@@ -136,6 +136,7 @@ class NavigationController extends Controller
         foreach ($order as $i => $id) {
             NavigationItem::where('id', $id)->update(['sort_order' => $i]);
         }
+        NavigationItem::forgetMenu();
         return response()->json(['ok' => true]);
     }
 
