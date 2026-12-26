@@ -26,12 +26,9 @@
             'insertdatetime', 'media', 'table', 'wordcount',
         ],
 
-        toolbar:
-            'undo redo | blocks | bold italic underline strikethrough | ' +
-            'forecolor backcolor | alignleft aligncenter alignright alignjustify | ' +
-            'bullist numlist outdent indent | ' +
-            'link image media table | ' +
-            'removeformat | code fullscreen',
+        convert_urls: @json($convertUrls ?? true),
+
+        toolbar: @json($toolbar ?? 'undo redo | blocks | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link image media table | removeformat | code fullscreen'),
 
         menubar: false,
         branding: false,

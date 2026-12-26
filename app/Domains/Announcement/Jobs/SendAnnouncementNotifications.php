@@ -56,7 +56,7 @@ class SendAnnouncementNotifications implements ShouldQueue
                 'type'       => 'announcement',
                 'data'       => json_encode([
                     'announcement_id' => $a->id,
-                    'message'         => $a->notification_message ?: $a->title ?: $a->message,
+                    'message'         => $a->notification_message ?: $a->title ?: \Illuminate\Support\Str::limit($a->messageText(), 200),
                     'url'             => $a->link_url ?: url('/'),
                 ]),
                 'created_at' => now(),

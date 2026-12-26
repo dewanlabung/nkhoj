@@ -17,13 +17,11 @@
                 @if($a->title)
                     <p class="font-semibold">{{ $a->title }}</p>
                 @endif
-                {{-- Plain text, escaped. Never print raw HTML from the admin form. --}}
-                <p class="text-sm opacity-90 break-words">
-                    {{ $a->message }}
-                    @if($a->link_url)
-                        <a class="underline font-medium" href="{{ $a->link_url }}" rel="noopener">Read more</a>
-                    @endif
-                </p>
+                {{-- messageHtml() strips everything but simple formatting. --}}
+                <div class="ann-body text-sm">{!! $a->messageHtml() !!}</div>
+                @if($a->link_url)
+                    <a class="text-sm underline font-medium" href="{{ $a->link_url }}" rel="noopener">Read more</a>
+                @endif
             </div>
             @if($a->closable)
                 <button type="button" class="js-announcement-close shrink-0 rounded-full p-1 opacity-70 hover:opacity-100"
