@@ -25,7 +25,7 @@ class Otp extends Model
         return !$this->isExpired() && !$this->isVerified() && $this->attempts < 5;
     }
 
-    public function verify(): bool {
+    public function markVerified(): bool {
         if (!$this->isValid()) {
             return false;
         }
@@ -55,7 +55,7 @@ class Otp extends Model
             ->first();
 
         if ($otp && $otp->isValid()) {
-            $otp->verify();
+            $otp->markVerified();
             return $otp;
         }
 

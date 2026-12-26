@@ -34,6 +34,7 @@ return new class extends Migration {
             $table->index(['cuisine_type', 'is_published']);
             $table->index(['meal_type', 'is_published']);
         });
+        }
 
         Schema::create('recipe_likes', function (Blueprint $table) {
             $table->id();

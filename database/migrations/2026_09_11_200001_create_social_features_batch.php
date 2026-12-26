@@ -24,6 +24,7 @@ return new class extends Migration {
             $table->timestamp('ended_at')->nullable();
             $table->timestamps();
         });
+        }
 
         Schema::create('live_stream_messages', function (Blueprint $table) {
             $table->id();

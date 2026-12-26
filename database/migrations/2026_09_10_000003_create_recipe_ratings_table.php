@@ -18,6 +18,7 @@ return new class extends Migration
             $table->timestamps();
             $table->unique(['recipe_id', 'user_id']);
         });
+        }
 
         // Add cached rating columns to recipes
         Schema::table('recipes', function (Blueprint $table) {

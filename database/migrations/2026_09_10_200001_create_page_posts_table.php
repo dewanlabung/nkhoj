@@ -24,6 +24,7 @@ return new class extends Migration {
             $table->unsignedBigInteger('likes_count')->default(0);
             $table->timestamps();
         });
+        }
 
         Schema::create('page_post_likes', function (Blueprint $table) {
             $table->id();

@@ -29,6 +29,7 @@ return new class extends Migration
             $table->index(['notif_type', 'action']);
             $table->index('created_at');
         });
+        }
     }
 
     /**

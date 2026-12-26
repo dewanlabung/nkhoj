@@ -753,10 +753,20 @@ class SettingsController extends BaseAdminController
             PHP_BINARY . ' artisan route:cache',
         ];
 
-        foreach ($commands as $cmd) {
-            exec('cd ' . base_path() . ' && ' . $cmd . ' 2>&1');
+        $failed = [];
+        foreach ($commands as $step => $cmd) {
+            $output = [];
+            $code   = 0;
+            exec('cd ' . base_path() . ' && ' . $cmd . ' 2>&1', $output, $code);
+            if ($code !== 0) {
+                // Full output stays in the server log; the response only names the step.
+                logger()->error('Deploy step failed', ['cmd' => $cmd, 'output' => implode("\n", $output)]);
+                $failed[] = $step + 1;
+            }
         }
 
-        return response('OK', 200);
+        return $failed
+            ? response('Deploy step(s) failed: ' . implode(', ', $failed), 500)
+            : response('OK', 200);
     }
 }

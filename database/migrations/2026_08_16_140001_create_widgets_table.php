@@ -18,6 +18,7 @@ return new class extends Migration {
             $table->json('config')->nullable();   // extra options per type
             $table->timestamps();
         });
+        }
     }
 
     public function down(): void

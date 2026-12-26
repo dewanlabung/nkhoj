@@ -24,6 +24,7 @@ return new class extends Migration
 
         // Seed the five production prompts
         $this->seedPrompts();
+        }
     }
 
     public function down(): void

@@ -15,6 +15,7 @@ return new class extends Migration {
             $table->unsignedBigInteger('views')->default(0);
             $table->unique(['social_page_id', 'date']);
         });
+        }
     }
 
     public function down(): void

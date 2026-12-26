@@ -21,14 +21,14 @@ class CreateNotification implements ShouldQueue
     public int $tries = 3;
     public int $backoff = 10;
 
-    /** Run on the dedicated notifications queue for isolation */
-    public string $queue = 'notifications';
-
     public function __construct(
         public readonly int $userId,
         public readonly string $type,
         public readonly array $data,
-    ) {}
+    ) {
+        // Run on the dedicated notifications queue for isolation
+        $this->onQueue('notifications');
+    }
 
     public function handle(): void
     {

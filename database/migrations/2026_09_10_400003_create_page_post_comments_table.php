@@ -16,6 +16,7 @@ return new class extends Migration
             $table->text('body');
             $table->timestamps();
         });
+        }
 
         Schema::table('page_posts', function (Blueprint $table) {
             $table->unsignedInteger('comments_count')->default(0)->after('likes_count');

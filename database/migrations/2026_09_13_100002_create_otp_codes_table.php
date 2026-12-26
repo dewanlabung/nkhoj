@@ -19,6 +19,7 @@ return new class extends Migration
 
             $table->index(['user_id', 'type']);
         });
+        }
     }
 
     public function down(): void

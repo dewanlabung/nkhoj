@@ -19,6 +19,7 @@ return new class extends Migration
             $table->enum('priority', ['low', 'normal', 'high', 'urgent'])->default('normal');
             $table->timestamps();
         });
+        }
 
         Schema::create('support_replies', function (Blueprint $table) {
             $table->id();

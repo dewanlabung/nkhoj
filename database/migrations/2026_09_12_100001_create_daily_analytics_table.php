@@ -15,6 +15,7 @@ return new class extends Migration
             $table->unsignedBigInteger('unique_visitors')->default(0);
             $table->primary('date');
         });
+        }
     }
 
     public function down(): void

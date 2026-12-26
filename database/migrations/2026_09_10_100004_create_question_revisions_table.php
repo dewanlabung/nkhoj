@@ -16,6 +16,7 @@ return new class extends Migration {
             $table->text('content')->nullable();
             $table->timestamp('created_at')->useCurrent();
         });
+        }
 
         Schema::create('answer_revisions', function (Blueprint $table) {
             $table->id();

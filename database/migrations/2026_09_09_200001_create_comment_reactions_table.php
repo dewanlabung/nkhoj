@@ -19,6 +19,7 @@ return new class extends Migration
             $table->unique(['comment_id', 'user_id']);
             $table->index(['comment_id', 'emoji']);
         });
+        }
     }
 
     public function down(): void

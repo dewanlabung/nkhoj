@@ -20,6 +20,7 @@ return new class extends Migration
             $table->timestamp('last_run_at')->nullable();
             $table->timestamps();
         });
+        }
 
         // Store Gemini API key and AI settings in site_settings (no separate table needed)
     }

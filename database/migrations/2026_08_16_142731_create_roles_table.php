@@ -23,6 +23,7 @@ return new class extends Migration {
             $table->integer('sort_order')->default(0);
             $table->timestamps();
         });
+        }
 
         Schema::table('users', function (Blueprint $table) {
             $table->unsignedInteger('ai_credits_used')->default(0)->after('role');

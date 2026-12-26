@@ -28,6 +28,7 @@ return new class extends Migration {
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
+        }
 
         Schema::create('social_page_followers', function (Blueprint $table) {
             $table->id();

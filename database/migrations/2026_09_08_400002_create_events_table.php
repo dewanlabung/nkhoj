@@ -33,6 +33,7 @@ return new class extends Migration {
             $table->index(['starts_at', 'is_published']);
             $table->index(['category', 'is_published']);
         });
+        }
 
         Schema::create('event_attendees', function (Blueprint $table) {
             $table->id();

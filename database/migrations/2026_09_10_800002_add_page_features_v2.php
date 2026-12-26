@@ -26,6 +26,7 @@ return new class extends Migration
             $table->timestamps();
             $table->unique(['social_page_id', 'blocked_user_id']);
         });
+        }
 
         // Activity log for owner/admin audit trail
         Schema::create('page_activity_logs', function (Blueprint $table) {

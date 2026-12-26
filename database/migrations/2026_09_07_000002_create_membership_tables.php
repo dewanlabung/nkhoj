@@ -27,6 +27,7 @@ return new class extends Migration
             $table->unsignedSmallInteger('sort_order')->default(0);
             $table->timestamps();
         });
+        }
 
         Schema::create('subscriptions', function (Blueprint $table) {
             $table->id();

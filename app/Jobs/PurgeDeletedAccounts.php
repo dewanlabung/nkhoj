@@ -13,8 +13,11 @@ class PurgeDeletedAccounts implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    /** Run on the account queue for isolation */
-    public string $queue = 'account';
+    public function __construct()
+    {
+        // Run on the account queue for isolation
+        $this->onQueue('account');
+    }
 
     public function handle(): void
     {

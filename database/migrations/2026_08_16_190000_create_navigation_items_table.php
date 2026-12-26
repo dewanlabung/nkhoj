@@ -21,6 +21,7 @@ return new class extends Migration {
             $table->string('open_in', 10)->default('_self');
             $table->timestamps();
         });
+        }
     }
 
     public function down(): void

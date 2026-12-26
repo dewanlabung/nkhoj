@@ -19,6 +19,7 @@ return new class extends Migration
             $table->boolean('is_published')->default(true);
             $table->timestamps();
         });
+        }
 
         Schema::table('posts', function (Blueprint $table) {
             $table->foreignId('series_id')->nullable()->after('category_id')

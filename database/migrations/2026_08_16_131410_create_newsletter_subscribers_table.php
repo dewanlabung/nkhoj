@@ -18,6 +18,7 @@ return new class extends Migration
             $table->timestamps();
             $table->index(['email', 'is_active']);
         });
+        }
     }
 
     public function down(): void

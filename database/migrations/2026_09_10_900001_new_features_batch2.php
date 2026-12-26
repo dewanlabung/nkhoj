@@ -18,6 +18,7 @@ return new class extends Migration {
             $table->timestamp('created_at')->useCurrent();
             $table->index(['query', 'created_at']);
         });
+        }
 
         // Sensitive content flag + repost + promoted on posts
         Schema::table('posts', function (Blueprint $table) {

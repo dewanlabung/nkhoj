@@ -26,6 +26,7 @@ return new class extends Migration {
             $table->unsignedBigInteger('best_answer_id')->nullable();
             $table->timestamps();
         });
+        }
 
         Schema::create('answers', function (Blueprint $table) {
             $table->id();

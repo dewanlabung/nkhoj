@@ -18,6 +18,7 @@ return new class extends Migration
             $table->timestamp('created_at')->useCurrent();
             $table->unique(['question_id', 'user_id']);
         });
+        }
 
         Schema::create('answer_votes', function (Blueprint $table) {
             $table->id();

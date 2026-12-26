@@ -28,6 +28,7 @@ return new class extends Migration {
             $table->unsignedInteger('votes_count')->default(0);
             $table->unsignedTinyInteger('sort_order')->default(0);
         });
+        }
 
         // Poll votes
         Schema::create('page_poll_votes', function (Blueprint $table) {

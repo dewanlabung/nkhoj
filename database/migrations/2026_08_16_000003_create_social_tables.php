@@ -16,6 +16,7 @@ return new class extends Migration
             $table->timestamps();
             $table->unique(['follower_id', 'following_id']);
         });
+        }
 
         Schema::create('reactions', function (Blueprint $table) {
             $table->id();

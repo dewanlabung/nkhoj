@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('slug')->nullable();
             $table->timestamps();
         });
+        }
 
         Schema::table('bookmarks', function (Blueprint $table) {
             $table->foreignId('collection_id')->nullable()->constrained('bookmark_collections')->nullOnDelete();

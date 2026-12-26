@@ -18,6 +18,7 @@ return new class extends Migration
             $table->timestamp('expires_at')->nullable();
             $table->timestamps();
         });
+        }
 
         Schema::create('poll_options', function (Blueprint $table) {
             $table->id();

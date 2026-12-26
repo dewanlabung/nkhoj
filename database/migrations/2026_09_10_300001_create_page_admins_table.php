@@ -19,6 +19,7 @@ return new class extends Migration {
 
             $table->unique(['social_page_id', 'user_id']);
         });
+        }
     }
 
     public function down(): void

@@ -15,6 +15,7 @@ return new class extends Migration {
             $table->timestamp('created_at')->useCurrent();
             $table->unique(['question_id', 'user_id']);
         });
+        }
     }
 
     public function down(): void

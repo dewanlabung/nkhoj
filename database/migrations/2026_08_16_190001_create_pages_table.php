@@ -21,6 +21,7 @@ return new class extends Migration {
             $table->string('meta_description')->nullable();
             $table->timestamps();
         });
+        }
     }
 
     public function down(): void

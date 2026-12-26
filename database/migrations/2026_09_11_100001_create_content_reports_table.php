@@ -26,6 +26,7 @@ return new class extends Migration {
             $table->index('status');
             $table->unique(['reporter_id', 'reportable_type', 'reportable_id'], 'unique_report');
         });
+        }
     }
 
     public function down(): void

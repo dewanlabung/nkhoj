@@ -22,6 +22,7 @@ return new class extends Migration {
 
             $table->unique(['reportable_type', 'reportable_id', 'user_id'], 'unique_report_per_user');
         });
+        }
     }
 
     public function down(): void

@@ -23,6 +23,7 @@ return new class extends Migration
             $table->unique(['provider', 'provider_id']);
             $table->index('user_id');
         });
+        }
     }
 
     public function down(): void

@@ -20,6 +20,7 @@ return new class extends Migration
             $table->timestamps();
             $table->index(['user_id', 'expires_at']);
         });
+        }
 
         // ── Story Highlights ──────────────────────────────────
         Schema::create('story_highlights', function (Blueprint $table) {
