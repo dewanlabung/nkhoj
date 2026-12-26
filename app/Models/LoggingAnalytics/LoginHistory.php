@@ -3,6 +3,7 @@
 namespace App\Models\LoggingAnalytics;
 
 use App\Services\GeoIpService;
+use App\Models\UserEngagement\User;
 use Illuminate\Database\Eloquent\Model;
 
 class LoginHistory extends Model

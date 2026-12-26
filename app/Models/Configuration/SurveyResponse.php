@@ -2,6 +2,7 @@
 
 namespace App\Models\Configuration;
 
+use App\Models\UserEngagement\User;
 use Illuminate\Database\Eloquent\Model;
 
 class SurveyResponse extends Model

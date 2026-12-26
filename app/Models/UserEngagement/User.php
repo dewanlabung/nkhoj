@@ -188,7 +188,7 @@ class User extends Authenticatable
 
     public function deviceTokens()
     {
-        return $this->hasMany(\App\Models\Notifications\DeviceToken::class);
+        return $this->hasMany(DeviceToken::class);
     }
 
     public function notificationPreferences()

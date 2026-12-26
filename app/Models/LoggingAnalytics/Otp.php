@@ -2,6 +2,7 @@
 
 namespace App\Models\LoggingAnalytics;
 
+use App\Models\UserEngagement\User;
 use Illuminate\Database\Eloquent\Model;
 
 class Otp extends Model

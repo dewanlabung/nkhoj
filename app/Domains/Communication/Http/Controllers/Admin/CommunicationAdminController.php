@@ -154,7 +154,7 @@ class CommunicationAdminController extends Controller
         ]);
 
         try {
-            $user = \App\Models\User::where('email', $request->recipient_email)->first();
+            $user = \App\Models\UserEngagement\User::where('email', $request->recipient_email)->first();
 
             if (!$user) {
                 return back()->with('error', 'Recipient not found');
