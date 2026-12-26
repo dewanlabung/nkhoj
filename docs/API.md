@@ -14,7 +14,12 @@ single items `{data: {...}}`, errors `{message, errors?}`.
 ## Public reading
 `posts`, `posts/{slug}`, `categories`, `events`, `events/{slug}`, `recipes`, `recipes/{slug}`,
 `questions`, `questions/{slug}`, `pages`, `pages/{slug}`, `pages/{slug}/posts`,
-`stories`, `stories/{id}`, `hashtags`, `hashtags/{slug}`, `search`, `users/{username}`
+`stories`, `stories/{id}`, `hashtags`, `hashtags/{slug}`, `search`, `users/{username}`, `blog`
+
+`GET blog` (optional `?topic={slug}`) is the Hamropatro-style blog hub shown at `/blog`
+on the website: one call returns `data.topics` (the tab bar), `data.active_topic`,
+`data.top_authors`, `data.popular_pages`, `data.trending_tags`, `data.top_stories`,
+`data.picks` and `data.latest` (paginated, same `meta` shape as other lists).
 
 ## Your own content (signed in)
 For `posts`, `events`, `recipes`, `questions`, `pages`, `stories`:
