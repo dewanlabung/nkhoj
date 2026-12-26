@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'left')
 @section('title', $event->title . ' – Nkhoj Events')
 
 @push('head')

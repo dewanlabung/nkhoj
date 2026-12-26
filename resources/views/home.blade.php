@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', 'nkhoj — नेपाली समाचार')
 
 @section('content')

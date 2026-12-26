@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', 'Email Verification')
 
 @section('content')

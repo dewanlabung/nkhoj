@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', 'Edit: ' . $post->title)
 
 @section('content')

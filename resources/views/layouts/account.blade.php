@@ -82,7 +82,7 @@ $__navTitle = match(true) {
     default                                 => 'Home',
 };
 @endphp
-<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
 
     {{-- Mobile hamburger nav (hidden on lg+) --}}
     <div class="lg:hidden mb-4" x-data="{ open: false }">
@@ -272,6 +272,7 @@ $__navTitle = match(true) {
             @endif
             @yield('main')
         </main>
+        <aside class="hidden min-[1100px]:block w-64 flex-shrink-0 space-y-4">@include('shell.right')</aside>
     </div>
 </div>
 

@@ -23,7 +23,7 @@
         @forelse($results as $tag) @include('hashtags._tile') @empty <p class="text-center text-gray-400 py-10">No hashtag matches “{{ $q }}”.</p> @endforelse
 
     @elseif($tab === 'feed')
-        <div class="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
+        <div>
             <div class="space-y-3 min-w-0">
                 @if($posts->total())
                     @include('partials.posts-feed', ['followedTags' => $followed])
@@ -32,19 +32,11 @@
                     <p class="text-center text-gray-400 py-10">Nothing here yet. <a href="/hashtags?tab=discover" class="text-brand-600 font-semibold">Find hashtags to follow</a>.</p>
                 @endif
             </div>
-            <aside class="hidden lg:block {{ $box }}">
-                <div class="flex justify-between text-sm mb-2"><h2 class="font-bold text-gray-900 dark:text-white">Hashtags you follow</h2><a href="/hashtags?tab=following" class="text-brand-600 font-semibold">Manage</a></div>
-                @forelse(\App\Models\Blog\Tag::whereIn('id', $followed)->orderBy('name_en')->get() as $item)
-                <a href="/hashtags/{{ $item->slug }}" class="block py-1.5 text-sm text-gray-600 dark:text-gray-300 truncate">#{{ $item->name }}</a>
-                @empty
-                <p class="text-xs text-gray-400">None yet.</p>
-                @endforelse
-            </aside>
         </div>
 
     @elseif($tab === 'following')
         <p class="text-xs text-gray-400 text-right">{{ count($followed) }} / {{ $settings['limit'] }}</p>
-        <div class="grid md:grid-cols-2 gap-2">
+        <div class="space-y-2">
         @forelse($mine as $tag)
         <div class="flex items-center gap-2 min-w-0">
             <div class="flex-1 min-w-0">@include('hashtags._tile')</div>
@@ -55,7 +47,7 @@
             @endif
         </div>
         @empty
-        <p class="md:col-span-2 text-center text-gray-400 py-8">You are not following any hashtags yet.</p>
+        <p class="text-center text-gray-400 py-8">You are not following any hashtags yet.</p>
         @endforelse
         </div>
 
@@ -89,7 +81,7 @@
         @forelse($lists as $title => $list)
         <section class="space-y-2">
             <h2 class="text-sm font-bold text-gray-500 uppercase tracking-widest">{{ $title }}</h2>
-            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">@foreach($list as $tag) @include('hashtags._tile') @endforeach</div>
+            <div class="grid sm:grid-cols-2 xl:grid-cols-2 gap-2">@foreach($list as $tag) @include('hashtags._tile') @endforeach</div>
         </section>
         @empty
         <p class="text-center text-gray-400 py-10">No hashtags to discover yet. Add #words to your posts.</p>

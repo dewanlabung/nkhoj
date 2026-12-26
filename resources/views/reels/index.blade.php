@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', 'Reels — नखोज')
 @section('content')
 <div class="flex items-center justify-between mb-4">

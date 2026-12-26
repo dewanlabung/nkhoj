@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'left')
 @php
     $__seo = app(\App\Services\SeoHelper::class);
     $__topicName = $topic->displayName();

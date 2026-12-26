@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 
 @section('title', 'Page Settings — ' . $page->name)
 @php $pageCategories = $page->categories ?? []; @endphp

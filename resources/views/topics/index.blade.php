@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'left')
 @section('title', 'Topics')
 @section('description', 'Browse posts by topic and follow what you like.')
 

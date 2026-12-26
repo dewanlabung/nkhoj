@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'left')
 @section('title', 'Questions & Answers')
 
 @section('content')

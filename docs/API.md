@@ -1,0 +1,44 @@
+# NKHOJ app API (v1)
+
+Base: `https://<site>/api/v1/`. Send `Accept: application/json`. Sign in with
+`POST auth/token` (`email`, `password`, `device_name`) and send
+`Authorization: Bearer <token>`. Writing needs a token with `write` access (the default).
+
+Lists return `{data: [...], meta: {current_page, last_page, per_page, total}}`,
+single items `{data: {...}}`, errors `{message, errors?}`.
+
+## Accounts
+`POST auth/register`, `POST auth/token`, `DELETE auth/token`, `GET auth/me`,
+`POST auth/forgot-password` (`login`), `GET|PATCH account/me`, `PATCH account/password`, `POST account/avatar`
+
+## Public reading
+`posts`, `posts/{slug}`, `categories`, `events`, `events/{slug}`, `recipes`, `recipes/{slug}`,
+`questions`, `questions/{slug}`, `pages`, `pages/{slug}`, `pages/{slug}/posts`,
+`stories`, `stories/{id}`, `hashtags`, `hashtags/{slug}`, `search`, `users/{username}`
+
+## Your own content (signed in)
+For `posts`, `events`, `recipes`, `questions`, `pages`, `stories`:
+
+| Call | Does |
+|---|---|
+| `GET me/{type}` | your items, drafts included |
+| `GET me/{type}/{id}` | one item, for an edit screen |
+| `POST {type}` | create |
+| `PATCH {type}/{id}` | change only the fields sent |
+| `DELETE {type}/{id}` | delete |
+
+To upload a new photo while editing, send the same fields as multipart `POST {type}/{id}`
+(PHP does not read files from PATCH).
+
+| Type | Required to create | Optional |
+|---|---|---|
+| posts | title, category_id | body, excerpt, tags (comma list), status (published, draft), thumbnail |
+| events | title, event_type (in-person, online, hybrid), starts_at | ends_at, description, category, venue, location, organizer, registration_url, ticket_price, thumbnail |
+| recipes | title, difficulty (easy, medium, hard) | description, cuisine_type, meal_type, prep_time, cook_time, servings, ingredients[], steps[], thumbnail |
+| questions | title | content, category_id, is_anonymous |
+| pages | name | username, page_type, bio, website, email, phone, location, avatar, cover |
+| stories | media (file) or post_id | caption (the only field that can be edited) |
+
+Also: `POST questions/{id}/answers` (`content`, `is_anonymous`), `PATCH|DELETE answers/{id}`,
+`POST pages/{id}/posts` (`body`, `image`, `video_url`), `DELETE page-posts/{id}`,
+`GET hashtags-feed`, `POST hashtags/{id}/follow`.

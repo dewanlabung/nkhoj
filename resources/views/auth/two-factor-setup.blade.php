@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', 'Set Up Two-Factor Authentication — nkhoj')
 
 @section('content')

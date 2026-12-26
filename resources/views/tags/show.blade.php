@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'left')
 @php $__seo = app(\App\Services\SeoHelper::class); @endphp
 @section('title', $__seo->title('tag', ['tag' => $tag->name_en]))
 @section('description', $__seo->description('tag', ['tag' => $tag->name_en]))

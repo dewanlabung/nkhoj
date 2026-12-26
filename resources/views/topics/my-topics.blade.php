@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'left')
 @section('title', 'My Topics')
 @section('description', 'One feed of every topic you follow.')
 

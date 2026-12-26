@@ -53,7 +53,7 @@ class AuthController extends Controller
             return response()->json(['error' => 'Account suspended'], 403);
         }
 
-        $token = $user->createToken($data['device_name'], $data['scopes'] ?? ['read']);
+        $token = $user->createToken($data['device_name'], $data['scopes'] ?? ['read', 'write']);
 
         return response()->json([
             'token'      => $token->plainTextToken,

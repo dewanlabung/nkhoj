@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'left')
 @php
     $__seo = app(\App\Services\SeoHelper::class);
     $__postTitle = $post->seo_title ?: $__seo->title('post', [
