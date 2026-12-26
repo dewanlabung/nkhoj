@@ -13,6 +13,8 @@ use App\Models\Blog\Post;
 use App\Models\QnA\Question;
 use App\Models\Blog\Tag;
 use App\Domains\Blog\Models\RecipeCategory;
+use App\Domains\Events\Models\Event;
+use App\Domains\Events\Models\EventCategory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -70,6 +72,41 @@ class ContentController extends BaseAdminController
         $post = Post::findOrFail($id);
         $post->update(['is_pro' => !$post->is_pro]);
         return back()->with('success', $post->is_pro ? 'Post marked as Pro.' : 'Pro restriction removed.');
+    }
+
+    // ── Events ─────────────────────────────────────────────────
+
+    public function events(Request $request)
+    {
+        $this->requireAdmin();
+        $query = Event::with('organizer');
+        if ($request->filled('q')) $query->where('title', 'like', '%' . $request->q . '%');
+        return view('admin.events', [
+            'events' => $query->latest('starts_at')->paginate(20)->withQueryString(),
+        ]);
+    }
+
+    public function toggleEventPublished(int $id)
+    {
+        $this->requireAdmin();
+        $event = Event::findOrFail($id);
+        $event->update(['is_published' => !$event->is_published]);
+        return back()->with('success', $event->is_published ? 'Event published.' : 'Event unpublished.');
+    }
+
+    public function toggleEventFeatured(int $id)
+    {
+        $this->requireAdmin();
+        $event = Event::findOrFail($id);
+        $event->update(['is_featured' => !$event->is_featured]);
+        return back()->with('success', $event->is_featured ? 'Event featured.' : 'Event unfeatured.');
+    }
+
+    public function deleteEvent(int $id)
+    {
+        $this->requireAdmin();
+        Event::findOrFail($id)->delete();
+        return back()->with('success', 'Event deleted.');
     }
 
     public function bulkPostAction(Request $request)
@@ -208,6 +245,65 @@ class ContentController extends BaseAdminController
         $this->requireAdmin();
         RecipeCategory::findOrFail($id)->delete();
         return back()->with('success', 'Recipe category deleted.');
+    }
+
+    // ── Event Categories ─────────────────────────────────────────
+
+    public function eventCategories()
+    {
+        $this->requireAdmin();
+        return view('admin.event-categories', [
+            'categories' => EventCategory::orderBy('sort_order')->get(),
+        ]);
+    }
+
+    public function storeEventCategory(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'name' => 'required|string|max:100|unique:event_categories,name',
+            'icon' => 'nullable|string|max:10',
+        ]);
+        $max = EventCategory::max('sort_order') ?? 0;
+        EventCategory::create([
+            'name'       => $data['name'],
+            'slug'       => Str::slug($data['name']),
+            'icon'       => $data['icon'] ?? null,
+            'sort_order' => $max + 1,
+            'is_active'  => true,
+        ]);
+        return back()->with('success', 'Event category added.');
+    }
+
+    public function updateEventCategory(Request $request, int $id)
+    {
+        $this->requireAdmin();
+        $category = EventCategory::findOrFail($id);
+        $data = $request->validate([
+            'name' => 'required|string|max:100|unique:event_categories,name,' . $category->id,
+            'icon' => 'nullable|string|max:10',
+        ]);
+        $category->update([
+            'name' => $data['name'],
+            'slug' => Str::slug($data['name']),
+            'icon' => $data['icon'] ?? null,
+        ]);
+        return back()->with('success', 'Event category updated.');
+    }
+
+    public function toggleEventCategory(int $id)
+    {
+        $this->requireAdmin();
+        $category = EventCategory::findOrFail($id);
+        $category->update(['is_active' => !$category->is_active]);
+        return back()->with('success', $category->is_active ? 'Event category enabled.' : 'Event category disabled.');
+    }
+
+    public function deleteEventCategory(int $id)
+    {
+        $this->requireAdmin();
+        EventCategory::findOrFail($id)->delete();
+        return back()->with('success', 'Event category deleted.');
     }
 
     // ── Media ──────────────────────────────────────────────────

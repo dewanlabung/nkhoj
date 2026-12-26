@@ -21,13 +21,17 @@ class TrendingController extends Controller
         return $this->getTrending();
     }
 
-    public static function getTrending(int $limit = 15): \Illuminate\Support\Collection
+    /** Site-wide by default; pass a post_format (e.g. 'recipe') to scope trending hashtags to one content type. */
+    public static function getTrending(int $limit = 15, ?string $postFormat = null): \Illuminate\Support\Collection
     {
-        return Cache::remember('trending_topics', 600, function () use ($limit) {
+        $cacheKey = $postFormat ? "trending_topics_{$postFormat}" : 'trending_topics';
+
+        return Cache::remember($cacheKey, 600, function () use ($limit, $postFormat) {
             return DB::table('tags')
                 ->join('post_tag', 'tags.id', '=', 'post_tag.tag_id')
                 ->join('posts', 'post_tag.post_id', '=', 'posts.id')
                 ->where('posts.created_at', '>=', now()->subHours(24))
+                ->when($postFormat, fn ($q) => $q->where('posts.post_format', $postFormat))
                 ->select('tags.id', 'tags.slug', 'tags.name_en', DB::raw('COUNT(post_tag.post_id) as post_count'))
                 ->groupBy('tags.id', 'tags.slug', 'tags.name_en')
                 ->orderByDesc('post_count')

@@ -33,8 +33,8 @@
                     <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Category</label>
                     <select name="category" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
                         <option value="">Select category</option>
-                        @foreach(['Music','Technology','Sports','Arts','Food','Business','Education','Health','Community','Travel','Fashion','Film'] as $cat)
-                            <option value="{{ $cat }}" {{ old('category') === $cat ? 'selected' : '' }}>{{ $cat }}</option>
+                        @foreach($categories as $cat)
+                            <option value="{{ $cat->name }}" {{ old('category') === $cat->name ? 'selected' : '' }}>{{ $cat->icon }} {{ $cat->name }}</option>
                         @endforeach
                     </select>
                 </div>

@@ -98,12 +98,9 @@ class DashboardController extends Controller
         $allTags     = Tag::orderBy('name_en')->get();
         $topicRequirement = $this->topics->settings()['timeline_requirement'];
         $postFormat  = request('format', 'article');
-        $validFormats = ['article','sorted_list','table_of_contents','trivia_quiz','personality_quiz','poll','recipe','event'];
+        $validFormats = ['article','sorted_list','table_of_contents','trivia_quiz','personality_quiz','poll','recipe'];
         if (!in_array($postFormat, $validFormats)) $postFormat = 'article';
 
-        if ($postFormat === 'event') {
-            return view('dashboard.create-event', compact('categories', 'allTags'));
-        }
         if ($postFormat === 'recipe') {
             $recipeCategories = RecipeCategory::active()->get();
             return view('dashboard.create-recipe', compact('categories', 'allTags', 'recipeCategories'));
@@ -116,7 +113,6 @@ class DashboardController extends Controller
 
     public function store(Request $request)
     {
-        $isEvent  = $request->input('post_format') === 'event';
         $isRecipe = $request->input('post_format') === 'recipe';
 
         $rules = [
@@ -138,27 +134,6 @@ class DashboardController extends Controller
             'article_faq_q'   => 'nullable|array',
             'article_faq_a'   => 'nullable|array',
         ];
-
-        if ($isEvent) {
-            $rules = array_merge($rules, [
-                'event_start_at'          => 'nullable|date',
-                'event_end_at'            => 'nullable|date',
-                'event_organizer'         => 'nullable|string|max:200',
-                'event_venue'             => 'nullable|string|max:200',
-                'event_address'           => 'nullable|string',
-                'event_lat'               => 'nullable|numeric',
-                'event_lng'               => 'nullable|numeric',
-                'event_registration_type' => 'nullable|string|max:50',
-                'event_schedule'          => 'nullable|array',
-                'event_schedule.*'        => 'nullable|string',
-                'event_highlights'        => 'nullable|array',
-                'event_highlights.*'      => 'nullable|string',
-                'event_speakers'          => 'nullable|array',
-                'event_speakers.*'        => 'nullable|string',
-                'event_faq_q'             => 'nullable|array',
-                'event_faq_a'             => 'nullable|array',
-            ]);
-        }
 
         if ($isRecipe) {
             $rules = array_merge($rules, [
@@ -222,31 +197,6 @@ class DashboardController extends Controller
             'article_faq'   => $articleFaq ?: null,
         ];
 
-        if ($isEvent) {
-            // Build FAQ array from parallel q/a arrays
-            $faqQ = $request->input('event_faq_q', []);
-            $faqA = $request->input('event_faq_a', []);
-            $faq  = [];
-            foreach ($faqQ as $i => $q) {
-                if (trim($q)) $faq[] = ['q' => $q, 'a' => $faqA[$i] ?? ''];
-            }
-
-            $postData = array_merge($postData, [
-                'event_start_at'          => $data['event_start_at'] ?? null,
-                'event_end_at'            => $data['event_end_at'] ?? null,
-                'event_organizer'         => $data['event_organizer'] ?? null,
-                'event_venue'             => $data['event_venue'] ?? null,
-                'event_address'           => $data['event_address'] ?? null,
-                'event_lat'               => $data['event_lat'] ?? null,
-                'event_lng'               => $data['event_lng'] ?? null,
-                'event_registration_type' => $data['event_registration_type'] ?? 'none',
-                'event_schedule'          => array_filter($request->input('event_schedule', []), 'trim'),
-                'event_highlights'        => array_filter($request->input('event_highlights', []), 'trim'),
-                'event_speakers'          => array_filter($request->input('event_speakers', []), 'trim'),
-                'event_faq'               => $faq ?: null,
-            ]);
-        }
-
         if ($isRecipe) {
             $ingredients = array_values(array_filter(
                 $data['recipe_ingredients'] ?? [],
@@ -291,7 +241,7 @@ class DashboardController extends Controller
             ]);
         }
 
-        $label = $isEvent ? 'Event' : ($isRecipe ? 'Recipe' : 'Article');
+        $label = $isRecipe ? 'Recipe' : 'Article';
         return redirect('/dashboard')->with('success', "{$label} saved!");
     }
 

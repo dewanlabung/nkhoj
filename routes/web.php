@@ -282,6 +282,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::delete('/posts/{id}',             [AdminContent::class, 'deletePost']);
     Route::post('/posts/bulk',               [AdminContent::class, 'bulkPostAction']);
 
+    // Events
+    Route::get('/events',                       [AdminContent::class, 'events']);
+    Route::post('/events/{id}/toggle-published',[AdminContent::class, 'toggleEventPublished']);
+    Route::post('/events/{id}/toggle-featured', [AdminContent::class, 'toggleEventFeatured']);
+    Route::delete('/events/{id}',               [AdminContent::class, 'deleteEvent']);
+
     // Comments
     Route::get('/comments',                  [AdminContent::class, 'comments']);
     Route::post('/comments/{id}/approve',    [AdminContent::class, 'approveComment']);
@@ -303,6 +309,13 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::patch('/recipe-categories/{id}',          [AdminContent::class, 'updateRecipeCategory']);
     Route::post('/recipe-categories/{id}/toggle',    [AdminContent::class, 'toggleRecipeCategory']);
     Route::delete('/recipe-categories/{id}',         [AdminContent::class, 'deleteRecipeCategory']);
+
+    // Event Categories
+    Route::get('/event-categories',                  [AdminContent::class, 'eventCategories']);
+    Route::post('/event-categories',                 [AdminContent::class, 'storeEventCategory']);
+    Route::patch('/event-categories/{id}',           [AdminContent::class, 'updateEventCategory']);
+    Route::post('/event-categories/{id}/toggle',     [AdminContent::class, 'toggleEventCategory']);
+    Route::delete('/event-categories/{id}',          [AdminContent::class, 'deleteEventCategory']);
 
     // Questions
     Route::get('/questions',                       [AdminContent::class, 'questions']);

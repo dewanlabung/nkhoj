@@ -40,6 +40,19 @@
                 @endforeach
             </div>
         </div>
+        @if($trendingEvents->isNotEmpty())
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-4">
+            <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Trending Events</p>
+            <div class="space-y-2">
+                @foreach($trendingEvents as $te)
+                <a href="/events/{{ $te->slug }}" class="block group">
+                    <p class="text-sm font-semibold text-gray-800 dark:text-gray-200 group-hover:text-indigo-600 truncate">{{ $te->title }}</p>
+                    <p class="text-xs text-gray-400">{{ $te->going_count + $te->interested_count }} interested</p>
+                </a>
+                @endforeach
+            </div>
+        </div>
+        @endif
         @auth
         <a href="/events/create" class="block w-full text-center py-3 rounded-2xl font-bold text-white text-sm transition-all"
            style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">+ Create Event</a>

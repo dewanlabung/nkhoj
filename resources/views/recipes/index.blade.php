@@ -41,6 +41,16 @@
                 @endforeach
             </div>
         </div>
+        @if($trendingTags->isNotEmpty())
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-4">
+            <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Trending in Recipes</p>
+            <div class="flex flex-wrap gap-1.5">
+                @foreach($trendingTags as $t)
+                <a href="/hashtags/{{ $t->slug }}" class="px-2.5 py-1 bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 text-xs font-semibold rounded-full hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-colors">#{{ $t->name }}</a>
+                @endforeach
+            </div>
+        </div>
+        @endif
         @auth
         <a href="/recipe/create" class="block w-full text-center py-3 rounded-2xl font-bold text-white text-sm transition-all"
            style="background:linear-gradient(135deg,#f97316,#ef4444)">+ Share Recipe</a>

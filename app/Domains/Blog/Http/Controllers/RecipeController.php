@@ -43,7 +43,9 @@ class RecipeController extends Controller
             ? Post::withoutBody()->with('author')->published()->where('post_format', 'recipe')->where('is_featured', true)->limit(4)->get()
             : collect();
 
-        return view('recipes.index', compact('recipes', 'cuisines', 'meals', 'featured', 'tab', 'cuisine', 'meal', 'search'));
+        $trendingTags = TrendingController::getTrending(10, 'recipe');
+
+        return view('recipes.index', compact('recipes', 'cuisines', 'meals', 'featured', 'tab', 'cuisine', 'meal', 'search', 'trendingTags'));
     }
 
     /** Old recipe URLs now live at the normal post page. */

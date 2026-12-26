@@ -4,6 +4,7 @@ namespace App\Domains\Events\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
+use App\Domains\Events\Models\EventCategory;
 use App\Models\MediaContent\Event;
 use App\Models\MediaContent\EventAttendee;
 use App\Traits\SavesOptimizedThumbnail;
@@ -42,10 +43,18 @@ class EventController extends Controller
         $featured = Event::where('is_published', true)->where('is_featured', true)
                          ->where('starts_at', '>=', now())->orderBy('starts_at')->limit(3)->get();
 
-        $categories = ['Music', 'Technology', 'Sports', 'Arts', 'Food', 'Business', 'Education', 'Health', 'Community', 'Travel', 'Fashion', 'Film'];
+        $categories = EventCategory::active()->pluck('name')->all();
         $types      = ['in-person', 'online', 'hybrid'];
 
-        return view('events.index', compact('events', 'featured', 'tab', 'category', 'type', 'categories', 'types', 'search'));
+        $trendingEvents = Event::where('is_published', true)
+            ->where('starts_at', '>=', now())
+            ->orderByRaw('(going_count + interested_count) desc')
+            ->limit(5)
+            ->get()
+            ->filter(fn ($e) => ($e->going_count + $e->interested_count) > 0)
+            ->values();
+
+        return view('events.index', compact('events', 'featured', 'tab', 'category', 'type', 'categories', 'types', 'search', 'trendingEvents'));
     }
 
     public function show(string $slug)
@@ -64,7 +73,8 @@ class EventController extends Controller
 
     public function create()
     {
-        return view('events.create');
+        $categories = EventCategory::active()->get();
+        return view('events.create', compact('categories'));
     }
 
     public function store(Request $request)
