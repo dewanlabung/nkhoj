@@ -23,6 +23,29 @@
 <div class="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 text-green-700 dark:text-green-400 rounded-xl px-4 py-3 text-sm mb-5">{{ session('success') }}</div>
 @endif
 
+{{-- Module settings --}}
+@php $pageSettings = \App\Support\PageSettings::all(); @endphp
+<details class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm mb-6">
+    <summary class="px-5 py-3 cursor-pointer font-bold text-sm text-gray-900 dark:text-white">Page settings</summary>
+    <form method="POST" action="/admin/social-pages/settings" class="px-5 pb-5 flex flex-wrap items-end gap-5 text-sm text-gray-700 dark:text-gray-300">
+        @csrf
+        @foreach(['messages' => 'Messages to pages', 'reviews' => 'Reviews', 'review_changes' => 'Members can change their review', 'country_filter' => 'Country filter on the Pages list'] as $key => $label)
+            <label class="flex items-center gap-2"><input type="checkbox" name="{{ $key }}" value="1" @checked($pageSettings[$key]) class="w-4 h-4 rounded"> {{ $label }}</label>
+        @endforeach
+        <label class="block">Default order
+            <select name="default_sort" class="block mt-1 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 px-3 py-1.5">
+                @foreach(\App\Support\PageSettings::SORTS as $value => $label)
+                    <option value="{{ $value }}" @selected($pageSettings['default_sort'] === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label class="block">Pages per screen
+            <input type="number" name="per_page" min="6" max="60" value="{{ $pageSettings['per_page'] }}" class="block mt-1 w-24 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 px-3 py-1.5">
+        </label>
+        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded-lg">Save</button>
+    </form>
+</details>
+
 {{-- Pending verifications --}}
 @if($pendingVerifications->count())
 <div class="bg-white dark:bg-gray-800 rounded-xl border border-amber-200 dark:border-amber-700 shadow-sm mb-6 overflow-hidden">

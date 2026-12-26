@@ -41,7 +41,9 @@ To upload a new photo while editing, send the same fields as multipart `POST {ty
 | events | title, event_type (in-person, online, hybrid), starts_at | ends_at, description, category, venue, location, organizer, registration_url, ticket_price, thumbnail |
 | recipes | title, difficulty (easy, medium, hard) | description, cuisine_type, meal_type, prep_time, cook_time, servings, ingredients[], steps[], thumbnail |
 | questions | title | content, category_id, is_anonymous |
-| pages | name | username, page_type, bio, website, email, phone, location, avatar, cover |
+| pages | name | username, page_type, bio, website, email, phone, location, country_code, avatar, cover |
+
+`GET pages` also takes `sort` (`popular`, `newest`, `rating`, `name`) and `country` (two-letter code).
 | stories | media (file) or post_id | caption (the only field that can be edited) |
 
 Also: `POST questions/{id}/answers` (`content`, `is_anonymous`), `PATCH|DELETE answers/{id}`,
@@ -57,3 +59,16 @@ Recipes have been stored as a `post` with `post_format=recipe` since 2026-12-26
 commenting is blocked. `account/me` also includes `is_read_only`. There is no
 write endpoint: AI Spam Guard moderates accounts from the admin, not from a
 member's own token.
+
+## Page messages
+
+All need a signed-in token; sending needs "write" access and is limited to 20 a minute.
+
+| Request | Who | Does |
+|---|---|---|
+| `GET me/page-conversations` | member | your threads with pages, with `unread` |
+| `GET pages/{id}/conversation` | member | your thread with one page; marks it read |
+| `POST pages/{id}/messages` (`body`) | member | message a page |
+| `GET pages/{id}/inbox` | page owner or admin | the page's threads |
+| `GET page-conversations/{id}` | page owner or admin | one thread; marks it read |
+| `POST page-conversations/{id}/messages` (`body`) | page owner or admin | reply as the page |

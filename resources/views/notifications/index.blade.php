@@ -20,6 +20,7 @@
                 @elseif($n->type === 'reaction') ❤️
                 @elseif($n->type === 'bookmark') 🔖
                 @elseif($n->type === 'page_admin_invite') 🛡️
+                @elseif($n->type === 'page_message') ✉️
                 @else 🔔
                 @endif
             </div>
@@ -35,6 +36,8 @@
                 @endif
                 @elseif($n->type === 'hashtags')
                 <p class="text-sm text-gray-800"><a href="/hashtags" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'New posts in your hashtags.' }}</a></p>
+                @elseif($n->type === 'page_message')
+                <p class="text-sm text-gray-800"><a href="{{ $n->data['url'] ?? '/pages/messages' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'You have a new page message.' }}</a></p>
                 @elseif($n->type === 'badge')
                 <p class="text-sm text-gray-800">
                     <a href="{{ $n->data['url'] ?? '/badges' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'You have a badge update.' }}</a>

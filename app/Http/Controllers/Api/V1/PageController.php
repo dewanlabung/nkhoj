@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domains\Place\Models\PagePost;
 use App\Domains\Place\Models\SocialPage;
+use App\Support\PageSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -13,11 +14,15 @@ use Illuminate\Validation\Rule;
 class PageController extends ContentController
 {
     private const FIELDS = ['id', 'slug', 'name', 'username', 'page_type', 'bio', 'avatar_url', 'cover_url',
-        'website', 'email', 'phone', 'location', 'followers_count', 'is_verified', 'user_id'];
+        'website', 'email', 'phone', 'location', 'country_code', 'followers_count', 'is_verified', 'user_id'];
 
     public function index(Request $request)
     {
-        $query = SocialPage::where('is_active', true)->orderByDesc('followers_count');
+        $query = SocialPage::where('is_active', true);
+        PageSettings::sort($query, is_string($request->query('sort')) ? $request->query('sort') : null);
+        if ($country = $request->query('country')) {
+            $query->where('country_code', $country);
+        }
         if ($s = $request->query('q')) {
             $query->where('name', 'like', "%{$s}%");
         }
@@ -57,7 +62,7 @@ class PageController extends ContentController
         $page = SocialPage::create($data + [
             'uuid'    => Str::uuid(),
             'user_id' => $request->user()->id,
-            'slug'    => $this->slug('social_pages', $data['name'], 'page'),
+            'slug'    => $this->slug('social_pages', Str::slug($data['name']) === 'messages' ? 'messages page' : $data['name'], 'page'),
             'status'  => 'active',
         ]);
 
@@ -128,6 +133,7 @@ class PageController extends ContentController
             'email'     => 'nullable|email|max:255',
             'phone'     => 'nullable|string|max:50',
             'location'  => 'nullable|string|max:255',
+            'country_code' => ['nullable', 'string', Rule::in(array_keys(config('countries')))],
             'avatar'    => 'nullable|image|max:4096',
             'cover'     => 'nullable|image|max:4096',
         ]);

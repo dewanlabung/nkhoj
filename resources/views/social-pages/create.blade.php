@@ -237,6 +237,13 @@
             ></textarea>
             <p class="text-gray-400 text-sm mt-1 text-right" x-text="`${form.bio.length} / 500`"></p>
 
+            <select x-model="form.country_code" aria-label="Country" class="mt-4 w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:border-blue-400">
+                        <option value="">Country (optional)</option>
+                        @foreach(config('countries') as $code => $countryName)
+                            <option value="{{ $code }}">{{ $countryName }}</option>
+                        @endforeach
+                    </select>
+
             {{-- Business extra fields --}}
             <template x-if="form.page_type === 'business'">
                 <div class="mt-5 space-y-3">
@@ -318,6 +325,7 @@ function pageCreate() {
             page_type: '',
             website: '',
             location: '',
+            country_code: '',
             phone: '',
             email: '',
             social_links: { facebook: '', instagram: '', twitter: '', tiktok: '', youtube: '' },
@@ -450,6 +458,7 @@ function pageCreate() {
                 bio:          this.form.bio,
                 website:      this.form.website,
                 location:     this.form.location,
+                country_code: this.form.country_code || null,
                 phone:        this.form.phone,
                 social_links: Object.keys(socialLinks).length ? socialLinks : null,
             };

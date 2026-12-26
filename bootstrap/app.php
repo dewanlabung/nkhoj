@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'verified'      => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
             'optional.auth' => \App\Http\Middleware\OptionalAuthenticate::class,
+            'guest.cache'   => \App\Http\Middleware\GuestPageCache::class,
             'readonly.forbid' => \App\Http\Middleware\ForbidReadOnlyUser::class,
         ]);
         $middleware->web(append: [

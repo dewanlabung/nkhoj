@@ -26,6 +26,11 @@ class AppServiceProvider extends ServiceProvider
     {
         Story::observe(StoryObserver::class);
 
+        // Publishing or editing content empties the signed-out visitors' page cache.
+        foreach (['created', 'updated', 'deleted'] as $change) {
+            \Illuminate\Support\Facades\Event::listen("eloquent.{$change}: *", [\App\Support\PageCache::class, 'contentChanged']);
+        }
+
         \Illuminate\Support\Facades\Event::listen('eloquent.created: *', function (string $event, array $data) {
             if ($data[0] instanceof \App\Models\UserEngagement\User) {
                 try {

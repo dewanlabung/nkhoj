@@ -37,24 +37,24 @@ use App\Http\Controllers\SocialPageController;
 use App\Http\Controllers\Auth\OtpController;
 
 // Public routes
-Route::get('/', [HomeController::class, 'index']);
+Route::get('/', [HomeController::class, 'index'])->middleware('guest.cache');
 Route::get('/leaderboard', [HomeController::class, 'leaderboard']);
 Route::get('/health', fn() => response()->json(['status' => 'ok', 'app' => 'nkhoj', 'time' => now()->toIso8601String()]));
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:30,1');
 Route::get('/search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:60,1');
-Route::get('/blog', [BlogController::class, 'index']);
+Route::get('/blog', [BlogController::class, 'index'])->middleware('guest.cache');
 Route::get('/category/{slug}', [CategoryController::class, 'show']);
-Route::get('/tag/{slug}', [TagController::class, 'show']);
+Route::get('/tag/{slug}', [TagController::class, 'show'])->middleware('guest.cache');
 
 // Topics
-Route::get('/topics', [TopicController::class, 'index']);
-Route::get('/topics/{slug}', [TopicController::class, 'show']);
+Route::get('/topics', [TopicController::class, 'index'])->middleware('guest.cache');
+Route::get('/topics/{slug}', [TopicController::class, 'show'])->middleware('guest.cache');
 Route::middleware('auth')->group(function () {
     Route::get('/my-topics', [TopicController::class, 'myTopics']);
     Route::post('/topics/{id}/follow', [TopicController::class, 'follow'])->whereNumber('id');
     Route::post('/topics/{id}/mute', [TopicController::class, 'mute'])->whereNumber('id');
 });
-Route::get('/posts/{slug}', [PostController::class, 'show']);
+Route::get('/posts/{slug}', [PostController::class, 'show'])->middleware('guest.cache');
 Route::post('/posts/{slug}/share', [PostController::class, 'share']);
 
 // SEO
@@ -532,6 +532,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Social Pages (admin module)
     Route::get('/social-pages',                          [AdminSocialPage::class, 'adminSocialPages']);
+    Route::post('/social-pages/settings',             [AdminSocialPage::class, 'saveSettings']);
     Route::post('/social-pages/{id}/action',             [AdminSocialPage::class, 'adminSocialPageAction']);
 
     // Page Categories
@@ -654,6 +655,17 @@ Route::put('/answers/{id}',                       [\App\Http\Controllers\Questio
 
 // Social Pages (Facebook-style pages)
 Route::get('/pages',                                [SocialPageController::class, 'index']);
+// Page messages (before /pages/{slug}, so "messages" is not read as a page)
+Route::middleware('auth')->group(function () {
+    Route::get('/pages/messages',                         [\App\Http\Controllers\PageMessageController::class, 'mine']);
+    Route::get('/pages/{slug}/messages',                  [\App\Http\Controllers\PageMessageController::class, 'thread']);
+    Route::get('/pages/{slug}/inbox',                     [\App\Http\Controllers\PageMessageController::class, 'inbox']);
+    Route::get('/pages/{slug}/inbox/{conversation}',      [\App\Http\Controllers\PageMessageController::class, 'inboxThread'])->whereNumber('conversation');
+    Route::middleware(['readonly.forbid', 'throttle:20,1,page-message'])->group(function () {
+        Route::post('/pages/{slug}/messages',             [\App\Http\Controllers\PageMessageController::class, 'send']);
+        Route::post('/pages/{slug}/inbox/{conversation}', [\App\Http\Controllers\PageMessageController::class, 'reply'])->whereNumber('conversation');
+    });
+});
 Route::get('/pages/map',                            [SocialPageController::class, 'mapView']);
 Route::get('/api/pages/map-pins',                   [SocialPageController::class, 'mapPins']);
 Route::get('/pages/start',                          [SocialPageController::class, 'intro']);

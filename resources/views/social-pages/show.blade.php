@@ -98,6 +98,7 @@
             <div class="flex-1 pb-1 min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                     <h1 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white leading-tight">{{ $page->name }}</h1>
+                    @include('social-pages._flag')
                     @if($page->is_verified)
                         <svg class="w-6 h-6 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
                     @endif
@@ -110,7 +111,7 @@
                 <p class="text-sm text-gray-600 dark:text-gray-300 mt-0.5">
                     <strong>{{ number_format($page->followers_count) }}</strong> followers
                     @if(($posts->total() ?? 0) > 0) &middot; <strong>{{ number_format($posts->total()) }}</strong> posts @endif
-                    @if($page->reviews_count > 0) &middot; ⭐ {{ number_format($page->rating_avg, 1) }} @endif
+                    @if($page->reviews_count > 0 && \App\Support\PageSettings::all()['reviews']) &middot; ⭐ {{ number_format($page->rating_avg, 1) }} @endif
                 </p>
             </div>
         </div>
@@ -155,7 +156,7 @@
 
         {{-- Action buttons --}}
         <div class="px-4 mb-3">
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 @if($isManager)
                     <a href="/pages/{{ $page->slug }}/dashboard"
                        class="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl transition text-sm">
@@ -193,6 +194,16 @@
                             Share
                         </button>
                     @endauth
+                @endif
+                {{-- Messages: visitors write to the page, its admins open the inbox --}}
+                @php $messaging = app(\App\Services\PageMessaging::class); @endphp
+                @if($messaging->isOpen($page))
+                    @php $unread = $isManager ? $messaging->unreadForPage($page) : 0; @endphp
+                    <a href="{{ $isManager ? "/pages/{$page->slug}/inbox" : (auth()->check() ? "/pages/{$page->slug}/messages" : '/login') }}"
+                        class="flex-shrink-0 flex items-center justify-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold py-2.5 px-3 rounded-xl transition text-sm whitespace-nowrap">
+                        ✉️ {{ $isManager ? 'Inbox' : 'Message' }}
+                        @if($unread)<span class="text-xs bg-blue-600 text-white rounded-full px-1.5">{{ $unread }}</span>@endif
+                    </a>
                 @endif
                 {{-- Action Button (e.g. Book Now, Contact Us) --}}
                 @if($page->action_button_type && $page->action_button_url)
@@ -321,6 +332,7 @@
         {{-- Sticky tab bar --}}
         <div class="sticky top-0 z-20 bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 flex items-center overflow-x-auto px-2 md:px-4">
             @foreach(['posts'=>'All','photos'=>'Photos','qna'=>'Q&A','events'=>'Events','reviews'=>'Reviews','about'=>'About'] as $tab => $label)
+                @continue($tab === 'reviews' && !\App\Support\PageSettings::all()['reviews'])
                 <button @click="activeTab = '{{ $tab }}'"
                     class="pt-4 pb-4 px-3 md:px-4 text-[15px] font-semibold whitespace-nowrap transition-colors border-b-[3px]"
                     :class="activeTab === '{{ $tab }}' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-t'">
