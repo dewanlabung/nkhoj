@@ -211,7 +211,7 @@ $active = $em['template'] ?? 'pure-minimalist';
                 <div class="grid grid-cols-2 gap-4" x-data="{ showPw: false }">
                     <div>
                         <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5">Mail Username</label>
-                        <input type="email" name="mail_username"
+                        <input type="email" name="mail_username" autocomplete="off"
                             value="{{ old('mail_username', $em['username'] ?? '') }}"
                             placeholder="user@yourdomain.com"
                             class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
@@ -219,7 +219,7 @@ $active = $em['template'] ?? 'pure-minimalist';
                     <div>
                         <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5">Mail Password</label>
                         <div class="relative">
-                            <input :type="showPw ? 'text' : 'password'" name="mail_password"
+                            <input :type="showPw ? 'text' : 'password'" name="mail_password" autocomplete="new-password"
                                 placeholder="Leave blank to keep current"
                                 class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 pr-9 focus:outline-none focus:ring-2 focus:ring-brand-500">
                             <button type="button" @click="showPw = !showPw"

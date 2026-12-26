@@ -17,15 +17,20 @@ class SettingsController extends BaseAdminController
 
     // ── General Settings ───────────────────────────────────────
 
-    public function settingsHub()
-    {
-        $this->requireAdmin();
-        return view('admin.settings-hub');
-    }
-
     public function settings()
     {
         $this->requireAdmin();
+        // These used to be tabs here; each now has a single page of its own.
+        $moved = [
+            'appearance' => '/admin/appearance', 'auth' => '/admin/auth-settings', 'email' => '/admin/email-settings',
+            'content' => '/admin/content-settings', 'seo' => '/admin/seo', 'security' => '/admin/security',
+            'infra' => '/admin/cache',
+        ];
+        $tab = request()->query('tab');
+        if (is_string($tab) && isset($moved[$tab])) {
+            return redirect($moved[$tab]);
+        }
+
         return view('admin.settings', ['s' => $this->settings->get()]);
     }
 
@@ -556,7 +561,26 @@ class SettingsController extends BaseAdminController
     {
         $this->requireAdmin();
         $s = $this->settings->get();
+        $s['email'] = $this->effectiveEmail($s['email'] ?? []);
         return view('admin.email-settings', compact('s'));
+    }
+
+    /** Saved mail settings, with anything never saved taken from the running config (.env). */
+    private function effectiveEmail(array $saved): array
+    {
+        $port = config('mail.mailers.smtp.port') ?: 587;
+        $live = [
+            'service'      => config('mail.default') === 'log' ? 'smtp' : config('mail.default'),
+            'encryption'   => config('mail.mailers.smtp.encryption') ?: ((int) $port === 465 ? 'ssl' : 'tls'),
+            'host'         => config('mail.mailers.smtp.host'),
+            'port'         => $port,
+            'username'     => config('mail.mailers.smtp.username'),
+            'password'     => config('mail.mailers.smtp.password'),
+            'from_address' => config('mail.from.address'),
+            'title'        => config('mail.from.name'),
+        ];
+
+        return array_merge($saved, array_filter($live, fn ($v, $k) => blank($saved[$k] ?? null), ARRAY_FILTER_USE_BOTH));
     }
 
     public function updateEmailSettings(Request $request)
@@ -584,6 +608,11 @@ class SettingsController extends BaseAdminController
             'reply_to'      => 'nullable|email|max:200',
             'mail_title'    => 'nullable|string|max:100',
         ]);
+        // Google shows app passwords in groups of four; the spaces are not part of the password.
+        if (preg_match('/(gmail|google)/i', (string) $request->input('mail_host'))) {
+            $request->merge(['mail_password' => preg_replace('/\s+/u', '', (string) $request->input('mail_password'))]);
+        }
+
         $s = $this->settings->get();
         $s['email'] = array_merge($s['email'] ?? [], [
             'service'      => $request->input('mail_service', 'mailpit'),
@@ -592,7 +621,7 @@ class SettingsController extends BaseAdminController
             'host'         => $request->input('mail_host', ''),
             'port'         => (int) $request->input('mail_port', 587),
             'username'     => $request->input('mail_username', ''),
-            'password'     => $request->input('mail_password') ?: ($s['email']['password'] ?? ''),
+            'password'     => $request->input('mail_password') ?: $this->effectiveEmail($s['email'] ?? [])['password'],
             'from_address' => $request->input('mail_from', ''),
             'reply_to'     => $request->input('reply_to', ''),
             'title'        => $request->input('mail_title', config('app.name')),
@@ -670,7 +699,7 @@ class SettingsController extends BaseAdminController
         $request->validate(['test_email' => 'required|email']);
 
         $s  = $this->settings->get();
-        $em = $s['email'] ?? [];
+        $em = $this->effectiveEmail($s['email'] ?? []);
 
         $error = (new OutgoingMailCredentialsValidator())->validate($em, $request->test_email);
 
