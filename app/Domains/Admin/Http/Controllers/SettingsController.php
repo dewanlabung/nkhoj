@@ -3,6 +3,7 @@
 namespace App\Domains\Admin\Http\Controllers;
 
 use App\Models\Core\Widget;
+use App\Services\Deploy\RuntimeFiles;
 use App\Services\DotEnvEditor;
 use Illuminate\Support\Facades\DB;
 use App\Services\Mail\MailConfig;
@@ -725,7 +726,11 @@ class SettingsController extends BaseAdminController
         foreach ($commands as $cmd) {
             $output = [];
             $code   = 0;
-            exec('cd ' . base_path() . ' && ' . $cmd . ' 2>&1', $output, $code);
+            $run = function () use ($cmd, &$output, &$code) {
+                exec('cd ' . base_path() . ' && ' . $cmd . ' 2>&1', $output, $code);
+            };
+            // The reset would otherwise put git's old copy over the saved site settings.
+            str_starts_with($cmd, 'git reset') ? RuntimeFiles::preserve(base_path(), $run) : $run();
             $log[] = ['cmd' => $cmd, 'output' => implode("\n", $output), 'ok' => $code === 0];
             if ($code !== 0) {
                 $success = false;
@@ -767,7 +772,11 @@ class SettingsController extends BaseAdminController
         foreach ($commands as $step => $cmd) {
             $output = [];
             $code   = 0;
-            exec('cd ' . base_path() . ' && ' . $cmd . ' 2>&1', $output, $code);
+            $run = function () use ($cmd, &$output, &$code) {
+                exec('cd ' . base_path() . ' && ' . $cmd . ' 2>&1', $output, $code);
+            };
+            // The reset would otherwise put git's old copy over the saved site settings.
+            str_starts_with($cmd, 'git reset') ? RuntimeFiles::preserve(base_path(), $run) : $run();
             if ($code !== 0) {
                 // Full output stays in the server log; the response only names the step.
                 logger()->error('Deploy step failed', ['cmd' => $cmd, 'output' => implode("\n", $output)]);

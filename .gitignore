@@ -77,3 +77,6 @@ _common_ref/
 .claude/routes/
 
 .phpunit.cache/
+
+# Copy of runtime files taken by the deploy
+*.before-deploy
