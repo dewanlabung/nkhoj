@@ -69,7 +69,7 @@ class NewsletterAdminController extends BaseAdminController
 
         $campaign = new EmailCampaign();
         $campaign->forceFill([
-            'subject' => $data['subject'],
+            'subject' => $this->mailing->fill($data['subject']),
             'html_content' => $data['html_content'],
             'text_content' => $this->mailing->text($data['html_content']),
             'recipient_filter' => $data['recipient_filter'],

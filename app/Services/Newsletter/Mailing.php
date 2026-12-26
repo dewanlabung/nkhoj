@@ -179,12 +179,35 @@ class Mailing
         $campaign->forceFill($data)->save();
     }
 
+    /** Replaces {site_name}, {site_url} and {date}. */
+    public function fill(string $text): string
+    {
+        return strtr($text, [
+            '{site_name}' => (string) ($this->settings->get()['site_name'] ?? config('app.name')),
+            '{site_url}'  => rtrim(config('app.url'), '/'),
+            '{date}'      => now()->format('j F Y'),
+        ]);
+    }
+
+    private function data(string $html, ?string $unsubscribe): array
+    {
+        // Pictures picked in the editor are root-relative; mail needs full addresses.
+        $body = preg_replace('#(src|href)=(["\'])/(?!/)#i', '$1=$2' . rtrim(config('app.url'), '/') . '/', $this->fill($html));
+
+        return ['body' => $body, 'unsubscribe' => $unsubscribe, 'site' => config('mail.from.name') ?: config('app.name')];
+    }
+
+    /** The full email as the reader gets it, for previews. */
+    public function render(string $html): string
+    {
+        return view('emails.newsletter', $this->data($html, null))->render();
+    }
+
     /** One message, with the unsubscribe link and headers when there is one. */
     public function deliver(string $email, string $subject, string $html, ?string $unsubscribe = null): void
     {
-        // Pictures picked in the editor are root-relative; mail needs full addresses.
-        $body = preg_replace('#(src|href)=(["\'])/(?!/)#i', '$1=$2' . rtrim(config('app.url'), '/') . '/', $html);
-        $data = ['body' => $body, 'unsubscribe' => $unsubscribe, 'site' => config('mail.from.name') ?: config('app.name')];
+        $data = $this->data($html, $unsubscribe);
+        $subject = $this->fill($subject);
 
         Mail::send('emails.newsletter', $data, function ($message) use ($email, $subject, $unsubscribe) {
             $message->to($email)->subject($subject);

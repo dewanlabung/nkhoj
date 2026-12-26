@@ -90,41 +90,35 @@
 
     {{-- Templates Tab --}}
     <div x-show="tab === 'templates'" class="space-y-4">
-        <div class="flex justify-between items-center">
-            <h2 class="text-xl font-bold text-gray-900">Email Templates</h2>
-            <button @click="$dispatch('show-modal', 'create-template')" class="px-3 py-2 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg transition-colors">
-                ➕ New Template
-            </button>
+        <div class="flex flex-wrap justify-between items-center gap-3">
+            <h2 class="text-xl font-bold text-gray-900 dark:text-white">Email Templates</h2>
+            <a href="/admin/newsletter/templates/create" class="rounded-lg bg-gray-900 dark:bg-white px-4 py-2 text-sm font-semibold text-white dark:text-gray-900">+ New Template</a>
         </div>
 
         @if($templates->isEmpty())
-        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-12 text-center">
-            <p class="text-3xl mb-2">📋</p>
-            <p class="text-gray-500">No templates yet. Create one to get started.</p>
-        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-12 text-center text-gray-500">No templates yet. Create one to get started.</div>
         @else
-        <div class="grid gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
             @foreach($templates as $template)
-            <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-                <div class="flex justify-between items-start mb-3">
-                    <div class="flex-1">
-                        <h3 class="font-semibold text-gray-900">{{ $template->name }}</h3>
-                        <p class="text-sm text-gray-600 mt-1">{{ $template->subject }}</p>
-                    </div>
-                    @if($template->is_default)
-                    <span class="text-[10px] font-semibold bg-blue-50 text-blue-700 px-2 py-1 rounded-full">Default</span>
-                    @endif
+            <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                {{-- Half-size picture of the email. The sandbox stops anything in it from running. --}}
+                <div class="relative overflow-hidden border-b border-gray-200 dark:border-gray-700 bg-gray-100" style="height:300px">
+                    <iframe sandbox="" tabindex="-1" title="Preview of {{ $template->name }}" srcdoc="{{ $previews[$template->id] }}"
+                        style="position:absolute;top:0;left:0;width:200%;height:600px;border:0;transform:scale(.5);transform-origin:0 0;pointer-events:none"></iframe>
                 </div>
-                <div class="flex gap-2">
-                    <button @click="$dispatch('edit-template', {{ $template->id }})" class="text-xs px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors">
-                        ✏️ Edit
-                    </button>
-                    <form method="POST" action="/admin/newsletter/templates/{{ $template->id }}" onsubmit="return confirm('Delete this template?')" class="inline">
-                        @csrf @method('DELETE')
-                        <button class="text-xs px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg transition-colors">
-                            🗑️ Delete
-                        </button>
-                    </form>
+                <div class="p-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <h3 class="font-semibold text-gray-900 dark:text-white">{{ $template->name }}</h3>
+                        @if($template->is_default)<span class="text-xs font-semibold bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">Default</span>@endif
+                    </div>
+                    <p class="text-sm text-gray-500 mt-1">{{ $template->subject }}</p>
+                    <div class="flex flex-wrap items-center gap-3 mt-3 text-sm">
+                        <a href="/admin/newsletter/campaigns?template={{ $template->id }}" class="rounded-lg bg-gray-900 dark:bg-white px-3 py-1.5 font-semibold text-white dark:text-gray-900">Use</a>
+                        <a href="/admin/newsletter/templates/{{ $template->id }}/edit" class="text-gray-700 dark:text-gray-200 hover:underline">Edit</a>
+                        <form method="POST" action="/admin/newsletter/templates/{{ $template->id }}" onsubmit="return confirm('Delete this template?')" class="inline">
+                            @csrf @method('DELETE')<button class="text-rose-600 hover:underline">Delete</button>
+                        </form>
+                    </div>
                 </div>
             </div>
             @endforeach
@@ -132,14 +126,4 @@
         @endif
     </div>
 </div>
-
-{{-- Create/Edit Template Modal (Simple for now) --}}
-<script>
-document.addEventListener('show-modal', (e) => {
-    if (e.detail === 'create-template') {
-        // Simple implementation: just show a form or redirect to a create page
-        alert('Create template form coming soon.');
-    }
-});
-</script>
 @endsection
