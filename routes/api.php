@@ -32,9 +32,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/recipes',            [V1\RecipeController::class, 'index']);
         Route::get('/recipes/{slug}',     [V1\RecipeController::class, 'show']);
         Route::get('/search',             [V1\SearchController::class, 'index']);
-        Route::get('/categories',         [V1\ContentController::class, 'categories']);
+        Route::get('/hashtags',           [V1\HashtagController::class, 'index']);
+        Route::get('/hashtags/{slug}',    [V1\HashtagController::class, 'show']);
+        Route::get('/categories',         [V1\CategoryController::class, 'index']);
         Route::get('/questions',          [V1\QuestionController::class, 'index']);
         Route::get('/questions/{slug}',   [V1\QuestionController::class, 'show']);
+        Route::get('/pages',              [V1\PageController::class, 'index']);
+        Route::get('/pages/{slug}',       [V1\PageController::class, 'show']);
+        Route::get('/pages/{slug}/posts', [V1\PageController::class, 'posts']);
+        Route::get('/stories',            [V1\StoryController::class, 'index']);
+        Route::get('/stories/{id}',       [V1\StoryController::class, 'show'])->whereNumber('id');
         Route::get('/users/{username}',   [AccountApiController::class, 'profile']);
     });
 
@@ -46,17 +53,53 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         // Account
         Route::get('/account/me',        [AccountApiController::class, 'me']);
+        Route::get('/spam-guard/status', [V1\SpamGuardController::class, 'status'])->middleware('throttle:60,1,spam-status');
         Route::patch('/account/me',      [AccountApiController::class, 'update']);
         Route::post('/account/avatar',   [AccountApiController::class, 'updateAvatar']);
         Route::patch('/account/password',[AccountApiController::class, 'changePassword']);
 
-        // Creating content
-        Route::middleware(['throttle:20,1,write', \App\Http\Middleware\EnsureCanWrite::class])->group(function () {
-            Route::post('/posts',                  [V1\ContentController::class, 'storePost']);
-            Route::post('/events',                 [V1\ContentController::class, 'storeEvent']);
-            Route::post('/recipes',                [V1\ContentController::class, 'storeRecipe']);
-            Route::post('/questions',              [V1\QuestionController::class, 'store']);
-            Route::post('/questions/{id}/answers', [V1\QuestionController::class, 'answer']);
+        // Hashtags
+        Route::get('/hashtags-feed',     [V1\HashtagController::class, 'feed']);
+        Route::post('/hashtags/{id}/follow', [V1\HashtagController::class, 'follow']);
+
+        // Content the apps create and manage. Uploading a photo while editing uses POST, as PHP needs.
+        $writer = \App\Http\Middleware\EnsureApiWriter::class;
+        Route::middleware([$writer, 'throttle:60,1,write'])->group(function () use ($writer) {
+            Route::get('/me/posts', [V1\PostController::class, 'mine'])->withoutMiddleware($writer);
+            Route::get('/me/posts/{id}', [V1\PostController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
+            Route::post('/posts', [V1\PostController::class, 'store']);
+            Route::match(['patch', 'post'], '/posts/{id}', [V1\PostController::class, 'update'])->whereNumber('id');
+            Route::delete('/posts/{id}', [V1\PostController::class, 'destroy'])->whereNumber('id');
+            Route::get('/me/events', [V1\EventController::class, 'mine'])->withoutMiddleware($writer);
+            Route::get('/me/events/{id}', [V1\EventController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
+            Route::post('/events', [V1\EventController::class, 'store']);
+            Route::match(['patch', 'post'], '/events/{id}', [V1\EventController::class, 'update'])->whereNumber('id');
+            Route::delete('/events/{id}', [V1\EventController::class, 'destroy'])->whereNumber('id');
+            Route::get('/me/recipes', [V1\RecipeController::class, 'mine'])->withoutMiddleware($writer);
+            Route::get('/me/recipes/{id}', [V1\RecipeController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
+            Route::post('/recipes', [V1\RecipeController::class, 'store']);
+            Route::match(['patch', 'post'], '/recipes/{id}', [V1\RecipeController::class, 'update'])->whereNumber('id');
+            Route::delete('/recipes/{id}', [V1\RecipeController::class, 'destroy'])->whereNumber('id');
+            Route::get('/me/questions', [V1\QuestionController::class, 'mine'])->withoutMiddleware($writer);
+            Route::get('/me/questions/{id}', [V1\QuestionController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
+            Route::post('/questions', [V1\QuestionController::class, 'store']);
+            Route::match(['patch', 'post'], '/questions/{id}', [V1\QuestionController::class, 'update'])->whereNumber('id');
+            Route::delete('/questions/{id}', [V1\QuestionController::class, 'destroy'])->whereNumber('id');
+            Route::get('/me/pages', [V1\PageController::class, 'mine'])->withoutMiddleware($writer);
+            Route::get('/me/pages/{id}', [V1\PageController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
+            Route::post('/pages', [V1\PageController::class, 'store']);
+            Route::match(['patch', 'post'], '/pages/{id}', [V1\PageController::class, 'update'])->whereNumber('id');
+            Route::delete('/pages/{id}', [V1\PageController::class, 'destroy'])->whereNumber('id');
+            Route::get('/me/stories', [V1\StoryController::class, 'mine'])->withoutMiddleware($writer);
+            Route::get('/me/stories/{id}', [V1\StoryController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
+            Route::post('/stories', [V1\StoryController::class, 'store']);
+            Route::match(['patch', 'post'], '/stories/{id}', [V1\StoryController::class, 'update'])->whereNumber('id');
+            Route::delete('/stories/{id}', [V1\StoryController::class, 'destroy'])->whereNumber('id');
+            Route::post('/questions/{id}/answers', [V1\QuestionController::class, 'answer'])->whereNumber('id');
+            Route::patch('/answers/{id}', [V1\QuestionController::class, 'updateAnswer'])->whereNumber('id');
+            Route::delete('/answers/{id}', [V1\QuestionController::class, 'destroyAnswer'])->whereNumber('id');
+            Route::post('/pages/{id}/posts', [V1\PageController::class, 'storePost'])->whereNumber('id');
+            Route::delete('/page-posts/{id}', [V1\PageController::class, 'destroyPost'])->whereNumber('id');
         });
 
         // Social graph

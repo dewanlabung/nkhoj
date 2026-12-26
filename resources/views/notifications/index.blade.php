@@ -13,6 +13,8 @@
         <div class="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-4 flex items-start gap-4 {{ $n->read_at ? 'opacity-70' : '' }}">
             <div class="text-2xl flex-shrink-0">
                 @if($n->type === 'comment') 💬
+                @elseif($n->type === 'badge') 🏅
+                @elseif($n->type === 'hashtags') #️⃣
                 @elseif($n->type === 'follow') 👥
                 @elseif($n->type === 'new_post') 📰
                 @elseif($n->type === 'reaction') ❤️
@@ -31,6 +33,12 @@
                 @if(!empty($n->data['excerpt']))
                 <p class="text-xs text-gray-400 mt-1 italic">"{{ $n->data['excerpt'] }}"</p>
                 @endif
+                @elseif($n->type === 'hashtags')
+                <p class="text-sm text-gray-800"><a href="/hashtags" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'New posts in your hashtags.' }}</a></p>
+                @elseif($n->type === 'badge')
+                <p class="text-sm text-gray-800">
+                    <a href="{{ $n->data['url'] ?? '/badges' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'You have a badge update.' }}</a>
+                </p>
                 @elseif($n->type === 'follow')
                 <p class="text-sm text-gray-800 font-nepali">
                     <a href="/profile/{{ $n->data['username'] ?? '#' }}" class="text-brand-600 hover:underline">{{ $n->data['follower'] ?? 'कसैले' }}</a>

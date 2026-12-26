@@ -16,11 +16,34 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        // One instance per request, so badges beside names are loaded once.
+        $this->app->scoped(\App\Services\Badges\BadgeService::class);
+    }
 
     public function boot(): void
     {
         Story::observe(StoryObserver::class);
+
+        \Illuminate\Support\Facades\Event::listen('eloquent.created: *', function (string $event, array $data) {
+            if ($data[0] instanceof \App\Models\UserEngagement\User) {
+                try {
+                    app(\App\Services\Hashtags::class)->welcomeNewMember($data[0]);
+                } catch (\Throwable $e) {
+                    report($e); // sign-up must never fail because of this
+                }
+            }
+        });
+
+        // Wildcard, so it also sees the thin App\Models subclasses of posts, comments and reactions.
+        \Illuminate\Support\Facades\Event::listen('eloquent.saved: *', function (string $event, array $data) {
+            try {
+                app(\App\Services\CoinRewards::class)->saved($data[0]);
+            } catch (\Throwable $e) {
+                report($e); // coins must never stop someone posting or commenting
+            }
+        });
 
         Relation::morphMap([
             'App\Models\Question'          => \App\Models\QnA\Question::class,

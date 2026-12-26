@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', 'Edit: ' . $post->title)
 
 @section('content')
@@ -253,13 +254,20 @@
                     </div>
                     <div class="p-4 space-y-4">
                         <div>
-                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5">Category <span class="text-red-400">*</span></label>
-                            <select name="category_id" required class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                                <option value="">— Select —</option>
+                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5">
+                                Topic @if(($topicRequirement ?? 'required') === 'required')<span class="text-red-400">*</span>@endif
+                            </label>
+                            @if($canChangeTopic ?? true)
+                            <select name="category_id" {{ ($topicRequirement ?? 'required') === 'required' ? 'required' : '' }} class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <option value="">{{ ($topicRequirement ?? 'required') === 'required' ? '— Select —' : '— No Topic —' }}</option>
                                 @foreach($categories as $cat)
-                                <option value="{{ $cat->id }}" {{ $post->category_id == $cat->id ? 'selected' : '' }}>{{ $cat->name_en }}</option>
+                                <option value="{{ $cat->id }}" {{ $post->category_id == $cat->id ? 'selected' : '' }}>{{ $cat->icon }} {{ $cat->name_en }}</option>
                                 @endforeach
                             </select>
+                            @else
+                            <p class="text-sm text-gray-600 dark:text-gray-300 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-700">{{ $post->category->name_en ?? 'No Topic' }}</p>
+                            <p class="text-xs text-gray-400 mt-1">The topic can no longer be changed from here.</p>
+                            @endif
                         </div>
                         <div>
                             <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5">Visibility</label>

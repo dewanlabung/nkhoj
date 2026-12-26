@@ -20,14 +20,14 @@
     @endforeach
     @foreach($categories as $cat)
     <url>
-        <loc>{{ url('/category/' . $cat->slug) }}</loc>
+        <loc>{{ url('/topics/' . $cat->slug) }}</loc>
         <changefreq>weekly</changefreq>
         <priority>0.7</priority>
     </url>
     @endforeach
     @foreach($tags as $tag)
     <url>
-        <loc>{{ url('/tag/' . $tag->slug) }}</loc>
+        <loc>{{ url((app(\App\Services\Hashtags::class)->settings()['replace_tag_page'] ? '/hashtags/' : '/tag/') . rawurlencode($tag->slug)) }}</loc>
         <changefreq>weekly</changefreq>
         <priority>0.5</priority>
     </url>

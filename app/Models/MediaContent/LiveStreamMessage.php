@@ -2,6 +2,7 @@
 
 namespace App\Models\MediaContent;
 
+use App\Models\UserEngagement\User;
 use Illuminate\Database\Eloquent\Model;
 
 class LiveStreamMessage extends Model

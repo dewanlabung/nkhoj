@@ -67,7 +67,7 @@ class AuthController extends Controller
             }
         }
 
-        $token = $user->createToken($data['device_name'], $data['scopes'] ?? ['read']);
+        $token = $user->createToken($data['device_name'], $data['scopes'] ?? ['read', 'write']);
 
         return response()->json([
             'token'      => $token->plainTextToken,
@@ -76,13 +76,18 @@ class AuthController extends Controller
         ]);
     }
 
-    /** Emails the same reset link the website sends. The answer never says whether the account exists. */
+    /** Emails the same reset link the website uses. The reply never says whether the account exists. */
     public function forgotPassword(Request $request, AccountRecoveryService $recovery)
     {
-        $data = $request->validate(['login' => 'required|string|max:255']);
-        $recovery->sendPasswordResetLink($data['login']);
+        $data = $request->validate(['login' => 'required|string|max:200']);
 
-        return response()->json(['message' => 'If that account exists, a reset link has been emailed.']);
+        try {
+            $recovery->sendPasswordResetLink($data['login']);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return response()->json(['message' => 'If an account matches, we have emailed a password reset link. It works for one hour.']);
     }
 
     public function revoke(Request $request)

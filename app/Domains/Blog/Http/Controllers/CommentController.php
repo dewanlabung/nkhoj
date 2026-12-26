@@ -7,10 +7,15 @@ use App\Http\Controllers\Controller;
 use App\Jobs\CreateNotification;
 use App\Models\Blog\Comment;
 use App\Models\Blog\Post;
+use App\Services\SpamGuard\SpamGuardService;
 use Illuminate\Http\Request;
 
 class CommentController extends Controller
 {
+    public function __construct(private SpamGuardService $spamGuard)
+    {
+    }
+
     public function store(Request $request, string $slug)
     {
         $post = Post::where('slug', $slug)->published()->firstOrFail();
@@ -28,6 +33,8 @@ class CommentController extends Controller
             'guest_name' => auth()->check() ? null : ($data['guest_name'] ?? 'अतिथि'),
             'is_approved' => true,
         ]);
+
+        $this->spamGuard->checkComment($comment);
 
         // notify post author
         if ($post->author_id && $post->author_id !== auth()->id()) {

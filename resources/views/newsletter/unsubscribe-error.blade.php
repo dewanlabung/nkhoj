@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 
 @section('content')
 <div class="container py-5">

@@ -1,7 +1,9 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', 'nkhoj — नेपाली समाचार')
 
 @section('content')
+@include('hashtags._welcome')
 
 @php
 // Default section order — admin can reorder/toggle via /admin/homepage
@@ -17,37 +19,12 @@ $defaultSections = [
 $sections = $homepageSections ?? $defaultSections;
 @endphp
 
-{{-- ══ TWO-PANEL WRAPPER — sidebar is always present ══ --}}
-<div id="home-layout" class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+{{-- ══ THREE COLUMNS: menu, magazine + community feed, highlights ══ --}}
+<div id="home-layout" class="grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)_300px] gap-6 items-start">
 
-    {{-- ══ MAIN COLUMN (sections rendered in configured order) ══ --}}
-    <div id="home-main" class="lg:col-span-3 space-y-0">
-
-        @foreach($sections as $section)
-        @if($section['enabled'] ?? true)
-            @if($section['key'] === 'hero_strip')
-                @include('homepage._hero_strip')
-            @elseif($section['key'] === 'stories')
-                @include('homepage._stories')
-            @elseif($section['key'] === 'home_top_widgets')
-                @include('homepage._widgets_zone', ['zoneWidgets' => $homeTopWidgets])
-            @elseif($section['key'] === 'category_tabs')
-                @include('homepage._category_tabs')
-            @elseif($section['key'] === 'editors_pick')
-                @include('homepage._editors_pick')
-            @elseif($section['key'] === 'posts_feed')
-                @include('homepage._posts_feed')
-            @elseif($section['key'] === 'home_bottom_widgets')
-                @include('homepage._widgets_zone', ['zoneWidgets' => $homeBottomWidgets])
-            @endif
-        @endif
-        @endforeach
-
-    </div>
-
-    {{-- ══ RIGHT SIDEBAR ══ --}}
-    <aside id="home-sidebar" class="space-y-4">
-
+    {{-- ══ LEFT: features menu and account ══ --}}
+    <div class="hidden lg:block space-y-4">
+        @include('homepage._menu')
         @auth
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
             <div class="bg-gradient-to-r from-brand-500 to-indigo-600 px-4 py-3 flex items-center justify-between">
@@ -98,6 +75,42 @@ $sections = $homepageSections ?? $defaultSections;
         </div>
         @endauth
 
+    </div>
+
+    {{-- ══ MAIN COLUMN (sections rendered in configured order) ══ --}}
+    <div id="home-main" class="flex flex-col min-w-0">
+
+        @foreach($sections as $section)
+        @if($section['enabled'] ?? true)
+            @if($section['key'] === 'hero_strip')
+                @include('homepage._hero_strip')
+            @elseif($section['key'] === 'stories')
+                <div class="order-first lg:order-none">@include('homepage._stories')</div>
+            @elseif($section['key'] === 'home_top_widgets')
+                @include('homepage._widgets_zone', ['zoneWidgets' => $homeTopWidgets])
+            @elseif($section['key'] === 'category_tabs')
+                @if(app(\App\Services\Topics::class)->settings()['show_topic_bar'])
+                @include('homepage._category_tabs')
+                @endif
+            @elseif($section['key'] === 'editors_pick')
+                <div class="hidden sm:block">@include('homepage._editors_pick')</div>
+            @elseif($section['key'] === 'posts_feed')
+                @include('homepage._posts_feed')
+            @elseif($section['key'] === 'home_bottom_widgets')
+                @include('homepage._widgets_zone', ['zoneWidgets' => $homeBottomWidgets])
+            @endif
+        @endif
+        @endforeach
+
+    </div>
+
+    {{-- ══ RIGHT SIDEBAR ══ --}}
+    <aside id="home-sidebar" class="space-y-4">
+
+        @include('homepage._trending')
+        @include('homepage._questions')
+        @include('homepage._poll')
+
         <x-newsletter-widget class="mb-6" />
 
         @if($sidebarWidgets->isNotEmpty())
@@ -105,23 +118,6 @@ $sections = $homepageSections ?? $defaultSections;
                 @include('partials._widget', ['widget' => $widget, 'data' => $widgetData])
             @endforeach
         @else
-            <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
-                <h3 class="font-bold text-gray-900 dark:text-white mb-3 text-sm flex items-center gap-1.5">
-                    <span class="text-red-500">🔥</span> ट्रेन्डिङ
-                </h3>
-                <ol class="space-y-2.5">
-                    @foreach($trending as $i => $post)
-                    <li class="flex gap-2.5 items-start">
-                        <span class="text-lg font-black leading-none mt-0.5 min-w-[18px] {{ $i < 3 ? 'text-brand-500' : 'text-gray-200 dark:text-gray-600' }}">{{ $i+1 }}</span>
-                        <div class="flex-1 min-w-0">
-                            <a href="/posts/{{ $post->slug }}" class="text-xs font-medium text-gray-800 dark:text-gray-200 hover:text-brand-600 dark:hover:text-brand-400 transition-colors line-clamp-2 font-nepali leading-snug">{{ $post->title }}</a>
-                            <p class="text-xs text-gray-400 mt-0.5">{{ number_format($post->view_count) }} views</p>
-                        </div>
-                    </li>
-                    @endforeach
-                </ol>
-            </div>
-
             <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
                 <h3 class="font-bold text-gray-900 dark:text-white mb-3 text-sm">📂 विषयहरू</h3>
                 <div class="space-y-1">

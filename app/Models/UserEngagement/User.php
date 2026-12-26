@@ -29,6 +29,10 @@ class User extends Authenticatable
         'website',
         'social_links',
         'is_banned',
+        'spam_status',
+        'spam_status_at',
+        'is_read_only',
+        'behaviour_score',
         'last_seen_at',
         'email_verified_at',
         'ai_credits_used',
@@ -62,6 +66,8 @@ class User extends Authenticatable
             'last_seen_at'       => 'datetime',
             'ai_credits_reset_at'=> 'datetime',
             'is_banned'          => 'boolean',
+            'spam_status_at'     => 'datetime',
+            'is_read_only'       => 'boolean',
             'reward_system'      => 'boolean',
             'social_links'       => 'array',
             'extra_permissions'  => 'array',
@@ -188,7 +194,7 @@ class User extends Authenticatable
 
     public function deviceTokens()
     {
-        return $this->hasMany(\App\Models\Notifications\DeviceToken::class);
+        return $this->hasMany(DeviceToken::class);
     }
 
     public function notificationPreferences()
@@ -226,6 +232,7 @@ class User extends Authenticatable
     {
         $steps = [
             'avatar'   => ['label' => 'Profile photo',        'done' => (bool) $this->avatar_url,          'url' => '/account/personal-info'],
+            'country'  => ['label' => 'Country',               'done' => (bool) $this->countryName(),       'url' => '/account/personal-info#country'],
             'bio'      => ['label' => 'Bio',                   'done' => (bool) $this->bio,                 'url' => '/account/personal-info'],
             'verified' => ['label' => 'Email verified',        'done' => (bool) $this->email_verified_at,   'url' => '/account/personal-info'],
             'twofa'    => ['label' => 'Two-factor auth',       'done' => (bool) $this->two_factor_enabled,  'url' => '/account/security'],
@@ -295,6 +302,25 @@ class User extends Authenticatable
     public function notificationSubscriptions()
     {
         return $this->hasMany(\App\Models\Notifications\NotificationSubscription::class);
+    }
+
+    public function isSuspected(): bool
+    {
+        return $this->spam_status === 'suspected';
+    }
+
+    public function isSpammer(): bool
+    {
+        return $this->spam_status === 'spammer';
+    }
+
+    public function spamStatusLabel(): string
+    {
+        return match ($this->spam_status) {
+            'suspected' => 'Suspected',
+            'spammer'   => 'Spammer',
+            default     => 'Regular Account',
+        };
     }
 
 }

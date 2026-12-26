@@ -53,7 +53,7 @@ class CommunicationSegment extends Model
 
     private function evaluateConditions()
     {
-        $query = \App\Models\User::query();
+        $query = \App\Models\UserEngagement\User::query();
 
         if (!$this->conditions) {
             return $query;

@@ -82,7 +82,7 @@ $__navTitle = match(true) {
     default                                 => 'Home',
 };
 @endphp
-<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
 
     {{-- Mobile hamburger nav (hidden on lg+) --}}
     <div class="lg:hidden mb-4" x-data="{ open: false }">
@@ -96,7 +96,7 @@ $__navTitle = match(true) {
                 </div>
                 @endif
                 <div class="min-w-0">
-                    <p class="text-xs text-gray-400 truncate">{{ auth()->user()->displayName() }}</p>
+                    <p class="text-xs text-gray-400 truncate">{{ auth()->user()->displayName() }} <x-country-flag :user="auth()->user()" class="ml-1" /></p>
                     <p class="font-semibold text-sm text-gray-900 dark:text-white">{{ $__navTitle }}</p>
                 </div>
             </div>
@@ -124,7 +124,7 @@ $__navTitle = match(true) {
                     {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                 </div>
                 @endif
-                <p class="font-bold text-gray-900 dark:text-white text-sm">{{ auth()->user()->displayName() }}</p>
+                <p class="font-bold text-gray-900 dark:text-white text-sm">{{ auth()->user()->displayName() }} <x-country-flag :user="auth()->user()" class="ml-1" /></p>
                 <p class="text-xs text-gray-400 mt-0.5 break-all">{{ auth()->user()->email }}</p>
                 <span class="inline-block mt-1.5 text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-medium">{{ auth()->user()->roleLabel() }}</span>
             </div>
@@ -195,7 +195,7 @@ $__navTitle = match(true) {
                         {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                     </div>
                     @endif
-                    <p class="font-bold text-gray-900 dark:text-white text-sm">{{ auth()->user()->displayName() }}</p>
+                    <p class="font-bold text-gray-900 dark:text-white text-sm">{{ auth()->user()->displayName() }} <x-country-flag :user="auth()->user()" class="ml-1" /></p>
                     <p class="text-xs text-gray-400 mt-0.5 break-all">{{ auth()->user()->email }}</p>
                     <span class="inline-block mt-2 text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-medium">
                         {{ auth()->user()->roleLabel() }}
@@ -272,6 +272,7 @@ $__navTitle = match(true) {
             @endif
             @yield('main')
         </main>
+        <aside class="hidden min-[1100px]:block w-64 flex-shrink-0 space-y-4">@include('shell.right')</aside>
     </div>
 </div>
 

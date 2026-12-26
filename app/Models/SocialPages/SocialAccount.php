@@ -2,6 +2,7 @@
 
 namespace App\Models\SocialPages;
 
+use App\Models\UserEngagement\User;
 use Illuminate\Database\Eloquent\Model;
 
 class SocialAccount extends Model

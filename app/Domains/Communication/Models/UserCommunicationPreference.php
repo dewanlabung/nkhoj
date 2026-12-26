@@ -29,7 +29,7 @@ class UserCommunicationPreference extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'user_id');
+        return $this->belongsTo(\App\Models\UserEngagement\User::class, 'user_id');
     }
 
     public static function getOrCreateForUser($userId): self

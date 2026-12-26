@@ -6,6 +6,7 @@ use App\Models\UserEngagement\User;
 use App\Models\UserEngagement\UserWallet;
 use App\Models\Memberships\VirtualGift;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class GiftController extends Controller
 {
@@ -14,7 +15,8 @@ class GiftController extends Controller
         $wallet = UserWallet::forUser(auth()->id());
         $sent   = VirtualGift::where('sender_id', auth()->id())->with('recipient')->latest()->limit(20)->get();
         $received = VirtualGift::where('recipient_id', auth()->id())->with('sender')->latest()->limit(20)->get();
-        return view('gifts.wallet', compact('wallet', 'sent', 'received'));
+        $earnings = DB::table('coin_awards')->where('user_id', auth()->id())->latest('id')->limit(10)->get();
+        return view('gifts.wallet', compact('wallet', 'sent', 'received', 'earnings'));
     }
 
     public function send(Request $request, User $user)
@@ -31,21 +33,28 @@ class GiftController extends Controller
         $type   = VirtualGift::$types[$data['gift_type']];
         $wallet = UserWallet::forUser(auth()->id());
 
-        if (!$wallet->spend($type['coins'])) {
+        // Taking, giving and recording the coins must all happen, or none of them.
+        $gift = DB::transaction(function () use ($wallet, $type, $user, $data) {
+            if (!$wallet->spend($type['coins'])) {
+                return null;
+            }
+
+            UserWallet::forUser($user->id)->earn($type['coins']);
+
+            return VirtualGift::create([
+                'sender_id'    => auth()->id(),
+                'recipient_id' => $user->id,
+                'gift_type'    => $data['gift_type'],
+                'coins'        => $type['coins'],
+                'context_type' => $data['context_type'] ?? null,
+                'context_id'   => $data['context_id'] ?? null,
+                'message'      => $data['message'] ?? null,
+            ]);
+        });
+
+        if (!$gift) {
             return response()->json(['error' => 'Insufficient coins'], 422);
         }
-
-        UserWallet::forUser($user->id)->earn($type['coins']);
-
-        $gift = VirtualGift::create([
-            'sender_id'    => auth()->id(),
-            'recipient_id' => $user->id,
-            'gift_type'    => $data['gift_type'],
-            'coins'        => $type['coins'],
-            'context_type' => $data['context_type'] ?? null,
-            'context_id'   => $data['context_id'] ?? null,
-            'message'      => $data['message'] ?? null,
-        ]);
 
         return response()->json([
             'success' => true,
@@ -54,14 +63,5 @@ class GiftController extends Controller
             'coins'   => $type['coins'],
             'balance' => $wallet->fresh()->coins,
         ]);
-    }
-
-    // Demo: award free coins (in production this would be a payment gateway callback)
-    public function buyCoins(Request $request)
-    {
-        $data = $request->validate(['package' => 'required|in:100,500,1200,3000']);
-        $wallet = UserWallet::forUser(auth()->id());
-        $wallet->earn((int) $data['package']);
-        return back()->with('success', $data['package'] . ' coins added to your wallet!');
     }
 }

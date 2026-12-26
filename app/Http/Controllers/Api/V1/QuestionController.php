@@ -2,114 +2,159 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Controllers\Controller;
 use App\Models\QnA\Answer;
 use App\Models\QnA\Question;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
-class QuestionController extends Controller
+class QuestionController extends ContentController
 {
-    public function index()
+    public function index(Request $request)
     {
-        $page = $this->visible()->with('user:id,name,username')->latest()->paginate(20);
+        $query = $this->visible()->with('user:id,name')->latest('id');
+        if ($s = $request->query('q')) {
+            $query->where('title', 'like', "%{$s}%");
+        }
 
-        return response()->json([
-            'data' => collect($page->items())->map(fn ($q) => $this->summary($q)),
-            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage()],
-        ]);
+        return $this->paged($query, fn (Question $q) => $this->shape($q));
     }
 
     public function show(string $slug)
     {
-        $question = $this->visible()
-            ->with(['user:id,name,username', 'answers.user:id,name,username'])
-            ->where('slug', $slug)
-            ->firstOrFail();
-
+        $question = $this->visible()->where('slug', $slug)->with(['user:id,name', 'answers.user:id,name'])->firstOrFail();
         $question->increment('views_count');
 
-        return response()->json(['data' => $this->summary($question) + [
-            'answers' => $question->answers->map(fn ($a) => [
-                'id'      => $a->id,
-                'content' => $a->content,
-                'author'  => $a->is_anonymous ? null : $a->user?->name,
-                'is_best' => $a->is_best,
-            ])->sortByDesc('is_best')->values(),
-        ]]);
+        return $this->one($this->shape($question) + [
+            'answers' => $question->answers->sortByDesc('is_best')->values()->map(fn (Answer $a) => [
+                'id' => $a->id, 'content' => $a->content, 'is_best' => (bool) $a->is_best,
+                'author' => $a->is_anonymous ? null : $a->user?->name,
+                'created_at' => $a->created_at,
+            ]),
+        ]);
+    }
+
+    public function mine(Request $request)
+    {
+        return $this->paged(Question::where('user_id', $request->user()->id)->latest('id'), fn (Question $q) => $this->shape($q));
+    }
+
+    public function mineShow(int $id)
+    {
+        $question = Question::findOrFail($id);
+        $this->own($question);
+
+        return $this->one($question);
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'title'        => 'required|string|min:5|max:300',
-            'content'      => 'nullable|string|max:10000',
-            'is_anonymous' => 'boolean',
+        $data = $this->check($request, true);
+        $user = $request->user();
+
+        $question = Question::create($data + [
+            'user_id' => $user->id,
+            'slug'    => $this->slug('questions', $data['title'], 'question'),
+            'status'  => 'open',
         ]);
+        DB::table('question_follows')->insertOrIgnore(['question_id' => $question->id, 'user_id' => $user->id, 'created_at' => now()]);
+        $user->increment('reputation', 2);
 
-        $base = Str::slug($data['title']) ?: 'question';
-        for ($slug = $base, $i = 1; Question::withTrashed()->where('slug', $slug)->exists(); $i++) {
-            $slug = "{$base}-{$i}";
-        }
+        return $this->one($question->only('id', 'slug'), 201);
+    }
 
-        $question = Question::create([
-            'user_id'      => $request->user()->id,
-            'title'        => $data['title'],
-            'slug'         => $slug,
-            'content'      => $data['content'] ?? null,
-            'is_anonymous' => $request->boolean('is_anonymous'),
-            'status'       => 'open',
+    public function update(Request $request, int $id)
+    {
+        $question = Question::findOrFail($id);
+        $this->own($question);
+        $data = $this->check($request, false);
+
+        DB::table('question_revisions')->insert([
+            'question_id' => $question->id, 'user_id' => $request->user()->id,
+            'title' => $question->title, 'content' => $question->content,
+            'created_at' => now(),
         ]);
+        $question->update($data + ['edited_at' => now()]);
 
-        DB::table('question_follows')->insertOrIgnore([
-            'question_id' => $question->id,
-            'user_id'     => $request->user()->id,
-            'created_at'  => now(),
-        ]);
-        $request->user()->increment('reputation', 2);
+        return $this->one($question->only('id', 'slug'));
+    }
 
-        return response()->json(['data' => ['id' => $question->id, 'slug' => $question->slug]], 201);
+    public function destroy(int $id)
+    {
+        $question = Question::findOrFail($id);
+        $this->own($question);
+        $question->delete();
+
+        return $this->done();
     }
 
     public function answer(Request $request, int $id)
     {
-        $data = $request->validate([
-            'content'      => 'required|string|min:10|max:10000',
-            'is_anonymous' => 'boolean',
-        ]);
-
         $question = $this->visible()->findOrFail($id);
-        abort_if($question->status === 'closed', 403, 'This question is closed');
+        abort_if($question->status === 'closed', 422, 'This question is closed.');
+        $data = $request->validate(['content' => 'required|string|min:10|max:20000', 'is_anonymous' => 'nullable|boolean']);
 
         $answer = Answer::create([
-            'question_id'  => $question->id,
-            'user_id'      => $request->user()->id,
-            'content'      => $data['content'],
-            'is_anonymous' => $request->boolean('is_anonymous'),
+            'question_id' => $question->id, 'user_id' => $request->user()->id,
+            'content' => $data['content'], 'is_anonymous' => $request->boolean('is_anonymous'),
         ]);
         $question->increment('answers_count');
         $request->user()->increment('reputation', 1);
 
-        return response()->json(['data' => ['id' => $answer->id]], 201);
+        return $this->one(['id' => $answer->id, 'slug' => $question->slug], 201);
     }
 
-    /** Pending and private questions never leave through the app API. */
+    public function updateAnswer(Request $request, int $id)
+    {
+        $answer = Answer::findOrFail($id);
+        $this->own($answer);
+        $answer->update($request->validate(['content' => 'required|string|min:10|max:20000']));
+
+        return $this->one(['id' => $answer->id]);
+    }
+
+    public function destroyAnswer(int $id)
+    {
+        $answer = Answer::findOrFail($id);
+        $this->own($answer);
+        $question = Question::find($answer->question_id);
+        $answer->delete();
+
+        if ($question) {
+            $question->update([
+                'answers_count'  => Answer::where('question_id', $question->id)->count(),
+                'best_answer_id' => $question->best_answer_id == $id ? null : $question->best_answer_id,
+            ]);
+        }
+
+        return $this->done();
+    }
+
     private function visible()
     {
         return Question::where('status', '!=', 'pending')->where('is_private', false);
     }
 
-    private function summary(Question $q): array
+    private function shape(Question $q): array
     {
         return [
-            'id'            => $q->id,
-            'slug'          => $q->slug,
-            'title'         => $q->title,
-            'content'       => $q->content,
-            'author'        => $q->is_anonymous ? null : $q->user?->name,
-            'answers_count' => $q->answers_count ?? 0,
-            'created_at'    => $q->created_at?->toIso8601String(),
+            'id' => $q->id, 'slug' => $q->slug, 'title' => $q->title, 'content' => $q->content,
+            'author' => $q->is_anonymous ? null : $q->user?->name,
+            'answers_count' => (int) $q->answers_count, 'created_at' => $q->created_at,
         ];
+    }
+
+    private function check(Request $request, bool $new): array
+    {
+        $data = $request->validate([
+            'title'        => ($new ? '' : 'sometimes|') . 'required|string|min:5|max:300',
+            'content'      => 'nullable|string|max:20000',
+            'category_id'  => 'nullable|exists:categories,id',
+            'is_anonymous' => 'nullable|boolean',
+        ]);
+        if (array_key_exists('is_anonymous', $data)) {
+            $data['is_anonymous'] = $request->boolean('is_anonymous');
+        }
+
+        return $data;
     }
 }

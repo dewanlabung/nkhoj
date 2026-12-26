@@ -3,6 +3,7 @@
 namespace App\Models\UserEngagement;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class UserWallet extends Model
 {
@@ -15,12 +16,16 @@ class UserWallet extends Model
         return self::firstOrCreate(['user_id' => $userId], ['coins' => 0, 'total_earned' => 0, 'total_spent' => 0]);
     }
 
+    /** Checks and takes the coins in one query, so the same coins cannot be spent twice. */
     public function spend(int $amount): bool
     {
-        if ($this->coins < $amount) return false;
-        $this->decrement('coins', $amount);
-        $this->increment('total_spent', $amount);
-        return true;
+        $paid = static::whereKey($this->id)->where('coins', '>=', $amount)->update([
+            'coins'       => DB::raw('coins - ' . $amount),
+            'total_spent' => DB::raw('total_spent + ' . $amount),
+        ]);
+        if ($paid) $this->refresh();
+
+        return (bool) $paid;
     }
 
     public function earn(int $amount): void

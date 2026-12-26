@@ -7,29 +7,38 @@
     <div class="bg-gradient-to-br from-brand-500 to-brand-700 rounded-2xl p-6 text-white shadow-lg">
         <p class="text-sm font-semibold opacity-80 mb-1">Coin Balance</p>
         <div class="flex items-end gap-3">
-            <span class="text-5xl font-bold">{{ number_format($wallet->balance) }}</span>
+            <span class="text-5xl font-bold">{{ number_format($wallet->coins) }}</span>
             <span class="text-2xl mb-1">🪙</span>
         </div>
         <p class="text-xs opacity-70 mt-2">Use coins to send virtual gifts to creators you love</p>
     </div>
 
-    {{-- Buy coins --}}
+    {{-- Earning --}}
     <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5">
-        <h2 class="text-base font-bold text-gray-900 dark:text-white mb-4">Buy Coins</h2>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            @foreach([100 => 'Starter', 500 => 'Popular', 1000 => 'Pro', 2500 => 'Elite'] as $amount => $label)
-            <form method="POST" action="/gifts/buy-coins">
-                @csrf
-                <input type="hidden" name="amount" value="{{ $amount }}">
-                <button type="submit" class="w-full flex flex-col items-center gap-1 py-4 border-2 border-gray-200 dark:border-gray-600 hover:border-brand-400 rounded-xl transition-colors group">
-                    <span class="text-2xl">🪙</span>
-                    <span class="text-lg font-bold text-gray-900 dark:text-white group-hover:text-brand-500">{{ number_format($amount) }}</span>
-                    <span class="text-xs text-gray-400">{{ $label }}</span>
-                </button>
-            </form>
+        <h2 class="text-base font-bold text-gray-900 dark:text-white mb-3">How to earn coins</h2>
+        @foreach(config('coins') as $rule)
+        <div class="flex justify-between gap-3 py-1.5 text-sm text-gray-700 dark:text-gray-300">
+            <span>{{ $rule['label'] }}</span>
+            <span class="whitespace-nowrap"><strong class="text-brand-500">+{{ $rule['coins'] }}</strong> · up to {{ $rule['daily'] }} a day</span>
+        </div>
+        @endforeach
+        <p class="text-xs text-gray-400 mt-2">Your activity also earns <a href="/badges" class="text-brand-600 font-semibold">badges</a> automatically.</p>
+        @if($earnings->isNotEmpty())
+        <div class="mt-3 border-t border-gray-100 dark:border-gray-700 pt-3">
+            @foreach($earnings as $e)
+            <div class="flex justify-between text-xs text-gray-500 py-0.5">
+                <span>{{ config("coins.{$e->reason}.label", $e->reason) }} · {{ \Carbon\Carbon::parse($e->created_at)->diffForHumans() }}</span>
+                <span class="font-bold">+{{ $e->coins }}</span>
+            </div>
             @endforeach
         </div>
-        <p class="text-xs text-gray-400 mt-3 text-center">Demo mode — coins are awarded instantly for free</p>
+        @endif
+    </div>
+
+    {{-- Withdraw: not built yet --}}
+    <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5 text-center">
+        <button type="button" disabled class="px-6 py-2.5 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-500 text-sm font-semibold cursor-not-allowed">Withdraw — coming soon</button>
+        <p class="text-xs text-gray-400 mt-2">Withdrawals are still being developed. Coins have no cash value for now.</p>
     </div>
 
     {{-- Gift types reference --}}
@@ -71,7 +80,7 @@
                         <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ $gift->sender->name }}</p>
                         <p class="text-xs text-gray-400">{{ $gift->created_at->diffForHumans() }}</p>
                     </div>
-                    <span class="text-sm font-bold text-brand-500">+{{ $gift->coins_spent }} 🪙</span>
+                    <span class="text-sm font-bold text-brand-500">+{{ $gift->coins }} 🪙</span>
                 </div>
                 @empty
                 <p class="text-sm text-gray-400 text-center py-4">No gifts received yet.</p>
@@ -86,7 +95,7 @@
                         <p class="text-sm font-semibold text-gray-900 dark:text-white">To {{ $gift->recipient->name }}</p>
                         <p class="text-xs text-gray-400">{{ $gift->created_at->diffForHumans() }}</p>
                     </div>
-                    <span class="text-sm font-bold text-red-500">-{{ $gift->coins_spent }} 🪙</span>
+                    <span class="text-sm font-bold text-red-500">-{{ $gift->coins }} 🪙</span>
                 </div>
                 @empty
                 <p class="text-sm text-gray-400 text-center py-4">No gifts sent yet.</p>

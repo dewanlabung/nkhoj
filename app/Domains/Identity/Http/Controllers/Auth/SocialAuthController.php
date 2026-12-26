@@ -49,6 +49,11 @@ class SocialAuthController extends Controller
         Auth::login($user, true);
         try { LoginHistory::record($user->id, $provider); } catch (\Throwable) {}
 
+        // Social sign-up gives no country, so a brand new account is asked for it.
+        if ($user->wasRecentlyCreated && !$user->country_code) {
+            return redirect('/account/personal-info#country')->with('success', 'Welcome! Please select your country.');
+        }
+
         return redirect()->intended('/dashboard');
     }
 }

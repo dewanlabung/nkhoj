@@ -161,7 +161,9 @@
         [data-layout="news"]    #home-sidebar,
         [data-layout="grid"]    #home-sidebar    { display: none !important; }
         @media (min-width: 1024px) {
-            [data-layout="minimal"] #home-main,
+            /* Narrow page wrappers fill the middle column instead of floating inside it. */
+        @media (min-width: 1024px) { .shell-main > [class*="max-w-"] { max-width: none; } }
+        [data-layout="minimal"] #home-main,
             [data-layout="news"]    #home-main,
             [data-layout="grid"]    #home-main    { grid-column: span 4 / span 4; }
         }
@@ -217,7 +219,19 @@
 
 {{-- MAIN CONTENT --}}
 <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-28 lg:pb-8">
+    {{-- Side bars are on by default. A view can set @section('shell', 'left') or 'off'. --}}
+    @php $__shell = trim($__env->yieldContent('shell', 'both')); @endphp
+    @if($__shell === 'off')
     @yield('content')
+    @else
+    <div class="lg:grid gap-5 items-start lg:grid-cols-[200px_minmax(0,1fr)] {{ $__shell === 'both' ? 'min-[1100px]:grid-cols-[200px_minmax(0,1fr)_280px]' : '' }}">
+        <div class="hidden lg:block space-y-4">@include('shell.left')</div>
+        <div class="shell-main min-w-0">@yield('content')</div>
+        @if($__shell === 'both')
+        <aside class="hidden min-[1100px]:block space-y-4">@include('shell.right')</aside>
+        @endif
+    </div>
+    @endif
 </main>
 
 {{-- FOOTER --}}
@@ -397,5 +411,8 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 </script>
+@if(app(\App\Services\Hashtags::class)->settings()['card'])
+@include('hashtags._card')
+@endif
 </body>
 </html>

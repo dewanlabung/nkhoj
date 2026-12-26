@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', 'Chat with ' . $other->name . ' — नखोज')
 @section('content')
 <div class="max-w-lg mx-auto flex flex-col" style="height: calc(100vh - 120px);"
