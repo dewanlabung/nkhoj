@@ -17,6 +17,8 @@ use App\Traits\SavesOptimizedThumbnail;
 
 class DashboardController extends Controller
 {
+    use \App\Domains\Blog\Concerns\SavesPostContent;
+
     use SavesOptimizedThumbnail;
     public function index()
     {
@@ -341,49 +343,7 @@ class DashboardController extends Controller
         return redirect('/dashboard')->with('success', 'Article updated!');
     }
 
-    private function notifyFollowersOfNewPost(Post $post): void
-    {
-        $author   = auth()->user();
-        $followers = $author->followers()->pluck('users.id');
-        $payload  = [
-            'post_slug'    => $post->slug,
-            'post_title'   => $post->title,
-            'author_name'  => $author->name,
-            'author_username' => $author->username,
-        ];
-        foreach ($followers as $followerId) {
-            CreateNotification::dispatch($followerId, 'new_post', $payload);
-        }
-    }
 
-    private function textToBlocks(string $text): array
-    {
-        $blocks = [];
-        foreach (explode("\n", $text) as $line) {
-            $line = trim($line);
-            if ($line) {
-                $blocks[] = ['type' => 'paragraph', 'content' => $line];
-            }
-        }
-        return $blocks;
-    }
 
-    private function syncTags(Post $post, string $tagInput): void
-    {
-        $names = array_filter(array_map('trim', explode(',', $tagInput)));
-
-        // #words written in the title, excerpt or text count as tags too.
-        $text = collect($post->body)->pluck('content')->filter(fn ($c) => is_string($c))
-            ->prepend($post->excerpt)->prepend($post->title)->implode("\n");
-        $names = array_merge($names, \App\Services\Hashtags::inText(strip_tags($text)));
-
-        $tagIds = [];
-        foreach ($names as $name) {
-            if ($tag = \App\Services\Hashtags::findOrCreate($name)) {
-                $tagIds[] = $tag->id;
-            }
-        }
-        $post->tags()->sync(array_unique($tagIds));
-    }
 
 }

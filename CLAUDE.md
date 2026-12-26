@@ -14,3 +14,6 @@ side-bar layout, fluid to the screen, not a narrow locked column.
 ## Delivery
 - Deploy by pushing to `master` only when the owner says so.
 - Tailwind is prebuilt: run `npm run build` and commit `public/build` when classes change.
+
+## App API
+A new module also gets endpoints under `routes/api.php` (v1) for the Android and iOS apps: public reads, owner-only writes behind `EnsureApiWriter`, a named rate limit, and a row in `docs/API.md`.

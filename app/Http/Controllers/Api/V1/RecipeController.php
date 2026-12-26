@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Controllers\Controller;
 use App\Models\MediaContent\Recipe;
 use Illuminate\Http\Request;
 
-class RecipeController extends Controller
+class RecipeController extends ContentController
 {
     public function index(Request $request)
     {
@@ -44,5 +43,85 @@ class RecipeController extends Controller
             ->firstOrFail();
 
         return response()->json(['data' => $recipe]);
+    }
+
+    public function mine(Request $request)
+    {
+        return $this->paged(Recipe::where('user_id', $request->user()->id)->latest('id'));
+    }
+
+    public function mineShow(int $id)
+    {
+        $item = Recipe::findOrFail($id);
+        $this->own($item);
+
+        return $this->one($item);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $this->check($request, true);
+        $data['servings'] ??= 2;
+        $item = Recipe::create($data + [
+            'uuid'          => \Illuminate\Support\Str::uuid(),
+            'user_id'       => $request->user()->id,
+            'slug'          => $this->slug('recipes', $data['title'], 'recipe'),
+            'thumbnail_url' => $this->image('thumbnail', 'recipes'),
+            'is_published'  => true,
+        ]);
+
+        return $this->one($item->only('id', 'slug'), 201);
+    }
+
+    public function update(Request $request, int $id)
+    {
+        $item = Recipe::findOrFail($id);
+        $this->own($item);
+        $data = $this->check($request, false);
+        if ($url = $this->image('thumbnail', 'recipes')) {
+            $data['thumbnail_url'] = $url;
+        }
+        $item->update($data);
+
+        return $this->one($item->only('id', 'slug'));
+    }
+
+    public function destroy(int $id)
+    {
+        $item = Recipe::findOrFail($id);
+        $this->own($item);
+        $item->delete();
+
+        return $this->done();
+    }
+
+    private function check(Request $request, bool $new): array
+    {
+        $required = $new ? 'required' : 'sometimes|required';
+
+        $data = $request->validate([
+            'title'         => "{$required}|string|max:200",
+            'difficulty'    => "{$required}|in:easy,medium,hard",
+            'description'   => 'nullable|string|max:1000',
+            'cuisine_type'  => 'nullable|string|max:100',
+            'meal_type'     => 'nullable|string|max:50',
+            'prep_time'     => 'nullable|integer|min:0',
+            'cook_time'     => 'nullable|integer|min:0',
+            'servings'      => 'nullable|integer|min:1',
+            'ingredients'   => 'nullable|array|max:100',
+            'ingredients.*' => 'nullable|string|max:300',
+            'steps'         => 'nullable|array|max:100',
+            'steps.*'       => 'nullable|string|max:2000',
+            'thumbnail' => 'nullable|image|max:4096',
+        ]);
+        unset($data['thumbnail']);
+
+        foreach (['ingredients', 'steps'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = array_values(array_filter($data[$field] ?? []));
+            }
+        }
+
+        return $data;
     }
 }
