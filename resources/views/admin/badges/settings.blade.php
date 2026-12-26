@@ -11,7 +11,7 @@
     <label class="block">How many beside each name <input type="number" name="max" min="1" max="10" value="{{ $settings['max'] }}" class="w-20 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-2 py-1"></label>
     <label class="flex items-center gap-2"><input type="checkbox" name="requests" value="1" @checked($settings['requests'])> Accept badge requests</label>
     <label class="flex items-center gap-2"><input type="checkbox" name="selling" value="1" @checked($settings['selling'])> Sell badges for wallet coins</label>
-    <p class="rounded-lg bg-amber-50 text-amber-800 px-3 py-2 text-xs">The wallet’s “buy coins” button currently adds coins without any payment, so members could get paid badges free. Keep selling off until a real payment gateway is connected.</p>
+    <p class="rounded-lg bg-amber-50 text-amber-800 px-3 py-2 text-xs">Members cannot buy coins yet, and coins added earlier by the old demo button were free. Check wallet balances before turning selling on.</p>
     <p class="text-xs text-gray-400">Automatic badges and expiry run hourly if your host runs Laravel’s scheduler (cron). Without it, use “Check automatic badges now”. Members are also checked when they open the Badges page.</p>
     <button class="px-5 py-2 rounded-lg bg-indigo-600 text-white font-semibold">Save</button>
 </form>

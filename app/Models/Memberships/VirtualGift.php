@@ -2,6 +2,7 @@
 
 namespace App\Models\Memberships;
 
+use App\Models\UserEngagement\User;
 use Illuminate\Database\Eloquent\Model;
 
 class VirtualGift extends Model

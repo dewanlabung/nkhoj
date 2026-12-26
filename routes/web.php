@@ -739,7 +739,6 @@ Route::middleware('auth')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/wallet',               [\App\Http\Controllers\GiftController::class, 'wallet']);
     Route::post('/gifts/{user}',        [\App\Http\Controllers\GiftController::class, 'send'])->middleware('throttle:20,1');
-    Route::post('/wallet/buy',          [\App\Http\Controllers\GiftController::class, 'buyCoins']);
 });
 
 // ─── Inbox / Disappearing DMs ─────────────────────────────────────────────────
