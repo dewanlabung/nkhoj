@@ -117,3 +117,6 @@ Schedule::command('badges:check')->hourly()->withoutOverlapping();
 
 // Daily and weekly hashtag summaries
 Schedule::command('hashtags:summary')->hourly()->withoutOverlapping();
+
+// Files posts that have no topic yet, by the Topics word/hashtag rules; no-ops unless File Old Posts is on
+Schedule::command('topics:file-old-posts')->hourly()->withoutOverlapping();

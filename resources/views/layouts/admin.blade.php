@@ -232,10 +232,43 @@
                 </div>
             </div>
 
-            <a href="/admin/categories" class="sl {{ request()->is('admin/categories*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
-                Categories
-            </a>
+            {{-- Topics collapsible submenu --}}
+            <div x-data="{ topicsOpen: {{ request()->is('admin/topics*') ? 'true' : 'false' }} }">
+                <button @click="topicsOpen = !topicsOpen"
+                    class="sl w-full justify-between {{ request()->is('admin/topics*') ? 'on' : '' }}">
+                    <span class="flex items-center gap-2.5">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                        Topics
+                    </span>
+                    <svg class="w-3.5 h-3.5 transition-transform" :class="topicsOpen ? 'rotate-90' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <div x-show="topicsOpen" x-cloak class="ml-4 mt-0.5 space-y-0.5 border-l border-white/10 pl-3">
+                    <a href="/admin/topics" class="sl text-[12.5px] {{ request()->is('admin/topics') ? 'on' : '' }}">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h7v7H4V6zm9 0h7v7h-7V6zM4 15h7v7H4v-7zm9 0h7v7h-7v-7z"/></svg>
+                        Topics
+                    </a>
+                    <a href="/admin/topics/no-topic" class="sl text-[12.5px] {{ request()->is('admin/topics/no-topic*') ? 'on' : '' }}">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                        No Topic
+                    </a>
+                    <a href="/admin/topics/rules" class="sl text-[12.5px] {{ request()->is('admin/topics/rules*') ? 'on' : '' }}">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        Rules
+                    </a>
+                    <a href="/admin/topics/activity" class="sl text-[12.5px] {{ request()->is('admin/topics/activity*') ? 'on' : '' }}">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        Activity
+                    </a>
+                    <a href="/admin/topics/settings" class="sl text-[12.5px] {{ request()->is('admin/topics/settings*') ? 'on' : '' }}">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/></svg>
+                        Settings
+                    </a>
+                    <a href="/admin/topics/how-it-works" class="sl text-[12.5px] {{ request()->is('admin/topics/how-it-works*') ? 'on' : '' }}">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s4.332.477 5.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                        How It Works
+                    </a>
+                </div>
+            </div>
             <a href="/admin/tags" class="sl {{ request()->is('admin/tags*') ? 'on' : '' }}">
                 <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"/></svg>
                 Tags

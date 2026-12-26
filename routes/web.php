@@ -22,6 +22,8 @@ use App\Domains\Admin\Http\Controllers\LogsController as AdminLogs;
 use App\Http\Controllers\Admin\GmailOAuthController;
 use App\Domains\Admin\Http\Controllers\AiController as AdminAi;
 use App\Domains\Admin\Http\Controllers\SocialPageAdminController as AdminSocialPage;
+use App\Domains\Admin\Http\Controllers\TopicAdminController as AdminTopic;
+use App\Http\Controllers\TopicController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\SitemapController;
@@ -39,6 +41,15 @@ Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:
 Route::get('/search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:60,1');
 Route::get('/category/{slug}', [CategoryController::class, 'show']);
 Route::get('/tag/{slug}', [TagController::class, 'show']);
+
+// Topics
+Route::get('/topics', [TopicController::class, 'index']);
+Route::get('/topics/{slug}', [TopicController::class, 'show']);
+Route::middleware('auth')->group(function () {
+    Route::get('/my-topics', [TopicController::class, 'myTopics']);
+    Route::post('/topics/{id}/follow', [TopicController::class, 'follow'])->whereNumber('id');
+    Route::post('/topics/{id}/mute', [TopicController::class, 'mute'])->whereNumber('id');
+});
 Route::get('/posts/{slug}', [PostController::class, 'show']);
 Route::post('/posts/{slug}/share', [PostController::class, 'share']);
 
@@ -184,12 +195,25 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/users/{id}/permissions',         [AdminUser::class, 'userPermissions']);
     Route::put('/users/{id}/permissions',         [AdminUser::class, 'updateUserPermissions']);
 
-    // Content
-    Route::get('/categories',                [AdminContent::class, 'categories']);
-    Route::post('/categories',               [AdminContent::class, 'storeCategory']);
-    Route::post('/categories/reorder',       [AdminContent::class, 'reorderCategories']);
-    Route::put('/categories/{id}',           [AdminContent::class, 'updateCategory']);
-    Route::delete('/categories/{id}',        [AdminContent::class, 'deleteCategory']);
+    // Topics (upgraded from the old flat Categories admin)
+    Route::get('/topics',                    [AdminTopic::class, 'index']);
+    Route::get('/topics/create',             [AdminTopic::class, 'create']);
+    Route::post('/topics',                   [AdminTopic::class, 'store']);
+    Route::post('/topics/reorder',           [AdminTopic::class, 'reorder']);
+    Route::get('/topics/no-topic',           [AdminTopic::class, 'noTopic']);
+    Route::post('/topics/no-topic/move',     [AdminTopic::class, 'moveNoTopic']);
+    Route::get('/topics/rules',              [AdminTopic::class, 'rules']);
+    Route::post('/topics/rules',             [AdminTopic::class, 'storeRules']);
+    Route::post('/topics/rules/bulk',        [AdminTopic::class, 'bulkRules']);
+    Route::delete('/topics/rules/{id}',      [AdminTopic::class, 'destroyRule']);
+    Route::get('/topics/activity',           [AdminTopic::class, 'activity']);
+    Route::get('/topics/settings',           [AdminTopic::class, 'settings']);
+    Route::put('/topics/settings',           [AdminTopic::class, 'saveSettings']);
+    Route::get('/topics/how-it-works',       [AdminTopic::class, 'howItWorks']);
+    Route::get('/topics/{id}/edit',          [AdminTopic::class, 'edit'])->whereNumber('id');
+    Route::put('/topics/{id}',               [AdminTopic::class, 'update'])->whereNumber('id');
+    Route::delete('/topics/{id}',            [AdminTopic::class, 'destroy'])->whereNumber('id');
+    Route::post('/topics/{id}/toggle',       [AdminTopic::class, 'toggle'])->whereNumber('id');
 
     // Posts
     Route::get('/posts',                     [AdminContent::class, 'posts']);

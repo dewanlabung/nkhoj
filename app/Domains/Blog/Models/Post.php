@@ -97,6 +97,11 @@ class Post extends Model
         return $query->where('is_featured', true);
     }
 
+    public function scopeWithoutTopic($query)
+    {
+        return $query->whereNull('category_id');
+    }
+
     public function comments(): HasMany
     {
         return $this->hasMany(\App\Models\Blog\Comment::class);
