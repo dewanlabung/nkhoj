@@ -76,7 +76,7 @@ class LogsController extends BaseAdminController
 
         $handle = fopen($path, 'rb');
         fseek($handle, max(0, $size - $read));
-        $content = fread($handle, $read);
+        $content = $read > 0 ? fread($handle, $read) : '';
         fclose($handle);
 
         $lines = array_reverse(explode("\n", trim($content)));

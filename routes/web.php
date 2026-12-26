@@ -129,6 +129,10 @@ Route::get('/auth/{provider}/redirect', [SocialAuthController::class, 'redirect'
 Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback'])->name('social.callback');
 
 // Profile
+// Plain /profile goes to the signed-in member's own profile.
+Route::get('/profile', fn () => ($username = auth()->user()->username)
+    ? redirect('/profile/' . rawurlencode($username))
+    : redirect('/account/personal-info'))->middleware('auth');
 Route::get('/profile/{username}', [\App\Http\Controllers\ProfileController::class, 'show']);
 Route::post('/follow/{id}', [\App\Http\Controllers\ProfileController::class, 'follow'])->middleware('auth');
 

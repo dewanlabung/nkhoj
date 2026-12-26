@@ -19,36 +19,12 @@
             .flex.h-screen { height: auto; min-height: 100svh; }
         }
 
-        /* ── Sidebar nav links ───────────────────────────────── */
-        .sl { display:flex; align-items:center; gap:10px; padding:7px 12px; border-radius:8px; font-size:13.5px; color:#9ca3af; transition:all .15s; cursor:pointer; }
-        .sl:hover { color:#fff; background:rgba(255,255,255,.08); }
-        .sl.on { color:#fff; background:rgba(255,255,255,.13); font-weight:500; }
-        .sl svg { width:16px; height:16px; flex-shrink:0; opacity:.7; }
-        .sl.on svg { opacity:1; }
-
         /* ── Global transitions ──────────────────────────────── */
-        body, aside, header, .bg-white, .bg-gray-50, .bg-gray-100, main { transition: background-color .2s, color .2s; }
+        body, header, .bg-white, .bg-gray-50, .bg-gray-100, main { transition: background-color .2s, color .2s; }
 
         /* ══════════════════════════════════════════════════════
            DARK THEME — Varient-style cool navy palette
            ══════════════════════════════════════════════════════ */
-
-        /* Sidebar: deep navy, distinctly darker than content */
-        html.dark aside { background: #090d18 !important; }
-        html.dark aside .border-white\/10 { border-color: rgba(255,255,255,.05) !important; }
-
-        /* Sidebar section labels — barely-visible navy */
-        html.dark nav > .px-2\.5 > p.text-gray-500,
-        html.dark nav p.uppercase { color: #1e3356 !important; }
-
-        /* Sidebar links — dark palette */
-        html.dark .sl             { color: #3d5572; }
-        html.dark .sl:hover       { color: #8db0d8 !important; background: rgba(255,255,255,.05) !important; }
-        html.dark .sl.on          { color: #c5daf5 !important; background: rgba(99,102,241,.16) !important; font-weight:600; border-left:2px solid #6366f1; margin-left:-2px; padding-left:14px; }
-        html.dark .sl.on svg      { opacity:1; color:#a5c0f0; }
-
-        /* Submenu tree-line in dark */
-        html.dark .border-white\/10 { border-color: rgba(255,255,255,.06) !important; }
 
         /* Header bar in dark */
         html.dark header { background: #0f1825 !important; border-bottom-color: rgba(255,255,255,.06) !important; }
@@ -89,20 +65,8 @@
 
         /* Accent colors pass-through (brand-600, blue-*, green-*, etc.) — keep as-is */
 
-        /* ══════════════════════════════════════════════════════
-           LIGHT THEME — Varient-style clean white
-           ══════════════════════════════════════════════════════ */
-
-        /* Slightly cooler, richer page background */
-        html:not(.dark) body,
-        html:not(.dark) .bg-gray-100 { background: #f2f5f9; }
-
-        /* Cards: add depth with shadow ring instead of flat border */
-        html:not(.dark) .shadow-sm.rounded-xl {
-            box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.04) !important;
-            border-color: rgba(0,0,0,.05) !important;
-        }
     </style>
+    @include('admin.shell.styles')
     @stack('head')
     <script>
         // Apply dark mode before paint to avoid flash
@@ -137,318 +101,14 @@
         x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
     </div>
 
-    <aside class="w-60 bg-gray-900 flex-shrink-0 flex flex-col overflow-y-auto
-        fixed lg:relative inset-y-0 left-0 z-50
-        -translate-x-full lg:translate-x-0 transition-transform duration-250
-        lg:!transform-none"
-        :class="sidebarOpen ? '!translate-x-0' : ''">
-
-        <div class="flex items-center justify-between gap-2.5 px-5 py-4 border-b border-white/10 flex-shrink-0">
-            <div class="flex items-center gap-2.5">
-                <span class="text-xl font-black text-white tracking-tight">{{ $siteName }}</span>
-                <span class="text-[10px] font-semibold text-gray-400 bg-white/10 px-2 py-0.5 rounded-full uppercase tracking-wide">Admin</span>
-            </div>
-            {{-- Close button (mobile only) --}}
-            <button @click="sidebarOpen = false"
-                class="lg:hidden w-7 h-7 flex items-center justify-center rounded-full bg-white/10 text-gray-400 hover:bg-white/20 transition-colors text-lg font-light flex-shrink-0">
-                ×
-            </button>
-        </div>
-
-        <nav class="flex-1 px-2.5 py-4 space-y-0.5 text-sm">
-
-            <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-3 pt-1 pb-1.5">Dashboard</p>
-            <a href="/admin" class="sl {{ request()->is('admin') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                Home
-            </a>
-            <a href="/admin/analytics" class="sl {{ request()->is('admin/analytics') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                Analytics
-            </a>
-            <a href="/admin/homepage" class="sl {{ request()->is('admin/homepage*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                Homepage
-            </a>
-            <a href="/admin/themes" class="sl {{ request()->is('admin/themes*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
-                Themes
-            </a>
-            <a href="/admin/appearance" class="sl {{ request()->is('admin/appearance*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                Appearance
-            </a>
-            <a href="/admin/navigation" class="sl {{ request()->is('admin/navigation*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/></svg>
-                Navigation
-            </a>
-            <a href="/admin/pages" class="sl {{ request()->is('admin/pages*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                Pages
-            </a>
-
-            <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-3 pt-4 pb-1.5">Content</p>
-            <button onclick="document.getElementById('format-chooser').classList.remove('hidden')"
-                class="sl w-full text-left">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                Add Post
-            </button>
-
-            {{-- Collapsible Posts submenu --}}
-            <div x-data="{ postsOpen: {{ request()->is('admin/posts*') ? 'true' : 'false' }} }">
-                <button @click="postsOpen = !postsOpen"
-                    class="sl w-full justify-between {{ request()->is('admin/posts*') ? 'on' : '' }}">
-                    <span class="flex items-center gap-2.5">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                        Posts
-                    </span>
-                    <svg class="w-3.5 h-3.5 transition-transform" :class="postsOpen ? 'rotate-90' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                </button>
-                <div x-show="postsOpen" x-cloak class="ml-4 mt-0.5 space-y-0.5 border-l border-white/10 pl-3">
-                    <a href="/admin/posts" class="sl text-[12.5px] {{ request()->is('admin/posts') && !request('status') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h7"/></svg>
-                        All Posts
-                    </a>
-                    <a href="/admin/posts?status=draft" class="sl text-[12.5px] {{ request('status') === 'draft' ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        Pending Posts
-                    </a>
-                    <a href="/admin/posts?status=scheduled" class="sl text-[12.5px] {{ request('status') === 'scheduled' ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                        Scheduled Posts
-                    </a>
-                    <a href="/admin/posts?post_format=event" class="sl text-[12.5px] {{ request('post_format') === 'event' ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                        Events
-                    </a>
-                    <a href="/admin/posts?status=archived" class="sl text-[12.5px] {{ request('status') === 'archived' ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
-                        Drafts / Archived
-                    </a>
-                    <a href="/admin/questions" class="sl text-[12.5px] {{ request()->is('admin/questions*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        Questions
-                    </a>
-                </div>
-            </div>
-
-            {{-- Topics collapsible submenu --}}
-            <div x-data="{ topicsOpen: {{ request()->is('admin/topics*') ? 'true' : 'false' }} }">
-                <button @click="topicsOpen = !topicsOpen"
-                    class="sl w-full justify-between {{ request()->is('admin/topics*') ? 'on' : '' }}">
-                    <span class="flex items-center gap-2.5">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
-                        Topics
-                    </span>
-                    <svg class="w-3.5 h-3.5 transition-transform" :class="topicsOpen ? 'rotate-90' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                </button>
-                <div x-show="topicsOpen" x-cloak class="ml-4 mt-0.5 space-y-0.5 border-l border-white/10 pl-3">
-                    <a href="/admin/topics" class="sl text-[12.5px] {{ request()->is('admin/topics') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h7v7H4V6zm9 0h7v7h-7V6zM4 15h7v7H4v-7zm9 0h7v7h-7v-7z"/></svg>
-                        Topics
-                    </a>
-                    <a href="/admin/topics/no-topic" class="sl text-[12.5px] {{ request()->is('admin/topics/no-topic*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                        No Topic
-                    </a>
-                    <a href="/admin/topics/rules" class="sl text-[12.5px] {{ request()->is('admin/topics/rules*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                        Rules
-                    </a>
-                    <a href="/admin/topics/activity" class="sl text-[12.5px] {{ request()->is('admin/topics/activity*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        Activity
-                    </a>
-                    <a href="/admin/topics/settings" class="sl text-[12.5px] {{ request()->is('admin/topics/settings*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/></svg>
-                        Settings
-                    </a>
-                    <a href="/admin/topics/how-it-works" class="sl text-[12.5px] {{ request()->is('admin/topics/how-it-works*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s4.332.477 5.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-                        How It Works
-                    </a>
-                </div>
-            </div>
-            <a href="/admin/tags" class="sl {{ request()->is('admin/tags*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"/></svg>
-                Tags
-            </a>
-            <a href="/admin/polls" class="sl {{ request()->is('admin/polls*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                Polls
-            </a>
-            <a href="/admin/widgets" class="sl {{ request()->is('admin/widgets*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/></svg>
-                Widgets
-            </a>
-
-            <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-3 pt-4 pb-1.5">Media</p>
-            <a href="/admin/media" class="sl {{ request()->is('admin/media*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                Media Library
-            </a>
-            <a href="/admin/ads" class="sl {{ request()->is('admin/ads*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>
-                Ad Spaces
-            </a>
-
-            <a href="/admin/memberships" class="sl {{ request()->is('admin/memberships*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3l14 9-14 9V3z"/></svg>
-                Memberships
-            </a>
-
-            <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-3 pt-4 pb-1.5">Plugins</p>
-            <div x-data="{ spamGuardOpen: {{ request()->is('admin/spam-guard*') ? 'true' : 'false' }} }">
-                <button @click="spamGuardOpen = !spamGuardOpen"
-                    class="sl w-full justify-between {{ request()->is('admin/spam-guard*') ? 'on' : '' }}">
-                    <span class="flex items-center gap-2.5">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                        AI Spam Guard
-                    </span>
-                    <svg class="w-3.5 h-3.5 transition-transform" :class="spamGuardOpen ? 'rotate-90' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                </button>
-                <div x-show="spamGuardOpen" x-cloak class="ml-4 mt-0.5 space-y-0.5 border-l border-white/10 pl-3">
-                    <a href="/admin/spam-guard" class="sl text-[12.5px] {{ request()->is('admin/spam-guard') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/></svg>
-                        Overview
-                    </a>
-                    <a href="/admin/spam-guard/checks" class="sl text-[12.5px] {{ request()->is('admin/spam-guard/checks*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                        Checks
-                    </a>
-                    <a href="/admin/spam-guard/campaigns" class="sl text-[12.5px] {{ request()->is('admin/spam-guard/campaigns*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-5.13a4 4 0 11-8 0 4 4 0 018 0zm6 0a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                        Campaigns
-                    </a>
-                    <a href="/admin/spam-guard/training" class="sl text-[12.5px] {{ request()->is('admin/spam-guard/training*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422A12.083 12.083 0 0112 21a12.083 12.083 0 01-6.16-10.422L12 14z"/></svg>
-                        Training
-                    </a>
-                    <a href="/admin/spam-guard/settings" class="sl text-[12.5px] {{ request()->is('admin/spam-guard/settings*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/></svg>
-                        Settings
-                    </a>
-                    <a href="/admin/spam-guard/how-it-works" class="sl text-[12.5px] {{ request()->is('admin/spam-guard/how-it-works*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s4.332.477 5.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-                        How It Works
-                    </a>
-                </div>
-            </div>
-
-            <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-3 pt-4 pb-1.5">Community</p>
-
-            {{-- Social Pages collapsible submenu --}}
-            <div x-data="{ pagesOpen: {{ request()->is('admin/social-pages*') || request()->is('admin/page-categories*') ? 'true' : 'false' }} }">
-                <button @click="pagesOpen = !pagesOpen"
-                    class="sl w-full justify-between {{ request()->is('admin/social-pages*') || request()->is('admin/page-categories*') ? 'on' : '' }}">
-                    <span class="flex items-center gap-2.5">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                        Social Pages
-                    </span>
-                    <svg class="w-3.5 h-3.5 transition-transform" :class="pagesOpen ? 'rotate-90' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                </button>
-                <div x-show="pagesOpen" x-cloak class="ml-4 mt-0.5 space-y-0.5 border-l border-white/10 pl-3">
-                    <a href="/admin/social-pages" class="sl text-[12.5px] {{ request()->is('admin/social-pages') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
-                        All Pages
-                    </a>
-                    <a href="/admin/social-pages?status=pending_verification" class="sl text-[12.5px] {{ request()->is('admin/social-pages') && request('status') === 'pending_verification' ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
-                        Verifications
-                    </a>
-                    <a href="/admin/page-categories" class="sl text-[12.5px] {{ request()->is('admin/page-categories*') ? 'on' : '' }}">
-                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
-                        Page Categories
-                    </a>
-                </div>
-            </div>
-
-            <a href="/admin/comments" class="sl {{ request()->is('admin/comments*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
-                Comments
-            </a>
-            <a href="/admin/reports" class="sl {{ request()->is('admin/reports*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6H10.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/></svg>
-                Content Reports
-            </a>
-            <a href="/admin/spam-control" class="sl {{ request()->is('admin/spam-control*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                Spam Control
-            </a>
-            <a href="/admin/contacts" class="sl {{ request()->is('admin/contacts*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                Contact Messages
-            </a>
-            <a href="/admin/support" class="sl {{ request()->is('admin/support*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                Support Center
-            </a>
-            <a href="/admin/newsletter/campaigns" class="sl {{ request()->is('admin/newsletter*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg>
-                Newsletter
-            </a>
-
-            <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-3 pt-4 pb-1.5">Users & Permissions</p>
-            <a href="/admin/users" class="sl {{ request()->is('admin/users*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                Users
-            </a>
-            <a href="/admin/roles" class="sl {{ request()->is('admin/roles*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                Roles &amp; Permissions
-            </a>
-            <a href="/admin/hashtags" class="sl {{ request()->is('admin/hashtags*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 4L7 20M17 4l-2 16M5 9h15M4 15h15"/></svg>
-                Hashtags
-            </a>
-            <a href="/admin/badges" class="sl {{ request()->is('admin/badges*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
-                Badges
-            </a>
-
-            <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-3 pt-4 pb-1.5">Settings</p>
-
-            <a href="/admin/settings" class="sl {{ request()->is('admin/settings*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                Settings
-            </a>
-            <a href="/admin/mail-settings" class="sl {{ request()->is('admin/mail-settings*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                Mail Settings
-            </a>
-
-            <a href="/admin/logs" class="sl {{ request()->is('admin/logs') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                System Logs
-            </a>
-            <a href="/admin/error-logs" class="sl {{ request()->is('admin/error-logs*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                Error Logs
-            </a>
-        </nav>
-
-        <div class="px-2.5 pb-4 pt-2 border-t border-white/10 flex-shrink-0 space-y-1">
-            <a href="/admin/backup" class="sl w-full">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                Database Backup
-            </a>
-            <a href="/admin/deploy" class="sl w-full {{ request()->is('admin/deploy*') ? 'on' : '' }}">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                Deploy
-            </a>
-            <a href="/" class="sl w-full">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                Back to Site
-            </a>
-        </div>
-    </aside>
+    @include('admin.shell.sidebar')
 
     {{-- ─── MAIN ──────────────────────────────────────────────── --}}
     <div class="flex-1 flex flex-col min-w-0">
 
         {{-- Top bar --}}
         <header class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 sm:px-6 h-14 flex items-center justify-between flex-shrink-0">
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0">
                 {{-- Mobile hamburger --}}
                 <button @click="sidebarOpen = !sidebarOpen"
                     class="lg:hidden w-9 h-9 flex items-center justify-center rounded-lg text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
@@ -456,7 +116,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                     </svg>
                 </button>
-                <h1 class="text-base font-bold text-gray-900 dark:text-white">@yield('title', 'Dashboard')</h1>
+                <h1 class="text-base font-bold text-gray-900 dark:text-white truncate">@yield('title', 'Dashboard')</h1>
             </div>
 
             <div class="flex items-center gap-2">
@@ -482,72 +142,15 @@
                     </svg>
                 </a>
 
-                {{-- User dropdown --}}
-                <div class="relative" x-data="{ open: false }" @click.outside="open = false">
-                    <button @click="open = !open"
-                        class="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
-                        <div class="w-8 h-8 rounded-full bg-brand-500 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-                            {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-                        </div>
-                        <div class="text-left hidden sm:block">
-                            <p class="text-xs font-semibold text-gray-900 dark:text-white leading-none">{{ auth()->user()->name }}</p>
-                            <p class="text-[10px] text-gray-400 leading-none mt-0.5">
-                                {{ ucfirst(auth()->user()->role) }}
-                                @if(auth()->user()->role === 'admin')
-                                <span class="text-brand-500 font-bold">· Super Admin</span>
-                                @endif
-                            </p>
-                        </div>
-                        <svg class="w-4 h-4 text-gray-400 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                        </svg>
-                    </button>
-
-                    {{-- Dropdown menu --}}
-                    <div x-show="open" x-cloak x-transition:enter="transition ease-out duration-100"
-                        x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
-                        class="absolute right-0 top-12 w-52 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg overflow-hidden z-50">
-
-                        <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-                            <p class="text-xs font-bold text-gray-900 dark:text-white">{{ auth()->user()->name }}</p>
-                            <p class="text-[11px] text-gray-400 truncate">{{ auth()->user()->email }}</p>
-                        </div>
-
-                        <div class="py-1">
-                            <a href="/profile/{{ auth()->user()->username }}" target="_blank"
-                                class="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                <svg class="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                                View Profile
-                            </a>
-                            <a href="/account/settings"
-                                class="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                <svg class="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                Account Settings
-                            </a>
-                            <a href="/account/password"
-                                class="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                <svg class="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
-                                Change Password
-                            </a>
-                        </div>
-
-                        <div class="border-t border-gray-100 dark:border-gray-700 py-1">
-                            <form method="POST" action="/logout">
-                                @csrf
-                                <button type="submit"
-                                    class="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-left">
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-                                    Log Out
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
+                <button type="button" onclick="document.getElementById('format-chooser').classList.remove('hidden')"
+                    class="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold whitespace-nowrap">
+                    <span aria-hidden="true">+</span><span>New<span class="hidden sm:inline"> post</span></span>
+                </button>
             </div>
         </header>
 
         {{-- Content --}}
-        <main class="flex-1 overflow-y-auto overflow-x-hidden p-6 pb-24 lg:pb-6 bg-gray-50 dark:bg-gray-900">
+        <main class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 pb-24 lg:pb-6 bg-gray-50 dark:bg-gray-900">
             @if(session('success'))
             <div class="mb-5 p-3 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-400 rounded-lg text-sm">
                 ✅ {{ session('success') }}

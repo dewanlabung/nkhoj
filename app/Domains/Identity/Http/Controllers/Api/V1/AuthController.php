@@ -4,6 +4,7 @@ namespace App\Domains\Identity\Http\Controllers\Api\V1;
 
 use App\Domains\Identity\Services\AccountRecoveryService;
 use App\Domains\Identity\Services\RegistrationService;
+use App\Domains\Identity\Services\TwoFactorService;
 use App\Http\Controllers\Controller;
 use App\Models\UserEngagement\User;
 use Illuminate\Http\Request;
@@ -41,6 +42,7 @@ class AuthController extends Controller
             'device_name' => 'required|string|max:80',
             'scopes'      => 'nullable|array',
             'scopes.*'    => 'in:read,write,notifications',
+            'code'        => 'nullable|string|max:32',
         ]);
 
         $user = User::where('email', $data['email'])->first();
@@ -51,6 +53,18 @@ class AuthController extends Controller
 
         if ($user->is_banned) {
             return response()->json(['error' => 'Account suspended'], 403);
+        }
+
+        // A password alone must not sign in an account protected by two-factor authentication.
+        if ($user->two_factor_enabled) {
+            $code = trim($data['code'] ?? '');
+            $twoFactor = app(TwoFactorService::class);
+            if ($code === '' || !($twoFactor->verifyChallenge($user, $code) || $twoFactor->useRecoveryCode($user, $code))) {
+                return response()->json([
+                    'error' => $code === '' ? 'Enter your two-factor code' : 'Invalid two-factor code',
+                    'two_factor_required' => true,
+                ], 401);
+            }
         }
 
         $token = $user->createToken($data['device_name'], $data['scopes'] ?? ['read', 'write']);

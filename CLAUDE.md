@@ -9,6 +9,7 @@ side-bar layout, fluid to the screen, not a narrow locked column.
 - `@section('shell', 'off')` only for forms, editors, sign-in pages and full-screen media.
 - Do not wrap a new page in `max-w-*`. Let it fill the middle column.
 - Bar contents live in `resources/views/shell/`. Views using `layouts.account` get the right bar from the same files.
+- A new admin page gets an entry in `resources/views/admin/shell/menu.blade.php`.
 - Check new pages at 375, 1200 and 1440 px wide with no sideways scrolling.
 
 ## Delivery

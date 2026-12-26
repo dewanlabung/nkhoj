@@ -6,20 +6,28 @@
 @endpush
 
 @section('content')
+<div class="mb-5">
+    <h2 class="text-xl font-bold text-gray-900 dark:text-white">Welcome back, {{ auth()->user()->name }}</h2>
+    <p class="text-sm text-gray-500 dark:text-gray-400">{{ now()->format('l, j F Y') }}</p>
+</div>
+
 {{-- Stat tiles --}}
-<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
     @foreach([
-        ['Total Posts',    $stats['posts'],     'bg-blue-500',   'text-blue-600 dark:text-blue-400'],
-        ['Published',      $stats['published'], 'bg-green-500',  'text-green-600 dark:text-green-400'],
-        ['Total Users',    $stats['users'],     'bg-purple-500', 'text-purple-600 dark:text-purple-400'],
-        ['Comments',       $stats['comments'],  'bg-yellow-500', 'text-yellow-600 dark:text-yellow-400'],
-        ['Total Views',    number_format($stats['views']), 'bg-red-500', 'text-red-600 dark:text-red-400'],
-        ['Tags',           $stats['tags'],      'bg-indigo-500', 'text-indigo-600 dark:text-indigo-400'],
-    ] as [$label, $val, $color, $accent])
-    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-4 shadow-sm">
-        <div class="text-2xl font-black text-gray-900 dark:text-white">{{ $val }}</div>
-        <div class="text-xs {{ $accent }} mt-0.5 font-medium">{{ $label }}</div>
-    </div>
+        ['Total users',  $stats['users'],     '/admin/users',     '#4f46e5', 'M12 11a4 4 0 100-8 4 4 0 000 8zM5 21v-1a6 6 0 016-6h2a6 6 0 016 6v1'],
+        ['Total posts',  $stats['posts'],     '/admin/posts',     '#2563eb', 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h6m-6 4h6'],
+        ['Published',    $stats['published'], '/admin/posts',     '#16a34a', 'M5 13l4 4L19 7'],
+        ['Comments',     $stats['comments'],  '/admin/comments',  '#d97706', 'M4 5h16v11H9l-5 4z'],
+        ['Total views',  $stats['views'],     '/admin/analytics', '#db2777', 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10 3a3 3 0 100-6 3 3 0 000 6z'],
+        ['Tags',         $stats['tags'],      '/admin/tags',      '#0891b2', 'M3 12V4a1 1 0 011-1h8l9 9-9 9zM8 8h.01'],
+    ] as [$label, $val, $href, $color, $path])
+    <a href="{{ $href }}" class="adm-tile">
+        <span class="adm-tile-icon" style="color:{{ $color }};background:{{ $color }}1a"><svg viewBox="0 0 24 24"><path d="{{ $path }}"/></svg></span>
+        <span class="min-w-0">
+            <span class="block text-2xl font-bold text-gray-900 dark:text-white leading-tight">{{ number_format($val) }}</span>
+            <span class="block text-sm text-gray-500 dark:text-gray-400">{{ $label }}</span>
+        </span>
+    </a>
     @endforeach
 </div>
 
@@ -29,10 +37,10 @@
     <div class="lg:col-span-2 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
         <div class="flex items-center justify-between mb-4">
             <div>
-                <h3 class="font-bold text-gray-900 dark:text-white text-sm">Earnings & Stats</h3>
-                <p class="text-xs text-gray-400 dark:text-gray-500">Unique Pageviews — Last 30 days</p>
+                <h3 class="font-bold text-gray-900 dark:text-white text-sm">Views</h3>
+                <p class="text-xs text-gray-400 dark:text-gray-500">Views on posts created each day, last 30 days</p>
             </div>
-            <span class="text-2xl font-black text-blue-600 dark:text-blue-400">{{ number_format($stats['views']) }}</span>
+            <span class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">{{ number_format(array_sum($chartData)) }}</span>
         </div>
         <div style="position:relative;height:180px">
             <canvas id="viewChart" role="img" aria-label="Pageviews chart">Pageviews over time.</canvas>
@@ -41,12 +49,12 @@
 
     {{-- Highlights --}}
     <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
-        <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-4">Highlights</h3>
+        <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-4">Needs attention</h3>
         <div class="space-y-1">
             @foreach([
                 ['Pending Posts',    $stats['pending_posts'] ?? 0,   '/admin/posts?status=draft'],
                 ['Contact Messages', $stats['contacts'] ?? 0,        '/admin/contacts'],
-                ['Newsletter',       $stats['subscribers'] ?? 0,     '/admin/newsletter/campaigns'],
+                ['Subscribers',      $stats['subscribers'] ?? 0,     '/admin/newsletter'],
                 ['Email Campaigns',  $stats['email_campaigns'] ?? 0, '/admin/newsletter/campaigns'],
                 ['Pending Comments', $stats['pending_comments'] ?? 0,'/admin/comments'],
             ] as [$label, $count, $href])
@@ -70,7 +78,7 @@
             <a href="/admin/posts?status=draft" class="text-xs text-brand-600 hover:underline">View All</a>
         </div>
         <div class="divide-y divide-gray-50 dark:divide-gray-700/40">
-            @forelse($recentPosts->where('status', 'draft')->take(5) as $post)
+            @forelse($pendingPosts as $post)
             <div class="px-5 py-3 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
                 <div class="min-w-0">
                     <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ $post->title }}</p>

@@ -57,7 +57,8 @@ class MembershipController extends Controller
         $method = $request->input('method');
         $user   = auth()->user();
 
-        if ($plan->price === 0 || $method === 'free') {
+        // Only a plan that really costs nothing is free; the form's "method" cannot make it so.
+        if ((float) $plan->price <= 0) {
             $this->subscriptions->activateFree($user, $plan);
             return redirect('/membership/success?free=1');
         }

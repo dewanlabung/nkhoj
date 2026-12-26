@@ -44,7 +44,7 @@ class DashboardController extends BaseAdminController
                 'email_campaigns'  => EmailCampaign::count(),
                 'sending_campaigns' => EmailCampaign::where('status', 'sending')->count(),
             ],
-            'recentPosts'    => Post::with('author')->latest()->limit(15)->get(),
+            'pendingPosts'   => Post::with('author')->where('status', 'draft')->latest()->limit(5)->get(),
             'recentComments' => Comment::with(['post', 'author'])->latest()->limit(6)->get(),
             'recentUsers'    => User::latest()->limit(8)->get(),
             'chartLabels'    => $chartLabels,

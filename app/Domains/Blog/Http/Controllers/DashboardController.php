@@ -393,9 +393,6 @@ class DashboardController extends Controller
         return redirect('/dashboard')->with('success', 'Article updated!');
     }
 
-
-
-
     /** @throws \Illuminate\Validation\ValidationException */
     private function guardTopicChoice(int $topicId, ?string $postFormat): void
     {
