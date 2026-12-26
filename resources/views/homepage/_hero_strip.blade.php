@@ -10,7 +10,9 @@
             <img src="{{ $hero->thumbnail_url }}" alt="" @if($column) loading="lazy" @endif class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
             @endif
             <span class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"></span>
-            @if($hero->category)<span class="relative text-xs text-white/80 font-nepali">{{ $hero->category->name_ne ?? $hero->category->name_en }}</span>@endif
+            @if($hero->category)
+            <span class="relative text-xs text-white/80 font-nepali">{{ $hero->category->name_ne ?? $hero->category->name_en }}</span>
+            @endif
             <h2 class="relative font-bold text-white leading-snug font-nepali line-clamp-2 {{ $column === 0 ? 'text-lg' : 'text-sm' }}">{{ $hero->title }}</h2>
             <span class="relative text-xs text-white/70 mt-1">{{ $hero->author->name }} · {{ $hero->published_at->diffForHumans() }}</span>
         </a>

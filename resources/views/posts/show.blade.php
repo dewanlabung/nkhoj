@@ -27,8 +27,10 @@
         {"@type": "ListItem", "position": 1, "name": "Home", "item": "{{ url('/') }}"},
         @if($post->category)
         {"@type": "ListItem", "position": 2, "name": "{{ addslashes($post->category->name_en) }}", "item": "{{ url('/category/'.$post->category->slug) }}"},
+        {"@type": "ListItem", "position": 3, "name": "{{ addslashes($post->title) }}", "item": "{{ url('/posts/'.$post->slug) }}"}
+        @else
+        {"@type": "ListItem", "position": 2, "name": "{{ addslashes($post->title) }}", "item": "{{ url('/posts/'.$post->slug) }}"}
         @endif
-        {"@type": "ListItem", "position": {{ $post->category ? 3 : 2 }}, "name": "{{ addslashes($post->title) }}", "item": "{{ url('/posts/'.$post->slug) }}"}
     ]
 }
 </script>
