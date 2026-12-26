@@ -276,7 +276,8 @@ class ContentController extends BaseAdminController
             'subscribers'       => NewsletterSubscriber::latest()->paginate(30),
             'totalSubscribers'  => NewsletterSubscriber::count(),
             'activeSubscribers' => NewsletterSubscriber::where('is_active', true)->count(),
-            'templates'         => NewsletterTemplate::latest()->get(),
+            'templates'         => $templates = NewsletterTemplate::orderByDesc('is_default')->orderBy('id')->get(),
+            'previews'          => $templates->mapWithKeys(fn ($t) => [$t->id => app(\App\Services\Newsletter\Mailing::class)->render($t->html_content)])->all(),
             'tab'               => $tab,
         ]);
     }
@@ -309,40 +310,32 @@ class ContentController extends BaseAdminController
     public function storeTemplate(Request $request)
     {
         $this->requireAdmin();
-        $data = $request->validate([
-            'name' => 'required|string|max:150',
-            'subject' => 'required|string|max:255',
-            'html_content' => 'required|string',
-            'text_content' => 'nullable|string',
-            'is_default' => 'nullable|boolean',
-        ]);
 
-        if ($request->boolean('is_default')) {
-            NewsletterTemplate::update(['is_default' => false]);
-        }
-
-        NewsletterTemplate::create($data);
-        return back()->with('success', 'Template created.');
+        return $this->saveTemplate($request, new NewsletterTemplate());
     }
 
     public function updateTemplate(Request $request, int $id)
     {
         $this->requireAdmin();
+
+        return $this->saveTemplate($request, NewsletterTemplate::findOrFail($id));
+    }
+
+    private function saveTemplate(Request $request, NewsletterTemplate $template)
+    {
         $data = $request->validate([
             'name' => 'required|string|max:150',
             'subject' => 'required|string|max:255',
-            'html_content' => 'required|string',
-            'text_content' => 'nullable|string',
-            'is_default' => 'nullable|boolean',
+            'html_content' => 'required|string|max:200000',
         ]);
+        $data['is_default'] = $request->boolean('is_default');
+        $template->fill($data)->save();
 
-        $template = NewsletterTemplate::findOrFail($id);
-        if ($request->boolean('is_default')) {
-            NewsletterTemplate::where('id', '!=', $id)->update(['is_default' => false]);
+        if ($data['is_default']) {
+            NewsletterTemplate::where('id', '!=', $template->id)->update(['is_default' => false]);
         }
 
-        $template->update($data);
-        return back()->with('success', 'Template updated.');
+        return redirect('/admin/newsletter?tab=templates')->with('success', 'Template saved.');
     }
 
     public function deleteTemplate(int $id)

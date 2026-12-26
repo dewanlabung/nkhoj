@@ -82,7 +82,7 @@
 
         <div class="p-4 sm:p-6 flex justify-end">
             <button class="rounded-lg bg-gray-900 dark:bg-white px-5 py-2.5 text-sm font-semibold text-white dark:text-gray-900 hover:opacity-90"
-                    @click="if (!test && !confirm('Send this newsletter to everyone in the chosen audience?')) $event.preventDefault()">
+                    @click="if (!test && !confirm(/\[[^\]]{3,}\]/.test((window.tinymce?.get('nl-message')?.getContent({ format: 'text' }) || '') + ' ' + $root.querySelector('[name=subject]').value) ? 'It still has [bracketed] text to replace. Send it anyway?' : 'Send this newsletter to everyone in the chosen audience?')) $event.preventDefault()">
                 <span x-text="test ? 'Send Test' : 'Send'">Send</span>
             </button>
         </div>
@@ -141,6 +141,14 @@
         document.getElementById('nl-message').value = t.html_content;
         window.tinymce?.get('nl-message')?.setContent(t.html_content);
     });
+
+    // "Use" on the templates screen lands here with ?template=ID.
+    const wanted = new URLSearchParams(location.search).get('template');
+    const picker = document.getElementById('nl-template');
+    if (picker && templates[wanted] && !document.querySelector('#nl-form [name=subject]').value) {
+        picker.value = wanted;
+        picker.dispatchEvent(new Event('change'));
+    }
 
     @if($sending)
     const token = document.querySelector('meta[name=csrf-token]').content;
