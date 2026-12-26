@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', 'Upload Reel — नखोज')
 @section('content')
 <div class="max-w-xl mx-auto">

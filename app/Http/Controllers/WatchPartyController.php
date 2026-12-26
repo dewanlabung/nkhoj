@@ -12,12 +12,11 @@ class WatchPartyController extends Controller
 {
     public function index()
     {
-        $parties = WatchParty::whereIn('status', ['waiting', 'playing', 'paused'])
-            ->with('host')
-            ->withCount('members')
-            ->latest()
-            ->paginate(12);
-        return view('watch-party.index', compact('parties'));
+        $list = fn () => WatchParty::with(['host', 'members'])->latest();
+        $active = $list()->whereIn('status', ['waiting', 'playing', 'paused'])->limit(12)->get();
+        $past = $list()->whereNotIn('status', ['waiting', 'playing', 'paused'])->limit(8)->get();
+
+        return view('watch-party.index', compact('active', 'past'));
     }
 
     public function create()

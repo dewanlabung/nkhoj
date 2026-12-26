@@ -1,0 +1,16 @@
+# NKHOJ project rules
+
+## Page layout for every feature module
+The owner wants every system page and every new module to sit in the shared
+side-bar layout, fluid to the screen, not a narrow locked column.
+
+- A view that extends `layouts.app` gets the left and right bars by default. Leave it that way for new modules.
+- `@section('shell', 'left')` only for a page that already has its own right column.
+- `@section('shell', 'off')` only for forms, editors, sign-in pages and full-screen media.
+- Do not wrap a new page in `max-w-*`. Let it fill the middle column.
+- Bar contents live in `resources/views/shell/`. Views using `layouts.account` get the right bar from the same files.
+- Check new pages at 375, 1200 and 1440 px wide with no sideways scrolling.
+
+## Delivery
+- Deploy by pushing to `master` only when the owner says so.
+- Tailwind is prebuilt: run `npm run build` and commit `public/build` when classes change.

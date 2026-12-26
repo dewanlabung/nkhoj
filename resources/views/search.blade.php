@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'left')
 @section('title', $query ? 'खोज: ' . $query . ' — nkhoj' : 'खोज — nkhoj')
 
 @section('content')

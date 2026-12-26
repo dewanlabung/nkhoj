@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', $liveStream->title . ' — नखोज Live')
 @section('content')
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4" x-data="liveChat({{ $liveStream->id }}, {{ $liveStream->isLive() ? 'true' : 'false' }})">
