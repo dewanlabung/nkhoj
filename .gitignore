@@ -75,3 +75,5 @@ _common_ref/
 .claude/common.zip
 .claude/helpers.php
 .claude/routes/
+
+.phpunit.cache/
