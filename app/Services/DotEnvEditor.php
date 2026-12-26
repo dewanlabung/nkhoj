@@ -22,18 +22,14 @@ class DotEnvEditor
         $content = file_get_contents($this->path);
 
         foreach ($values as $key => $value) {
-            $key = strtoupper($key);
-            $formatted = $this->formatValue($value);
+            $line = strtoupper($key) . '=' . $this->formatValue($value);
+            $pattern = '/^[ \t]*' . preg_quote(strtoupper($key), '/') . '[ \t]*=[^\r\n]*/m';
 
-            if (Str::contains($content, $key . '=')) {
-                preg_match("/($key=)(.*?)(\n|\Z)/msi", $content, $matches);
-                $content = str_replace(
-                    $matches[1] . $matches[2],
-                    $matches[1] . $formatted,
-                    $content,
-                );
-            } else {
-                $content .= "\n$key=$formatted";
+            // A callback keeps "$1" or backslashes in a password from being read as references.
+            $content = preg_replace_callback($pattern, fn () => $line, $content, -1, $found);
+
+            if (!$found) {
+                $content = rtrim($content, "\n") . "\n" . $line . "\n";
             }
         }
 
@@ -52,11 +48,10 @@ class DotEnvEditor
             return 'true';
         }
 
-        $value = trim((string) $value);
+        $value = trim(str_replace(["\r", "\n"], '', (string) $value));
 
-        if (preg_match('/\s/', $value) || Str::contains($value, '#')) {
-            $value = str_replace('"', "'", $value);
-            $value = '"' . $value . '"';
+        if (!preg_match('/^[A-Za-z0-9_.:\/@+,=-]*$/', $value)) {
+            $value = '"' . addcslashes($value, '\\"$') . '"';
         }
 
         return $value;

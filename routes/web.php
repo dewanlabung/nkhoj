@@ -348,7 +348,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/content-settings/auto-delete', [AdminSettings::class, 'updateAutoDelete']);
 
     // Settings hub overview
-    Route::get('/settings-hub',                         [AdminSettings::class, 'settingsHub']);
+    Route::redirect('/settings-hub', '/admin/settings');
     // Settings — main + granular sub-routes
     Route::get('/settings',                             [AdminSettings::class, 'settings']);
     Route::post('/settings',                            [AdminSettings::class, 'updateSettings']);
@@ -394,8 +394,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/email-settings/test',      [AdminSettings::class, 'sendTestEmail']);
 
     // Mail Settings (SMTP Configuration)
-    Route::get('/mail-settings',             [\App\Domains\Admin\Http\Controllers\MailSettingsController::class, 'edit']);
-    Route::post('/mail-settings',            [\App\Domains\Admin\Http\Controllers\MailSettingsController::class, 'update']);
+    Route::redirect('/mail-settings', '/admin/email-settings');
 
     // Security
     Route::get('/security',                  [AdminSettings::class, 'security']);

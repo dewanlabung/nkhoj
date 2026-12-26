@@ -5,9 +5,9 @@
             ['Dashboard', 'gauge', '/admin'],
             ['Analytics', 'chart', [['Overview', '/admin/analytics'], ['Search terms', '/admin/search-analytics']]],
             ['Settings', 'gear', [
-                ['General', '/admin/settings'], ['Settings hub', '/admin/settings-hub'], ['Content', '/admin/content-settings'],
+                ['General', '/admin/settings'], ['Content', '/admin/content-settings'],
                 ['Localization', '/admin/localized-settings'], ['Sign-in', '/admin/auth-settings'], ['Email', '/admin/email-settings'],
-                ['Mail server', '/admin/mail-settings'], ['SEO', '/admin/seo'], ['Google News', '/admin/google-news'],
+                ['SEO', '/admin/seo'], ['Google News', '/admin/google-news'],
                 ['Security', '/admin/security'], ['Storage', '/admin/storage'], ['Cache', '/admin/cache'], ['Queue', '/admin/queue-settings'],
             ]],
             ['Design', 'brush', [['Appearance', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Navigation', '/admin/navigation'], ['Widgets', '/admin/widgets']]],
