@@ -58,11 +58,13 @@
                         <span class="text-4xl font-black text-brand-200/80">{{ strtoupper(substr($post->title,0,1)) }}</span>
                     </div>
                     @endif
+                    @if($post->category)
                     <div class="absolute top-3 left-3">
                         <span class="text-xs px-2.5 py-1 bg-brand-500 text-white rounded-full font-bold">
                             {{ $post->category->name_ne ?? $post->category->name_en }}
                         </span>
                     </div>
+                    @endif
                 </a>
                 <div class="p-4 flex-1 flex flex-col">
                     <div class="flex items-center gap-2 mb-2">

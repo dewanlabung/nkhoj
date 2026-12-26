@@ -25,8 +25,12 @@
     "@type": "BreadcrumbList",
     "itemListElement": [
         {"@type": "ListItem", "position": 1, "name": "Home", "item": "{{ url('/') }}"},
+        @if($post->category)
         {"@type": "ListItem", "position": 2, "name": "{{ addslashes($post->category->name_en) }}", "item": "{{ url('/category/'.$post->category->slug) }}"},
         {"@type": "ListItem", "position": 3, "name": "{{ addslashes($post->title) }}", "item": "{{ url('/posts/'.$post->slug) }}"}
+        @else
+        {"@type": "ListItem", "position": 2, "name": "{{ addslashes($post->title) }}", "item": "{{ url('/posts/'.$post->slug) }}"}
+        @endif
     ]
 }
 </script>
@@ -80,8 +84,10 @@
         <nav class="flex items-center gap-2 text-sm text-gray-400 mb-6">
             <a href="/" class="hover:text-brand-600">Home</a>
             <span>/</span>
+            @if($post->category)
             <a href="/category/{{ $post->category->slug }}" class="hover:text-brand-600">{{ $post->category->name_en }}</a>
             <span>/</span>
+            @endif
             <span class="text-gray-600 truncate">{{ Str::limit($post->title, 40) }}</span>
         </nav>
 
@@ -99,10 +105,12 @@
             <div class="p-8">
                 {{-- Category + Tags --}}
                 <div class="flex flex-wrap items-center gap-2 mb-4">
+                    @if($post->category)
                     <a href="/category/{{ $post->category->slug }}"
                         class="px-3 py-1 bg-brand-50 text-brand-600 text-xs font-semibold rounded-full uppercase tracking-wide hover:bg-brand-100">
                         {{ $post->category->name_ne ?? $post->category->name_en }}
                     </a>
+                    @endif
                     @foreach($post->tags as $tag)
                     <a href="/tag/{{ $tag->slug }}" class="text-xs text-gray-400 hover:text-gray-600">#{{ $tag->name_en }}</a>
                     @endforeach

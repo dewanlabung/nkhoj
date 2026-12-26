@@ -16,9 +16,11 @@
                     <span class="text-3xl font-black text-brand-200">{{ strtoupper(substr($pick->title,0,1)) }}</span>
                 </div>
                 @endif
+                @if($pick->category)
                 <div class="absolute top-2 left-2">
                     <span class="text-xs px-2 py-0.5 bg-brand-500 text-white rounded-full font-semibold">{{ $pick->category->name_ne ?? $pick->category->name_en }}</span>
                 </div>
+                @endif
             </div>
             <div class="p-3">
                 <h3 class="text-sm font-bold text-gray-900 dark:text-white group-hover:text-brand-600 transition-colors line-clamp-2 font-nepali leading-snug">{{ $pick->title }}</h3>
