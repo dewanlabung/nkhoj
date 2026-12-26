@@ -20,3 +20,12 @@ jobs:
           cat /tmp/resp.txt
           echo "HTTP status: $HTTP"
           echo "$HTTP" | grep -qE '^2' || { echo "Deploy failed"; exit 1; }
+
+      - name: Check the new code is on the live site
+        run: |
+          RESULT=$(curl -sS -L -o /dev/null -w "%{http_code} %{content_type}" https://dewanlabung.com.np/flags/np.svg)
+          echo "flags/np.svg: $RESULT"
+          case "$RESULT" in
+            "200 image/svg"*) echo "Server has the new code" ;;
+            *) echo "::error::The server did not receive the new code"; exit 1 ;;
+          esac
