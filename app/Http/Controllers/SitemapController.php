@@ -15,7 +15,7 @@ class SitemapController extends Controller
     public function index()
     {
         $posts      = Post::where('status', 'published')->latest('published_at')->get(['slug', 'published_at', 'updated_at']);
-        $categories = Category::all(['slug', 'updated_at']);
+        $categories = Category::where('is_active', true)->get(['slug', 'updated_at']);
         $tags       = Tag::all(['slug', 'updated_at']);
         $events     = Event::where('is_published', true)->latest()->get(['slug', 'uuid', 'updated_at']);
         $recipes    = Recipe::where('is_published', true)->latest()->get(['slug', 'uuid', 'updated_at']);

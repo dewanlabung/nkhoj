@@ -88,7 +88,9 @@ $sections = $homepageSections ?? $defaultSections;
             @elseif($section['key'] === 'home_top_widgets')
                 @include('homepage._widgets_zone', ['zoneWidgets' => $homeTopWidgets])
             @elseif($section['key'] === 'category_tabs')
+                @if(app(\App\Services\Topics::class)->settings()['show_topic_bar'])
                 @include('homepage._category_tabs')
+                @endif
             @elseif($section['key'] === 'editors_pick')
                 <div class="hidden sm:block">@include('homepage._editors_pick')</div>
             @elseif($section['key'] === 'posts_feed')
