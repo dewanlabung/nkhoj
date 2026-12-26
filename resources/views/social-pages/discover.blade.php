@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('shell', 'left')
+@section('shell', 'off')
 
 @section('title', 'Pages — Discover')
 
