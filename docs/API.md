@@ -76,4 +76,5 @@ All need a signed-in token; sending needs "write" access and is limited to 20 a 
 ## Announcements
 
 `GET announcements` lists the banners the caller should see (public; send a token to get members' ones).
+`message` is plain text; `message_html` keeps the formatting.
 `POST announcements/{id}/dismiss` closes one for the signed-in member.

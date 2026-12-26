@@ -2,6 +2,7 @@
 
 namespace App\Domains\Announcement\Models;
 
+use App\Support\SafeHtml;
 use Illuminate\Database\Eloquent\Model;
 
 class Announcement extends Model
@@ -20,6 +21,17 @@ class Announcement extends Model
         'ends_at' => 'datetime',
         'notified_at' => 'datetime',
     ];
+
+    /** Cleaned again on the way out, so nothing unsafe is printed whatever is stored. */
+    public function messageHtml(): string
+    {
+        return SafeHtml::clean($this->message);
+    }
+
+    public function messageText(): string
+    {
+        return SafeHtml::text($this->message);
+    }
 
     /** Status is computed from the dates, never stored. */
     public function status(): string

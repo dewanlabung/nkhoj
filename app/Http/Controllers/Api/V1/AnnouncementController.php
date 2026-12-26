@@ -14,7 +14,11 @@ class AnnouncementController extends ContentController
     public function index(Request $request)
     {
         return $this->one(array_map(
-            fn (Announcement $a) => $a->only('id', 'title', 'message', 'link_url', 'type', 'closable', 'starts_at', 'ends_at'),
+            fn (Announcement $a) => [
+                ...$a->only('id', 'title', 'link_url', 'type', 'closable', 'starts_at', 'ends_at'),
+                'message'      => $a->messageText(),
+                'message_html' => $a->messageHtml(),
+            ],
             $this->announcements->visibleFor($request)
         ));
     }
