@@ -5,12 +5,13 @@ namespace App\Domains\Account\Http\Controllers;
 use App\Domains\Account\Services\AccountService;
 use App\Http\Controllers\Controller;
 use App\Models\Memberships\Subscription;
+use App\Services\SpamGuard\SpamGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
 
 class AccountController extends Controller
 {
-    public function __construct(private AccountService $account) {}
+    public function __construct(private AccountService $account, private SpamGuardService $spamGuard) {}
 
     public function home()
     {
@@ -38,6 +39,11 @@ class AccountController extends Controller
         ]);
 
         $this->account->updatePersonalInfo($user, $request->all());
+
+        if ($user->wasChanged('bio') || $user->wasChanged('website')) {
+            $this->spamGuard->checkProfile($user);
+        }
+
         return back()->with('success', 'Personal info updated.');
     }
 

@@ -29,6 +29,7 @@ class AccountController extends Controller
             'bio'        => $user->bio,
             'website'    => $user->website,
             'created_at' => $user->created_at,
+            'is_read_only' => (bool) $user->is_read_only,
         ]);
     }
 

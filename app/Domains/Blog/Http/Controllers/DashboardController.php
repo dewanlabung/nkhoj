@@ -4,12 +4,15 @@ namespace App\Domains\Blog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
+use App\Domains\Blog\Models\TopicActivityLog;
 use App\Jobs\CreateNotification;
 use App\Models\Blog\Category;
 use App\Models\Blog\Comment;
 use App\Models\Blog\Post;
 use App\Models\Blog\Tag;
 use App\Models\MediaContent\Story;
+use App\Services\Topics as TopicsService;
+use App\Services\SpamGuard\SpamGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,6 +23,19 @@ class DashboardController extends Controller
     use \App\Domains\Blog\Concerns\SavesPostContent;
 
     use SavesOptimizedThumbnail;
+
+    public function __construct(private TopicsService $topics, private SpamGuardService $spamGuard) {}
+
+    /** Required unless the topic requirement is optional/off, or this post type is exempt. */
+    private function topicRequirementRule(?string $postFormat): string
+    {
+        $settings = $this->topics->settings();
+        if ($postFormat && in_array($postFormat, $settings['skip_post_types'] ?? [], true)) {
+            return 'nullable';
+        }
+
+        return $settings['timeline_requirement'] === 'required' ? 'required' : 'nullable';
+    }
     public function index()
     {
         $posts = Post::where('author_id', auth()->id())->latest()->paginate(20);
@@ -76,8 +92,10 @@ class DashboardController extends Controller
 
     public function create()
     {
-        $categories  = Category::orderBy('sort_order')->get();
+        $categories  = Category::roots()->enabled()->orderBy('sort_order')->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get()
+            ->filter(fn (Category $c) => $c->canBePostedToBy(auth()->user()));
         $allTags     = Tag::orderBy('name_en')->get();
+        $topicRequirement = $this->topics->settings()['timeline_requirement'];
         $postFormat  = request('format', 'article');
         $validFormats = ['article','sorted_list','table_of_contents','trivia_quiz','personality_quiz','poll','recipe','event'];
         if (!in_array($postFormat, $validFormats)) $postFormat = 'article';
@@ -91,7 +109,7 @@ class DashboardController extends Controller
         if ($postFormat === 'poll') {
             return view('dashboard.create-poll', compact('categories', 'allTags'));
         }
-        return view('dashboard.create', compact('categories', 'allTags', 'postFormat'));
+        return view('dashboard.create', compact('categories', 'allTags', 'postFormat', 'topicRequirement'));
     }
 
     public function store(Request $request)
@@ -102,7 +120,7 @@ class DashboardController extends Controller
             'title'         => 'required|string|max:300',
             'excerpt'       => 'nullable|string|max:1000',
             'body'          => 'nullable|string',
-            'category_id'   => 'required|exists:categories,id',
+            'category_id'   => $this->topicRequirementRule($request->input('post_format')) . '|exists:categories,id',
             'status'        => 'in:draft,published',
             'post_format'   => 'nullable|string|max:50',
             'seo_title'     => 'nullable|string|max:160',
@@ -140,6 +158,10 @@ class DashboardController extends Controller
         }
 
         $data = $request->validate($rules);
+
+        if (!empty($data['category_id'])) {
+            $this->guardTopicChoice((int) $data['category_id'], $data['post_format'] ?? null);
+        }
 
         $thumbnailUrl = $data['thumbnail_url'] ?? null;
         if ($request->hasFile('thumbnail')) {
@@ -210,8 +232,15 @@ class DashboardController extends Controller
         $post = Post::create($postData);
         $this->syncTags($post, $data['tags'] ?? '');
 
+        if ($post->category_id) {
+            TopicActivityLog::record($post->id, null, $post->category_id, 'composer', auth()->id());
+        } elseif ($this->topics->settings()['file_new_posts']) {
+            $this->topics->fileByRules($post);
+        }
+
         if ($post->status === 'published') {
             $this->notifyFollowersOfNewPost($post);
+            $this->spamGuard->checkPost($post);
         }
 
         // Create a story from this post if toggled on
@@ -233,8 +262,11 @@ class DashboardController extends Controller
     public function edit(int $id)
     {
         $post       = Post::with('tags')->where('author_id', auth()->id())->findOrFail($id);
-        $categories = Category::orderBy('sort_order')->get();
+        $categories = Category::enabled()->orderBy('sort_order')->get()
+            ->filter(fn (Category $c) => $c->id === $post->category_id || $c->canBePostedToBy(auth()->user()));
         $allTags    = Tag::orderBy('name_en')->get();
+        $canChangeTopic = $this->authorCanChangeTopic($post);
+        $topicRequirement = $this->topics->settings()['timeline_requirement'];
 
         $bodyText = is_array($post->body)
             ? implode("\n\n", array_column($post->body, 'content'))
@@ -242,7 +274,7 @@ class DashboardController extends Controller
 
         $currentTags = $post->tags->pluck('name_en')->implode(', ');
 
-        return view('dashboard.edit', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags'));
+        return view('dashboard.edit', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags', 'canChangeTopic', 'topicRequirement'));
     }
 
     public function update(Request $request, int $id)
@@ -254,7 +286,7 @@ class DashboardController extends Controller
             'slug'           => 'nullable|string|max:300',
             'excerpt'        => 'nullable|string|max:500',
             'body'           => 'nullable|string',
-            'category_id'   => 'required|exists:categories,id',
+            'category_id'   => 'nullable|exists:categories,id',
             'status'         => 'in:draft,published,scheduled,archived',
             'visibility'     => 'nullable|in:public,members,private',
             'scheduled_at'   => 'nullable|date',
@@ -275,6 +307,17 @@ class DashboardController extends Controller
             'sources.*.label'  => 'nullable|string|max:200',
             'sources.*.url'    => 'nullable|string|max:500',
         ]);
+
+        $previousTopicId = $post->category_id;
+        $newTopicId = (int) ($data['category_id'] ?? 0) ?: null;
+        if ($newTopicId !== $previousTopicId) {
+            if (!$this->authorCanChangeTopic($post)) {
+                $newTopicId = $previousTopicId;
+            } elseif ($newTopicId) {
+                $this->guardTopicChoice($newTopicId, $post->post_format);
+            }
+        }
+        $data['category_id'] = $newTopicId;
 
         $thumbnailUrl = $data['thumbnail_url'] ?? $post->thumbnail_url;
         if ($request->hasFile('thumbnail')) {
@@ -324,8 +367,15 @@ class DashboardController extends Controller
 
         $this->syncTags($post, $data['tags'] ?? '');
 
+        if ($post->wasChanged('category_id')) {
+            TopicActivityLog::record($post->id, $previousTopicId, $post->category_id, 'composer', auth()->id());
+        } elseif (!$post->category_id && $this->topics->settings()['file_new_posts']) {
+            $this->topics->fileByRules($post);
+        }
+
         if ($post->wasChanged('status') && $post->status === 'published') {
             $this->notifyFollowersOfNewPost($post);
+            $this->spamGuard->checkPost($post);
         }
 
         // Create a story from this post if toggled on
@@ -343,7 +393,29 @@ class DashboardController extends Controller
         return redirect('/dashboard')->with('success', 'Article updated!');
     }
 
+    /** @throws \Illuminate\Validation\ValidationException */
+    private function guardTopicChoice(int $topicId, ?string $postFormat): void
+    {
+        $topic = Category::find($topicId);
+        if (!$topic || !$topic->is_active) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['category_id' => 'Pick a topic that is open to new posts.']);
+        }
+        if (!$topic->canBePostedToBy(auth()->user())) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['category_id' => 'Only ' . lcfirst($topic->whoCanPostLabel()) . ' can post in ' . $topic->name_en . '.']);
+        }
+        if (!$topic->allowsPostType($postFormat)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['category_id' => $topic->name_en . ' doesn\'t accept this kind of post.']);
+        }
+    }
 
+    private function authorCanChangeTopic(Post $post): bool
+    {
+        if (auth()->user()->isMod()) return true;
 
-
+        return match ($this->topics->settings()['author_can_change']) {
+            'always'         => true,
+            'while_editable' => $post->status !== 'published',
+            default          => false,
+        };
+    }
 }

@@ -4,7 +4,6 @@ namespace App\Domains\Admin\Http\Controllers;
 
 use App\Models\Configuration\AdZone;
 use App\Models\QnA\Answer;
-use App\Models\Blog\Category;
 use App\Models\Blog\Comment;
 use App\Models\Core\ContactMessage;
 use App\Models\Core\NewsletterSubscriber;
@@ -14,62 +13,12 @@ use App\Models\Blog\Post;
 use App\Models\QnA\Question;
 use App\Models\Blog\Tag;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
 class ContentController extends BaseAdminController
 {
-    // ── Categories ─────────────────────────────────────────────
-
-    public function categories()
-    {
-        $this->requireAdmin();
-        return view('admin.categories', ['categories' => Category::withCount('posts')->orderBy('sort_order')->get()]);
-    }
-
-    public function storeCategory(Request $request)
-    {
-        $this->requireAdmin();
-        $data = $request->validate(['name_en' => 'required|string|max:100', 'name_ne' => 'nullable|string|max:100', 'slug' => 'nullable|string|max:100', 'sort_order' => 'nullable|integer']);
-        $data['slug'] = $data['slug'] ?: Str::slug($data['name_en']);
-        Category::create($data);
-        Cache::forget('home_categories');
-        return back()->with('success', 'Category added.');
-    }
-
-    public function updateCategory(Request $request, int $id)
-    {
-        $this->requireAdmin();
-        Category::findOrFail($id)->update($request->validate([
-            'name_en'      => 'required|string|max:100',
-            'name_ne'      => 'nullable|string|max:100',
-            'sort_order'   => 'nullable|integer',
-            'is_active'    => 'nullable|boolean',
-            'is_exclusive' => 'nullable|boolean',
-            'color'        => 'nullable|string|max:20',
-        ]));
-        Cache::forget('home_categories');
-        return back()->with('success', 'Category updated.');
-    }
-
-    public function reorderCategories(Request $request)
-    {
-        $this->requireAdmin();
-        foreach ($request->input('order', []) as $index => $id) {
-            Category::where('id', $id)->update(['sort_order' => $index + 1]);
-        }
-        \App\Models\Blog\Category::forgetMenu();
-        return response()->json(['ok' => true]);
-    }
-
-    public function deleteCategory(int $id)
-    {
-        $this->requireAdmin();
-        Category::findOrFail($id)->delete();
-        Cache::forget('home_categories');
-        return back()->with('success', 'Category deleted.');
-    }
+    // Categories/Topics admin moved to TopicAdminController (Admin > Topics).
 
     // ── Posts ──────────────────────────────────────────────────
 

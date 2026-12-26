@@ -17,8 +17,8 @@ Route::middleware('throttle:60,1')->group(function () {
 // API v1
 Route::prefix('v1')->name('api.v1.')->group(function () {
     // Auth — register, issue / revoke tokens
-    Route::post('/auth/register', [V1\AuthController::class, 'register'])->middleware('throttle:10,1,login');
-    Route::post('/auth/token',    [V1\AuthController::class, 'token'])->middleware('throttle:10,1,login');
+    Route::post('/auth/register', [V1\AuthController::class, 'register'])->middleware('throttle:10,1,register');
+    Route::post('/auth/token',    [V1\AuthController::class, 'token'])->middleware('throttle:10,1,sign-in');
     Route::post('/auth/forgot-password', [V1\AuthController::class, 'forgotPassword'])->middleware('throttle:5,10,forgot');
     Route::delete('/auth/token',  [V1\AuthController::class, 'revoke'])->middleware('auth:sanctum');
     Route::get('/auth/me',        [V1\AuthController::class, 'me'])->middleware('auth:sanctum');
@@ -53,6 +53,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         // Account
         Route::get('/account/me',        [AccountApiController::class, 'me']);
+        Route::get('/spam-guard/status', [V1\SpamGuardController::class, 'status'])->middleware('throttle:60,1,spam-status');
         Route::patch('/account/me',      [AccountApiController::class, 'update']);
         Route::post('/account/avatar',   [AccountApiController::class, 'updateAvatar']);
         Route::patch('/account/password',[AccountApiController::class, 'changePassword']);

@@ -26,11 +26,11 @@
             class="whitespace-nowrap px-4 py-1.5 text-sm font-semibold rounded-full transition-colors">
             सम्पूर्ण
         </button>
-        @foreach(\App\Models\Blog\Category::menu() as $cat)
-        <button @click="switchTab('/category/{{ $cat->slug }}', $el)"
-            :class="activeTab === '/category/{{ $cat->slug }}' ? 'bg-brand-500 text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'"
+        @foreach(\App\Models\Blog\Category::topicBar(auth()->user()) as $cat)
+        <button @click="switchTab('/topics/{{ $cat->slug }}', $el)"
+            :class="activeTab === '/topics/{{ $cat->slug }}' ? 'bg-brand-500 text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'"
             class="whitespace-nowrap px-4 py-1.5 text-sm font-medium rounded-full transition-colors font-nepali">
-            {{ $cat->name_ne ?? $cat->name_en }}
+            {{ $cat->icon }} {{ $cat->name_ne ?? $cat->name_en }}
         </button>
         @endforeach
     </div>

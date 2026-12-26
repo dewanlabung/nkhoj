@@ -20,7 +20,7 @@
     @endforeach
     @foreach($categories as $cat)
     <url>
-        <loc>{{ url('/category/' . $cat->slug) }}</loc>
+        <loc>{{ url('/topics/' . $cat->slug) }}</loc>
         <changefreq>weekly</changefreq>
         <priority>0.7</priority>
     </url>
