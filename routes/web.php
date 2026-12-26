@@ -58,6 +58,7 @@ Route::middleware('auth')->group(function () {
 // Must stay registered before the /posts/{slug} show route below so "create" isn't read as a slug.
 Route::middleware('auth')->group(function () {
     Route::get('/posts/create', [DashboardController::class, 'create']);
+    Route::get('/posts/mine', [DashboardController::class, 'index']);
     Route::post('/posts', [DashboardController::class, 'store'])->middleware('readonly.forbid');
     Route::get('/posts/{id}/edit', [DashboardController::class, 'edit'])->whereNumber('id');
     Route::put('/posts/{id}', [DashboardController::class, 'update'])->whereNumber('id');
