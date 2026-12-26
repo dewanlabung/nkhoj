@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\BlogController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\TagController;
@@ -41,6 +42,7 @@ Route::get('/leaderboard', [HomeController::class, 'leaderboard']);
 Route::get('/health', fn() => response()->json(['status' => 'ok', 'app' => 'nkhoj', 'time' => now()->toIso8601String()]));
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:30,1');
 Route::get('/search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:60,1');
+Route::get('/blog', [BlogController::class, 'index']);
 Route::get('/category/{slug}', [CategoryController::class, 'show']);
 Route::get('/tag/{slug}', [TagController::class, 'show']);
 
