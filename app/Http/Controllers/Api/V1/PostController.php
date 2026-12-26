@@ -11,8 +11,8 @@ class PostController extends Controller
     public function index(Request $request)
     {
         $query = Post::where('status', 'published')
-            ->with('author:id,name,username')
-            ->select('id', 'title', 'slug', 'excerpt', 'thumbnail_url', 'view_count', 'author_id', 'published_at');
+            ->with(['author:id,name,username', 'category'])
+            ->select('id', 'title', 'slug', 'excerpt', 'thumbnail_url', 'view_count', 'author_id', 'category_id', 'published_at');
 
         if ($s = $request->query('q')) {
             $query->where(fn($q) => $q->where('title', 'like', "%{$s}%")->orWhere('excerpt', 'like', "%{$s}%"));

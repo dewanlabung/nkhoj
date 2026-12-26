@@ -341,7 +341,7 @@ class DashboardController extends Controller
         return redirect('/dashboard')->with('success', 'Article updated!');
     }
 
-    private function notifyFollowersOfNewPost(Post $post): void
+    public function notifyFollowersOfNewPost(Post $post): void
     {
         $author   = auth()->user();
         $followers = $author->followers()->pluck('users.id');

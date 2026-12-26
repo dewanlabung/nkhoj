@@ -19,6 +19,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Auth — register, issue / revoke tokens
     Route::post('/auth/register', [V1\AuthController::class, 'register'])->middleware('throttle:10,1');
     Route::post('/auth/token',    [V1\AuthController::class, 'token'])->middleware('throttle:10,1');
+    Route::post('/auth/forgot-password', [V1\AuthController::class, 'forgotPassword'])->middleware('throttle:5,10');
     Route::delete('/auth/token',  [V1\AuthController::class, 'revoke'])->middleware('auth:sanctum');
     Route::get('/auth/me',        [V1\AuthController::class, 'me'])->middleware('auth:sanctum');
 
@@ -31,6 +32,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/recipes',            [V1\RecipeController::class, 'index']);
         Route::get('/recipes/{slug}',     [V1\RecipeController::class, 'show']);
         Route::get('/search',             [V1\SearchController::class, 'index']);
+        Route::get('/categories',         [V1\ContentController::class, 'categories']);
+        Route::get('/questions',          [V1\QuestionController::class, 'index']);
+        Route::get('/questions/{slug}',   [V1\QuestionController::class, 'show']);
         Route::get('/users/{username}',   [AccountApiController::class, 'profile']);
     });
 
@@ -45,6 +49,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::patch('/account/me',      [AccountApiController::class, 'update']);
         Route::post('/account/avatar',   [AccountApiController::class, 'updateAvatar']);
         Route::patch('/account/password',[AccountApiController::class, 'changePassword']);
+
+        // Creating content
+        Route::middleware(['throttle:20,1', \App\Http\Middleware\EnsureCanWrite::class])->group(function () {
+            Route::post('/posts',                  [V1\ContentController::class, 'storePost']);
+            Route::post('/events',                 [V1\ContentController::class, 'storeEvent']);
+            Route::post('/recipes',                [V1\ContentController::class, 'storeRecipe']);
+            Route::post('/questions',              [V1\QuestionController::class, 'store']);
+            Route::post('/questions/{id}/answers', [V1\QuestionController::class, 'answer']);
+        });
 
         // Social graph
         Route::post('/users/{id}/follow',[AccountApiController::class, 'follow']);
