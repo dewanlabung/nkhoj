@@ -767,6 +767,6 @@ class SettingsController extends BaseAdminController
 
         return $failed
             ? response('Deploy step(s) failed: ' . implode(', ', $failed), 500)
-            : response('OK', 200);
+            : response('OK ' . trim((string) exec('cd ' . base_path() . ' && git rev-parse HEAD')), 200);
     }
 }
