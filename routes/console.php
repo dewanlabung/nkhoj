@@ -120,3 +120,5 @@ Schedule::command('hashtags:summary')->hourly()->withoutOverlapping();
 
 // Files posts that have no topic yet, by the Topics word/hashtag rules; no-ops unless File Old Posts is on
 Schedule::command('topics:file-old-posts')->hourly()->withoutOverlapping();
+
+Schedule::command('spam-guard:process-queue')->everyFiveMinutes()->withoutOverlapping();

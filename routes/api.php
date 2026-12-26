@@ -53,6 +53,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         // Account
         Route::get('/account/me',        [AccountApiController::class, 'me']);
+        Route::get('/spam-guard/status', [V1\SpamGuardController::class, 'status'])->middleware('throttle:60,1,spam-status');
         Route::patch('/account/me',      [AccountApiController::class, 'update']);
         Route::post('/account/avatar',   [AccountApiController::class, 'updateAvatar']);
         Route::patch('/account/password',[AccountApiController::class, 'changePassword']);

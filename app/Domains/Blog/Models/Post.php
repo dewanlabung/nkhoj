@@ -25,7 +25,7 @@ class Post extends Model
         'event_schedule', 'event_highlights', 'event_speakers',
         'event_registration_type', 'event_faq',
         'optional_url', 'sources', 'article_faq',
-        'is_sensitive', 'is_promoted', 'promoted_until', 'repost_of_id',
+        'is_sensitive', 'is_promoted', 'promoted_until', 'repost_of_id', 'is_spam_hidden',
     ];
 
     protected function casts(): array
@@ -45,6 +45,7 @@ class Post extends Model
             'sources'          => 'array',
             'article_faq'      => 'array',
             'is_sensitive'     => 'boolean',
+            'is_spam_hidden'   => 'boolean',
             'is_promoted'      => 'boolean',
             'promoted_until'   => 'datetime',
         ];
@@ -78,6 +79,7 @@ class Post extends Model
     public function scopePublished($query)
     {
         return $query->where('status', 'published')
+                     ->where('is_spam_hidden', false)
                      ->whereNotNull('published_at')
                      ->where('published_at', '<=', now());
     }
