@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Core\ContactMessage;
 use App\Models\Core\NewsletterSubscriber;
 use App\Mail\NewsletterWelcomeMail;
+use App\Services\SiteSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -28,6 +29,21 @@ class ContactController extends Controller
         ]);
 
         ContactMessage::create($data);
+
+        $email = app(SiteSettingsService::class)->get()['email'] ?? [];
+        if (!empty($email['contact_forward']) && !empty($email['contact_email'])) {
+            // Sent after the page is returned; the message is already saved if mail fails.
+            dispatch(function () use ($data, $email) {
+                try {
+                    Mail::raw("From: {$data['name']} <{$data['email']}>\n\n{$data['body']}", function ($m) use ($data, $email) {
+                        $m->to($email['contact_email'])->replyTo($data['email'], $data['name'])
+                            ->subject('Contact form: ' . ($data['subject'] ?? 'no subject'));
+                    });
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            })->afterResponse();
+        }
 
         return back()->with('success', 'Your message has been sent! We will reply within 1-2 business days.');
     }
