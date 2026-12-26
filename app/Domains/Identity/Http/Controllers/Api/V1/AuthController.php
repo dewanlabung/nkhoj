@@ -2,6 +2,7 @@
 
 namespace App\Domains\Identity\Http\Controllers\Api\V1;
 
+use App\Domains\Identity\Services\AccountRecoveryService;
 use App\Domains\Identity\Services\RegistrationService;
 use App\Http\Controllers\Controller;
 use App\Models\UserEngagement\User;
@@ -59,6 +60,20 @@ class AuthController extends Controller
             'token_type' => 'Bearer',
             'user'       => $this->userPayload($user),
         ]);
+    }
+
+    /** Emails the same reset link the website uses. The reply never says whether the account exists. */
+    public function forgotPassword(Request $request, AccountRecoveryService $recovery)
+    {
+        $data = $request->validate(['login' => 'required|string|max:200']);
+
+        try {
+            $recovery->sendPasswordResetLink($data['login']);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return response()->json(['message' => 'If an account matches, we have emailed a password reset link. It works for one hour.']);
     }
 
     public function revoke(Request $request)

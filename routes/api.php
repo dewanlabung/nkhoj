@@ -19,6 +19,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Auth — register, issue / revoke tokens
     Route::post('/auth/register', [V1\AuthController::class, 'register'])->middleware('throttle:10,1');
     Route::post('/auth/token',    [V1\AuthController::class, 'token'])->middleware('throttle:10,1');
+    Route::post('/auth/forgot-password', [V1\AuthController::class, 'forgotPassword'])->middleware('throttle:5,10');
     Route::delete('/auth/token',  [V1\AuthController::class, 'revoke'])->middleware('auth:sanctum');
     Route::get('/auth/me',        [V1\AuthController::class, 'me'])->middleware('auth:sanctum');
 
