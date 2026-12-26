@@ -52,3 +52,15 @@
 .ann-body blockquote { border-left: 3px solid currentColor; padding-left: .75rem; }
 .ann-body h3, .ann-body h4 { font-weight: 700; }
 .ann-body img { max-width: 100%; height: auto; border-radius: .5rem; }
+
+/* Post composer (create/edit) — slightly more vibrant placeholder text than the plain gray default */
+.composer-form input::placeholder,
+.composer-form textarea::placeholder {
+    color: theme('colors.brand.500');
+    opacity: 0.55;
+}
+.dark .composer-form input::placeholder,
+.dark .composer-form textarea::placeholder {
+    color: theme('colors.brand.200');
+    opacity: 0.55;
+}

@@ -48,7 +48,7 @@ $sections = $homepageSections ?? $defaultSections;
                         class="text-center py-2 text-sm font-semibold text-brand-600 bg-brand-50 hover:bg-brand-100 rounded-lg transition-colors border border-brand-200">
                         मेरो ब्लग
                     </a>
-                    <a href="/dashboard/posts/create"
+                    <a href="/posts/create"
                         class="text-center py-2 text-sm font-semibold text-white bg-brand-500 hover:bg-brand-600 rounded-lg transition-colors">
                         ✍ लेख्नुहोस्
                     </a>

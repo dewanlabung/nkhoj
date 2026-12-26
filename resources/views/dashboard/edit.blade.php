@@ -8,13 +8,13 @@
     {{-- Top bar --}}
     <div class="flex items-center justify-between mb-5">
         <div class="flex items-center gap-3">
-            <a href="/dashboard/posts" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+            <a href="/dashboard" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             </a>
             <nav class="flex items-center gap-1.5 text-xs text-gray-400">
                 <a href="/dashboard" class="hover:text-brand-500">Dashboard</a>
                 <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                <a href="/dashboard/posts" class="hover:text-brand-500">Posts</a>
+                <a href="/dashboard" class="hover:text-brand-500">Posts</a>
                 <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 <span class="text-gray-600 dark:text-gray-300 line-clamp-1 max-w-[200px]">{{ $post->title }}</span>
             </nav>
@@ -26,7 +26,7 @@
         </a>
     </div>
 
-    <form method="POST" action="/dashboard/posts/{{ $post->id }}" enctype="multipart/form-data" id="edit-form"
+    <form method="POST" action="/posts/{{ $post->id }}" enctype="multipart/form-data" id="edit-form" class="composer-form"
         @submit="$refs.tagsHidden.value = tags.join(', ')">
         @csrf @method('PUT')
         <input type="hidden" name="post_format" value="{{ $post->post_format ?? 'article' }}">
@@ -213,7 +213,7 @@
                     </div>
                 </div>
 
-                <form method="POST" action="/dashboard/posts/{{ $post->id }}"
+                <form method="POST" action="/posts/{{ $post->id }}"
                     onsubmit="return confirm('Delete this post? This cannot be undone.');">
                     @csrf @method('DELETE')
                     <button type="submit"

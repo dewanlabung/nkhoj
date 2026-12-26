@@ -54,6 +54,16 @@ Route::middleware('auth')->group(function () {
     Route::post('/topics/{id}/follow', [TopicController::class, 'follow'])->whereNumber('id');
     Route::post('/topics/{id}/mute', [TopicController::class, 'mute'])->whereNumber('id');
 });
+// Post composer, same handlers as the /dashboard/posts/* routes, without the "dashboard" prefix.
+// Must stay registered before the /posts/{slug} show route below so "create" isn't read as a slug.
+Route::middleware('auth')->group(function () {
+    Route::get('/posts/create', [DashboardController::class, 'create']);
+    Route::post('/posts', [DashboardController::class, 'store'])->middleware('readonly.forbid');
+    Route::get('/posts/{id}/edit', [DashboardController::class, 'edit'])->whereNumber('id');
+    Route::put('/posts/{id}', [DashboardController::class, 'update'])->whereNumber('id');
+    Route::delete('/posts/{id}', [DashboardController::class, 'destroy'])->whereNumber('id')->middleware('readonly.forbid');
+});
+
 Route::get('/posts/{slug}', [PostController::class, 'show'])->middleware('guest.cache');
 Route::post('/posts/{slug}/share', [PostController::class, 'share']);
 
@@ -286,6 +296,13 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/tags',                     [AdminContent::class, 'storeTag']);
     Route::patch('/tags/{id}',               [AdminContent::class, 'updateTag']);
     Route::delete('/tags/{id}',              [AdminContent::class, 'deleteTag']);
+
+    // Recipe Categories
+    Route::get('/recipe-categories',                 [AdminContent::class, 'recipeCategories']);
+    Route::post('/recipe-categories',                [AdminContent::class, 'storeRecipeCategory']);
+    Route::patch('/recipe-categories/{id}',          [AdminContent::class, 'updateRecipeCategory']);
+    Route::post('/recipe-categories/{id}/toggle',    [AdminContent::class, 'toggleRecipeCategory']);
+    Route::delete('/recipe-categories/{id}',         [AdminContent::class, 'deleteRecipeCategory']);
 
     // Questions
     Route::get('/questions',                       [AdminContent::class, 'questions']);

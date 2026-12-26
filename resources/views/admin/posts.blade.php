@@ -110,7 +110,7 @@
                     </select>
                     <button class="text-xs px-2 py-1 bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-lg hover:bg-brand-100 font-medium">Set</button>
                 </form>
-                <a href="/dashboard/posts/{{ $post->id }}/edit" class="text-xs font-medium text-blue-500 hover:text-blue-700 px-2 py-1 bg-blue-50 dark:bg-blue-900/20 rounded-lg">Edit</a>
+                <a href="/posts/{{ $post->id }}/edit" class="text-xs font-medium text-blue-500 hover:text-blue-700 px-2 py-1 bg-blue-50 dark:bg-blue-900/20 rounded-lg">Edit</a>
                 <form method="POST" action="/admin/posts/{{ $post->id }}" onsubmit="return confirm('Delete permanently?')">
                     @csrf @method('DELETE')
                     <button class="text-xs font-medium text-red-400 hover:text-red-600 px-2 py-1 bg-red-50 dark:bg-red-900/20 rounded-lg">Delete</button>
@@ -169,7 +169,7 @@
                 </td>
                 <td class="px-5 py-3">
                     <div class="flex items-center gap-2">
-                        <a href="/dashboard/posts/{{ $post->id }}/edit" class="text-xs text-blue-500 hover:text-blue-700 font-medium">Edit</a>
+                        <a href="/posts/{{ $post->id }}/edit" class="text-xs text-blue-500 hover:text-blue-700 font-medium">Edit</a>
                         <form method="POST" action="/admin/posts/{{ $post->id }}/toggle-pro" title="{{ $post->is_pro ? 'Remove Pro lock' : 'Mark as Pro-only' }}">
                             @csrf
                             <button class="text-xs font-semibold {{ $post->is_pro ? 'text-brand-600 bg-brand-50 dark:bg-brand-900/20' : 'text-gray-400 hover:text-brand-600' }} px-1.5 py-0.5 rounded transition-colors">

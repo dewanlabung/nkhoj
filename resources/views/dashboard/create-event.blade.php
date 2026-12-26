@@ -14,13 +14,13 @@
             </h1>
             <p class="text-sm text-gray-400 mt-0.5">Home / Posts / <span class="text-gray-700 dark:text-gray-300">Add Event</span></p>
         </div>
-        <a href="/dashboard/posts" class="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-1.5 transition-colors">
+        <a href="/dashboard" class="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-1.5 transition-colors">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
             Posts
         </a>
     </div>
 
-    <form method="POST" action="/dashboard/posts" enctype="multipart/form-data" id="event-form">
+    <form method="POST" action="/posts" enctype="multipart/form-data" id="event-form" class="composer-form">
         @csrf
         <input type="hidden" name="post_format" value="event">
         <input type="hidden" name="tags" :value="tags">

@@ -7,13 +7,13 @@
 
     {{-- Breadcrumb --}}
     <div class="flex items-center gap-3 mb-6">
-        <a href="/dashboard/posts" class="text-gray-400 hover:text-gray-600">
+        <a href="/dashboard" class="text-gray-400 hover:text-gray-600">
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
         </a>
         <nav class="flex items-center gap-1.5 text-xs text-gray-400">
             <a href="/dashboard" class="hover:text-brand-500">Home</a>
             <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-            <a href="/dashboard/posts" class="hover:text-brand-500">Posts</a>
+            <a href="/dashboard" class="hover:text-brand-500">Posts</a>
             <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
             <span class="text-gray-700 dark:text-gray-300 font-medium">Add Poll</span>
         </nav>
@@ -21,7 +21,7 @@
 
     <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Add Poll</h1>
 
-    <form method="POST" action="/dashboard/posts" enctype="multipart/form-data" id="poll-form"
+    <form method="POST" action="/posts" enctype="multipart/form-data" id="poll-form" class="composer-form"
           @submit="prepareSubmit">
         @csrf
         <input type="hidden" name="post_format" value="poll">

@@ -345,7 +345,7 @@ $socialDefs = [
             {{-- Write link (own profile) --}}
             @if($isOwn)
             <div class="flex items-center gap-4 text-xs text-gray-500">
-                <a href="/dashboard/posts/create" class="flex items-center gap-1.5 hover:text-brand-600 transition-colors font-medium">
+                <a href="/posts/create" class="flex items-center gap-1.5 hover:text-brand-600 transition-colors font-medium">
                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                     Writing
                 </a>
@@ -424,7 +424,7 @@ $socialDefs = [
                     <p class="font-semibold text-gray-700 dark:text-gray-300 mb-1">There are no posts written yet.</p>
                     <p class="text-sm text-gray-400 mb-5">Fill your own space with various stories, such as fleeting thoughts, moods, and diary entries!</p>
                     @if($isOwn)
-                    <a href="/dashboard/posts/create"
+                    <a href="/posts/create"
                         class="inline-flex items-center gap-2 px-5 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-full hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                         글쓰기 (Write a Post)
