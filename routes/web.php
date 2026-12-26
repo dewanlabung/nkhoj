@@ -54,7 +54,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/topics/{id}/follow', [TopicController::class, 'follow'])->whereNumber('id');
     Route::post('/topics/{id}/mute', [TopicController::class, 'mute'])->whereNumber('id');
 });
-// Post composer, same handlers as the /dashboard/posts/* routes, without the "dashboard" prefix.
+// Post composer (create, store, edit, update, destroy). The only post writing URLs; /dashboard has none.
 // Must stay registered before the /posts/{slug} show route below so "create" isn't read as a slug.
 Route::middleware('auth')->group(function () {
     Route::get('/posts/create', [DashboardController::class, 'create']);
@@ -800,11 +800,6 @@ Route::get('/pages/{slug}',                         [SocialPageController::class
 Route::middleware('auth')->prefix('dashboard')->group(function () {
     Route::get('/', [DashboardController::class, 'index']);
     Route::get('/analytics', [DashboardController::class, 'analytics']);
-    Route::get('/posts/create', [DashboardController::class, 'create']);
-    Route::post('/posts', [DashboardController::class, 'store'])->middleware('readonly.forbid');
-    Route::get('/posts/{id}/edit', [DashboardController::class, 'edit']);
-    Route::put('/posts/{id}', [DashboardController::class, 'update']);
-    Route::delete('/posts/{id}', [DashboardController::class, 'destroy'])->middleware('readonly.forbid');
     Route::get('/pages', [SocialPageController::class, 'myPages']);
 });
 
