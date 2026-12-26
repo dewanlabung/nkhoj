@@ -6,7 +6,10 @@ side-bar layout, fluid to the screen, not a narrow locked column.
 
 - A view that extends `layouts.app` gets the left and right bars by default. Leave it that way for new modules.
 - `@section('shell', 'left')` only for a page that already has its own right column.
-- `@section('shell', 'off')` only for forms, editors, sign-in pages and full-screen media.
+- `@section('shell', 'off')` only for forms, editors, sign-in pages, full-screen media, and a module's own
+  homepage/hub page (e.g. `/blog`, `/recipe`, `/events`, `/questions`, `/support`, and any new module's
+  homepage) — it builds its own full-width layout. That module's post/detail/show pages still get the
+  default bars (or `'left'` if the page already builds its own right column).
 - Do not wrap a new page in `max-w-*`. Let it fill the middle column.
 - Bar contents live in `resources/views/shell/`. Views using `layouts.account` get the right bar from the same files.
 - A new admin page gets an entry in `resources/views/admin/shell/menu.blade.php`.

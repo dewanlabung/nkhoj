@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('shell', 'left')
+@section('shell', 'off')
 @section('title', 'Recipes – Nkhoj Community')
 
 @section('content')
