@@ -122,7 +122,7 @@ class CreateNotification implements ShouldQueue
                         ],
                         'webpush' => [
                             'notification' => [
-                                'icon'  => '/images/icon-192.png',
+                                'icon'  => '/app-icons/icon-192.png',
                                 'click_action' => $url,
                             ],
                             'fcm_options' => array_filter(['link' => $url]),

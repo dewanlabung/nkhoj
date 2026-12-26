@@ -44,7 +44,7 @@ return new class extends Migration {
                 $table->string('milestone_type', 40); // followers, years, posts
                 $table->unsignedBigInteger('milestone_value');
                 $table->timestamp('achieved_at');
-                $table->unique(['social_page_id', 'milestone_type', 'milestone_value']);
+                $table->unique(['social_page_id', 'milestone_type', 'milestone_value'], 'page_milestones_unique');
             });
         }
     }

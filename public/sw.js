@@ -1,52 +1,76 @@
-const CACHE = 'nkhoj-v1';
+// Bump VERSION to discard everything cached by an older worker.
+const VERSION = 'v2';
+const STATIC = `nkhoj-static-${VERSION}`;
+const IMAGES = `nkhoj-images-${VERSION}`;
 const OFFLINE_URL = '/offline.html';
+const MAX_IMAGES = 80;
 
-// Cache static assets on install
 self.addEventListener('install', e => {
-    e.waitUntil(
-        caches.open(CACHE).then(cache =>
-            cache.addAll(['/', OFFLINE_URL]).catch(() => {})
-        )
-    );
+    e.waitUntil(caches.open(STATIC).then(cache => cache.add(OFFLINE_URL)));
     self.skipWaiting();
 });
 
 self.addEventListener('activate', e => {
-    e.waitUntil(
-        caches.keys().then(keys =>
-            Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-        )
-    );
-    self.clients.claim();
+    e.waitUntil((async () => {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(k => k !== STATIC && k !== IMAGES).map(k => caches.delete(k)));
+        // Lets the page request start while the worker is still waking up.
+        await self.registration.navigationPreload?.enable();
+        await self.clients.claim();
+    })());
 });
 
-// Network-first for pages, cache-first for static assets
+// Only real files are stored: an error or challenge page must never be cached as an asset.
+const cacheable = res => res.ok && !(res.headers.get('content-type') || '').includes('text/html');
+
+async function cacheFirst(request) {
+    const cache = await caches.open(STATIC);
+    const hit = await cache.match(request);
+    if (hit) return hit;
+    const res = await fetch(request);
+    if (cacheable(res)) await cache.put(request, res.clone());
+    return res;
+}
+
+// Show the stored image at once and refresh it in the background.
+async function staleWhileRevalidate(event) {
+    const cache = await caches.open(IMAGES);
+    const hit = await cache.match(event.request);
+    const refresh = fetch(event.request).then(async res => {
+        if (cacheable(res)) {
+            await cache.put(event.request, res.clone());
+            const keys = await cache.keys();
+            await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_IMAGES)).map(k => cache.delete(k)));
+        }
+        return res;
+    });
+    if (hit) {
+        event.waitUntil(refresh.catch(() => {}));
+        return hit;
+    }
+    return refresh;
+}
+
 self.addEventListener('fetch', e => {
     const url = new URL(e.request.url);
+    if (e.request.method !== 'GET' || url.origin !== location.origin) return;
 
-    // Skip non-GET, cross-origin, and admin/api routes
-    if (e.request.method !== 'GET') return;
-    if (url.origin !== location.origin) return;
-    if (url.pathname.startsWith('/admin') || url.pathname.startsWith('/api')) return;
-
-    // Static assets: cache-first
-    if (/\.(css|js|woff2?|png|jpg|webp|svg|ico)$/.test(url.pathname)) {
-        e.respondWith(
-            caches.match(e.request).then(cached =>
-                cached || fetch(e.request).then(res => {
-                    const clone = res.clone();
-                    caches.open(CACHE).then(c => c.put(e.request, clone));
-                    return res;
-                })
-            )
-        );
+    // Pages always come from the network and are never stored: they hold
+    // personal data and security tokens. Offline shows the offline screen.
+    if (e.request.mode === 'navigate') {
+        e.respondWith((async () => {
+            try {
+                return (await e.preloadResponse) || (await fetch(e.request));
+            } catch {
+                return (await caches.match(OFFLINE_URL)) || Response.error();
+            }
+        })());
         return;
     }
 
-    // Pages: network-first, fallback to offline page
-    e.respondWith(
-        fetch(e.request).catch(() =>
-            caches.match(e.request).then(cached => cached || caches.match(OFFLINE_URL))
-        )
-    );
+    if (url.pathname.startsWith('/build/assets/') || url.pathname.startsWith('/flags/') || url.pathname.startsWith('/app-icons/')) {
+        e.respondWith(cacheFirst(e.request));
+    } else if (e.request.destination === 'image') {
+        e.respondWith(staleWhileRevalidate(e));
+    }
 });

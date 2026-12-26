@@ -19,3 +19,20 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Never serve log files
+<FilesMatch "(^error_log|\.log)$">
+    Require all denied
+</FilesMatch>
+
+# Browser and CDN caching for static files
+<IfModule mod_headers.c>
+    SetEnvIf Request_URI "/build/assets/" IMMUTABLE_ASSET
+    Header set Cache-Control "public, max-age=31536000, immutable" env=IMMUTABLE_ASSET
+    <FilesMatch "\.(svg|png|jpe?g|webp|gif|ico|woff2?)$">
+        Header set Cache-Control "public, max-age=2592000" env=!IMMUTABLE_ASSET
+    </FilesMatch>
+    <FilesMatch "^(sw\.js|manifest\.json|offline\.html)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>

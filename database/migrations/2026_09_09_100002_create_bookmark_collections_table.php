@@ -18,9 +18,11 @@ return new class extends Migration
         });
         }
 
-        Schema::table('bookmarks', function (Blueprint $table) {
-            $table->foreignId('collection_id')->nullable()->constrained('bookmark_collections')->nullOnDelete();
-        });
+        if (!Schema::hasColumn('bookmarks', 'collection_id')) {
+            Schema::table('bookmarks', function (Blueprint $table) {
+                $table->foreignId('collection_id')->nullable()->constrained('bookmark_collections')->nullOnDelete();
+            });
+        }
     }
 
     public function down(): void

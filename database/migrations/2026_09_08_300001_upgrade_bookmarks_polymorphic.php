@@ -1,7 +1,9 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
     public function up(): void
@@ -24,32 +26,33 @@ return new class extends Migration {
             // post_id column already dropped — nothing to migrate
         }
 
-        // 3. Disable FK checks so we can drop the index even if the FK still references it.
-        //    Note: DROP FOREIGN KEY IF EXISTS is MariaDB-only; MySQL 8 does not support it,
-        //    so we bypass the constraint instead of trying to drop the FK explicitly.
-        DB::statement('SET FOREIGN_KEY_CHECKS=0');
-
-        // 4. Drop old unique index if it still exists
-        DB::statement('ALTER TABLE bookmarks DROP INDEX IF EXISTS bookmarks_user_id_post_id_unique');
-
-        // 5. Drop post_id column if it still exists (this also drops any FK on it)
-        DB::statement('ALTER TABLE bookmarks DROP COLUMN IF EXISTS post_id');
-
-        DB::statement('SET FOREIGN_KEY_CHECKS=1');
-
-        // 6. Add new unique index if missing
+        // 3. Add the new unique index first: the user_id foreign key needs an index
+        //    to remain once the old (user_id, post_id) one is dropped.
         DB::statement('
             CREATE UNIQUE INDEX IF NOT EXISTS bookmarks_unique
             ON bookmarks (user_id, bookmarkable_type, bookmarkable_id)
         ');
 
-        // 7. Add lookup index if missing
+        // 4. Drop post_id along with its foreign key and old unique index
+        if (Schema::hasColumn('bookmarks', 'post_id')) {
+            $hasForeignKey = collect(Schema::getForeignKeys('bookmarks'))
+                ->contains(fn($key) => $key['columns'] === ['post_id']);
+
+            if ($hasForeignKey) {
+                Schema::table('bookmarks', fn(Blueprint $table) => $table->dropForeign(['post_id']));
+            }
+
+            DB::statement('ALTER TABLE bookmarks DROP INDEX IF EXISTS bookmarks_user_id_post_id_unique');
+            DB::statement('ALTER TABLE bookmarks DROP COLUMN post_id');
+        }
+
+        // 5. Add lookup index if missing
         DB::statement('
             CREATE INDEX IF NOT EXISTS bookmarks_bookmarkable_type_bookmarkable_id_index
             ON bookmarks (bookmarkable_type, bookmarkable_id)
         ');
 
-        // 8. Make polymorphic columns NOT NULL now that data is migrated
+        // 6. Make polymorphic columns NOT NULL now that data is migrated
         DB::statement('ALTER TABLE bookmarks MODIFY bookmarkable_type VARCHAR(255) NOT NULL');
         DB::statement('ALTER TABLE bookmarks MODIFY bookmarkable_id BIGINT UNSIGNED NOT NULL');
     }

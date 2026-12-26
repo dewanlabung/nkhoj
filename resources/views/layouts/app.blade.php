@@ -28,6 +28,8 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#6366f1">
+    <link rel="apple-touch-icon" href="/app-icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/app-icons/icon-192.png">
     @php
         $__pageTitle = trim(View::yieldContent('title', $siteName));
         $__fullTitle = $__pageTitle . ($taglineEn ? ' — '.$taglineEn : ($taglineNe ? ' — '.$taglineNe : ''));
@@ -313,7 +315,7 @@
             </svg>
         </button>
         @else
-        <a href="/register"
+        <a data-prefetch href="/register"
             class="rounded-full bg-brand-600 hover:bg-brand-700 active:scale-95 flex items-center justify-center shadow-lg shadow-brand-500/30 transition-all"
             style="width:52px;height:52px" title="{{ $slotLabel }}">
             <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -326,7 +328,7 @@
 
     @elseif($isNotifSlot && auth()->check())
     {{-- Notifications slot with unread badge --}}
-    <a href="{{ $slotUrl }}" class="flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1 min-w-0 group"
+    <a data-prefetch href="{{ $slotUrl }}" class="flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1 min-w-0 group"
         x-data="{ cnt: 0 }" x-init="fetch('/notifications/count').then(r=>r.json()).then(d=>cnt=d.count).catch(()=>{})">
         <div class="w-6 h-6 flex items-center justify-center relative">
             <svg class="w-6 h-6 transition-colors {{ $isActive ? 'text-brand-600' : 'text-gray-400 dark:text-gray-500 group-active:text-brand-500' }}"
@@ -342,7 +344,7 @@
 
     @elseif($isProfileSlot && auth()->check())
     {{-- Profile slot: show user avatar --}}
-    <a href="/profile/{{ auth()->user()->username ?? auth()->user()->id }}"
+    <a data-prefetch href="/profile/{{ auth()->user()->username ?? auth()->user()->id }}"
         class="flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1 min-w-0 group">
         <div class="w-6 h-6 flex items-center justify-center">
             @if(auth()->user()->avatar_url ?? false)
@@ -360,7 +362,7 @@
 
     @else
     {{-- Generic slot --}}
-    <a href="{{ $slotUrl }}" class="flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1 min-w-0 group">
+    <a data-prefetch href="{{ $slotUrl }}" class="flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1 min-w-0 group">
         <div class="w-6 h-6 flex items-center justify-center">
             <svg class="w-6 h-6 transition-colors {{ $isActive ? 'text-brand-600' : 'text-gray-400 dark:text-gray-500 group-active:text-brand-500' }}"
                 fill="{{ $isActive ? 'currentColor' : 'none' }}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -379,7 +381,18 @@
 @include('components.session-warning')
 
 @stack('scripts')
+
+{{-- Fetch a bottom-menu page as soon as it is touched, and show that the tap registered --}}
+<div id="nav-progress" hidden class="fixed top-0 left-0 right-0 h-1 bg-brand-500 animate-pulse z-50"></div>
+<script type="speculationrules">
+{"prefetch": [{"where": {"and": [{"selector_matches": "a[data-prefetch]"}, {"not": {"href_matches": "/notifications*"}}]}, "eagerness": "moderate"}]}
+</script>
 <script>
+document.addEventListener('click', e => {
+    const link = e.target.closest('a[data-prefetch]');
+    if (link && !e.defaultPrevented && !e.ctrlKey && !e.metaKey) document.getElementById('nav-progress').hidden = false;
+});
+window.addEventListener('pageshow', () => document.getElementById('nav-progress').hidden = true);
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
 }

@@ -724,21 +724,17 @@ class SettingsController extends BaseAdminController
 
     public function webhookDeploy(Request $request)
     {
-        $secret = config('app.deploy_secret');
+        $secret = (string) config('app.deploy_secret');
 
-        if ($secret) {
-            $authorized = false;
-            $bearer     = $request->bearerToken();
-            if ($bearer && hash_equals($secret, $bearer)) $authorized = true;
+        // No secret configured means nobody can be trusted, not everybody.
+        if ($secret === '') return response('Unauthorized', 401);
 
-            if (!$authorized) {
-                $signature = $request->header('X-Hub-Signature-256', '');
-                $expected  = 'sha256=' . hash_hmac('sha256', $request->getContent(), $secret);
-                if ($signature && hash_equals($expected, $signature)) $authorized = true;
-            }
+        $bearer     = (string) $request->bearerToken();
+        $signature  = (string) $request->header('X-Hub-Signature-256', '');
+        $authorized = ($bearer !== '' && hash_equals($secret, $bearer))
+            || ($signature !== '' && hash_equals('sha256=' . hash_hmac('sha256', $request->getContent(), $secret), $signature));
 
-            if (!$authorized) return response('Unauthorized', 401);
-        }
+        if (!$authorized) return response('Unauthorized', 401);
 
         $composerBin = trim(shell_exec('which composer 2>/dev/null') ?: 'composer');
         $commands = [
