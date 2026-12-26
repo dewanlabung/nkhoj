@@ -11,6 +11,10 @@ single items `{data: {...}}`, errors `{message, errors?}`.
 `POST auth/register`, `POST auth/token`, `DELETE auth/token`, `GET auth/me`,
 `POST auth/forgot-password` (`login`), `GET|PATCH account/me`, `PATCH account/password`, `POST account/avatar`
 
+Registration follows the site's sign-up rules (403 with `error` when refused). When email
+confirmation is required, `auth/register` returns `verification_required` and no token, and
+`auth/token` answers 403 until the address is confirmed.
+
 ## Public reading
 `posts`, `posts/{slug}`, `categories`, `events`, `events/{slug}`, `recipes`, `recipes/{slug}`,
 `questions`, `questions/{slug}`, `pages`, `pages/{slug}`, `pages/{slug}/posts`,

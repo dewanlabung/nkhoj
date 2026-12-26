@@ -40,8 +40,12 @@ class OtpAuthService implements OtpService
 
     public function send(string $email, $otp): void
     {
-        Mail::raw(
-            "Your OTP verification code is: {$otp->code}\n\nThis code expires in 10 minutes.",
+        Mail::send('emails.code', [
+                'title'   => 'Confirm your email address',
+                'intro'   => 'Use this code to confirm your email address.',
+                'code'    => $otp->code,
+                'expires' => 'The code works for 10 minutes.',
+            ],
             function ($message) use ($email) {
                 $message->to($email)->subject('Email Verification - OTP Code');
             }

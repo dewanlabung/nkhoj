@@ -6,7 +6,6 @@ use App\Domains\Blog\Models\Story;
 use App\Domains\Blog\Observers\StoryObserver;
 use App\Listeners\OutgoingEmailLogSubscriber;
 use App\Services\Mail\GmailApiMailTransport;
-use App\Services\Mail\GmailClient;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
@@ -72,6 +71,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Register Gmail API custom mailer
+        Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Listeners\AddPlainTextPart::class);
         Mail::extend('gmail-api', fn() => new GmailApiMailTransport());
 
         // Apply social OAuth credentials from admin settings
@@ -80,39 +80,19 @@ class AppServiceProvider extends ServiceProvider
         if (!empty($auth['google_client_id'])) {
             config([
                 'services.google.client_id'     => $auth['google_client_id'],
-                'services.google.client_secret' => $auth['google_client_secret'] ?? config('services.google.client_secret'),
+                'services.google.client_secret' => ($auth['google_client_secret'] ?? null) ?: config('services.google.client_secret'),
                 'services.google.redirect'       => $appUrl . '/auth/google/callback',
             ]);
         }
         if (!empty($auth['facebook_client_id'])) {
             config([
                 'services.facebook.client_id'     => $auth['facebook_client_id'],
-                'services.facebook.client_secret' => $auth['facebook_client_secret'] ?? config('services.facebook.client_secret'),
+                'services.facebook.client_secret' => ($auth['facebook_client_secret'] ?? null) ?: config('services.facebook.client_secret'),
                 'services.facebook.redirect'       => $appUrl . '/auth/facebook/callback',
             ]);
         }
 
         // Apply mail settings so they survive config:cache rebuilds
-        $service = $s['email']['service'] ?? 'smtp';
-
-        if ($service === 'gmail-api' && GmailClient::tokenExists()) {
-            config([
-                'mail.default'         => 'gmail-api',
-                'mail.mailers.gmail-api' => ['transport' => 'gmail-api'],
-                'mail.from.address'    => GmailClient::connectedEmail() ?? config('mail.from.address'),
-                'mail.from.name'       => $s['email']['title'] ?? config('app.name'),
-            ]);
-        } elseif (!empty($s['email']['host'])) {
-            config([
-                'mail.default'                 => 'smtp',
-                'mail.mailers.smtp.host'       => $s['email']['host'],
-                'mail.mailers.smtp.port'       => $s['email']['port'] ?? 587,
-                'mail.mailers.smtp.encryption' => ($s['email']['encryption'] ?? 'tls') === 'none' ? null : ($s['email']['encryption'] ?? 'tls'),
-                'mail.mailers.smtp.username'   => $s['email']['username'] ?? '',
-                'mail.mailers.smtp.password'   => $s['email']['password'] ?? '',
-                'mail.from.address'            => $s['email']['from_address'] ?? config('mail.from.address'),
-                'mail.from.name'               => $s['email']['title'] ?? config('app.name'),
-            ]);
-        }
+        \App\Services\Mail\MailConfig::apply($s['email'] ?? []);
     }
 }

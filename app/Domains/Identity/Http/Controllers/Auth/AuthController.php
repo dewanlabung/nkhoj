@@ -3,6 +3,8 @@
 namespace App\Domains\Identity\Http\Controllers\Auth;
 
 use App\Domains\Identity\Services\RegistrationService;
+use App\Domains\Identity\Services\SignInRecorder;
+use App\Domains\Identity\Services\SignInRules;
 use App\Http\Controllers\Controller;
 use App\Models\LoggingAnalytics\LoginHistory;
 use App\Models\UserEngagement\User;
@@ -45,20 +47,19 @@ class AuthController extends Controller
             $request->session()->regenerate();
             $user = Auth::user();
 
+            if (SignInRules::mustConfirmEmail($user)) {
+                Auth::logout();
+                session(['pending_verification_user_id' => $user->id]);
+                return redirect('/verify-email');
+            }
+
             if ($user->two_factor_enabled) {
                 session(['2fa_user_id' => $user->id, '2fa_remember' => $request->boolean('remember')]);
                 Auth::logout();
                 return redirect('/two-factor-challenge');
             }
 
-            try {
-                LoginHistory::record($user->id, 'email');
-                \App\Models\UserEngagement\UserSession::upsertForRequest($request, $user->id);
-                \App\Jobs\LoginAnomalyCheck::dispatch($user->id, $request->ip(), $request->userAgent() ?? '');
-                if ($this->authSettings()['single_device_login'] ?? false) {
-                    \App\Models\UserEngagement\UserSession::invalidateOtherSessions($user->id, $request->session()->getId());
-                }
-            } catch (\Throwable) {}
+            app(SignInRecorder::class)->record($user, $request, 'email');
 
             return redirect()->intended('/dashboard');
         }
@@ -94,13 +95,8 @@ class AuthController extends Controller
             abort(403, 'Registration is currently disabled.');
         }
 
-        // Domain blacklist check
-        $blacklist = array_filter(array_map('trim', explode(',', $auth['domain_blacklist'] ?? '')));
-        if (!empty($blacklist)) {
-            $domain = substr(strrchr($request->input('email', ''), '@'), 1);
-            if (in_array(strtolower($domain), array_map('strtolower', $blacklist))) {
-                return back()->withErrors(['email' => 'Registration is not allowed from this email domain.'])->withInput();
-            }
+        if ($refusal = SignInRules::signUpRefusal((string) $request->input('email'))) {
+            return back()->withErrors(['email' => $refusal])->withInput();
         }
 
         $data = $request->validate([

@@ -24,10 +24,14 @@ class VerifyEmailWithOtpNotification extends Notification implements ShouldQueue
     {
         return (new MailMessage())
             ->subject(__(':app सुरक्षा कोड: :code', ['app' => config('app.name'), 'code' => $this->otp]))
-            ->greeting('नमस्ते ' . $notifiable->name . ',')
-            ->line('तपाईंको इमेल प्रमाणीकरण कोड:')
-            ->line('**' . $this->otp . '**')
-            ->line('यो कोड 30 मिनेटमा समाप्त हुन्छ।')
-            ->line('यदि तपाईंले यो अनुरोध गर्नुभएको छैन भने, यो सन्देशलाई बेवास्ता गर्नुहोस्।');
+            ->view('emails.code', [
+                'title'    => 'तपाईंको इमेल प्रमाणीकरण कोड',
+                'greeting' => 'नमस्ते',
+                'name'     => $notifiable->name,
+                'intro'    => 'आफ्नो इमेल ठेगाना पुष्टि गर्न यो कोड प्रयोग गर्नुहोस्।',
+                'code'     => $this->otp,
+                'expires'  => 'यो कोड 30 मिनेटमा समाप्त हुन्छ।',
+                'warning'  => 'यदि तपाईंले यो अनुरोध गर्नुभएको छैन भने, यो सन्देशलाई बेवास्ता गर्नुहोस्।',
+            ]);
     }
 }

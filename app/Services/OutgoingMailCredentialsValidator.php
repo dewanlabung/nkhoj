@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Mail\MailTestMailable;
-use Illuminate\Support\Facades\Config;
+use App\Services\Mail\MailConfig;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
@@ -26,43 +26,14 @@ class OutgoingMailCredentialsValidator
         }
     }
 
-    private function applyConfig(array $s): void
+    private function applyConfig(array $settings): void
     {
-        $mailer = match($s['service'] ?? 'smtp') {
-            'gmail-api' => 'gmail-api',
-            'mailgun'   => 'mailgun',
-            'ses'       => 'ses',
-            'sendmail'  => 'sendmail',
-            default     => 'smtp',
-        };
+        MailConfig::apply($settings);
 
-        $encryption = ($s['encryption'] ?? 'tls') === 'none' ? null : ($s['encryption'] ?? 'tls');
-
-        $fromAddress = $s['from_address'] ?? '';
-        if (empty($fromAddress) || $fromAddress === 'null') {
-            $fromAddress = config('mail.from.address', '');
+        // Drop any mailer already built with the old values.
+        foreach (['smtp', 'sendmail', 'gmail-api'] as $name) {
+            app('mail.manager')->purge($name);
         }
-        // Construct a plausible from address from the SMTP host as last resort
-        if (empty($fromAddress) || $fromAddress === 'null') {
-            $host = preg_replace('/^(smtp\.|mail\.)/', '', ($s['host'] ?? 'example.com'));
-            $fromAddress = 'noreply@' . ($host ?: 'example.com');
-        }
-
-        Config::set([
-            'mail.default'                 => $mailer,
-            'mail.mailers.smtp.host'       => $s['host'] ?? '',
-            'mail.mailers.smtp.port'       => $s['port'] ?? 587,
-            'mail.mailers.smtp.encryption' => $encryption,
-            'mail.mailers.smtp.username'   => $s['username'] ?? '',
-            'mail.mailers.smtp.password'   => $s['password'] ?? '',
-            'mail.from.address'            => $fromAddress,
-            'mail.from.name'               => $s['title'] ?? config('app.name'),
-        ]);
-
-        // Reset the mailer singleton so it picks up the new config
-        app()->forgetInstance('mailer');
-        app()->forgetInstance('swift.mailer');
-        app()->forgetInstance('swift.transport');
     }
 
     private function friendlyError(Throwable $e): string

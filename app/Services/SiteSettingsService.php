@@ -15,9 +15,11 @@ class SiteSettingsService
 
     public function get(): array
     {
-        return File::exists($this->path)
-            ? (json_decode(File::get($this->path), true) ?? [])
-            : [];
+        // The live file is written by the admin pages and is not in git;
+        // a fresh install starts from the defaults until the first save.
+        $path = File::exists($this->path) ? $this->path : resource_path('data/site_settings.default.json');
+
+        return File::exists($path) ? (json_decode(File::get($path), true) ?? []) : [];
     }
 
     public function save(array $data): void

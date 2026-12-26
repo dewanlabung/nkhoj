@@ -17,7 +17,12 @@ class OtpController extends Controller
         try {
             $otp = Otp::generate($request->email, 'email_verification');
 
-            Mail::raw("Your OTP verification code is: {$otp->code}\n\nThis code expires in 10 minutes.", function ($message) use ($request) {
+            Mail::send('emails.code', [
+                'title'   => 'Confirm your email address',
+                'intro'   => 'Use this code to confirm your email address.',
+                'code'    => $otp->code,
+                'expires' => 'The code works for 10 minutes.',
+            ], function ($message) use ($request) {
                 $message->to($request->email)
                     ->subject('Email Verification - OTP Code');
             });
@@ -49,6 +54,11 @@ class OtpController extends Controller
                 'success' => false,
                 'message' => 'Invalid or expired OTP code',
             ], 422);
+        }
+
+        if (!User::where('email', $request->email)->exists()
+            && ($refusal = \App\Domains\Identity\Services\SignInRules::signUpRefusal($request->email))) {
+            return response()->json(['success' => false, 'message' => $refusal], 403);
         }
 
         $user = User::firstOrCreate(
