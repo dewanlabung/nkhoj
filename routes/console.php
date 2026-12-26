@@ -111,3 +111,6 @@ app()->booted(function () {
         });
     }
 });
+
+// Automatic badges, badge expiry and proof-file cleanup
+Schedule::command('badges:check')->hourly()->withoutOverlapping();

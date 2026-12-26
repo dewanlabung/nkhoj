@@ -387,10 +387,24 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/themes/{theme}/activate',  [\App\Http\Controllers\ThemeController::class, 'activate']);
 
     // Badges
-    Route::get('/badges',                    [\App\Http\Controllers\BadgeController::class, 'index']);
-    Route::post('/badges',                   [\App\Http\Controllers\BadgeController::class, 'store']);
-    Route::put('/badges/{id}',               [\App\Http\Controllers\BadgeController::class, 'update']);
-    Route::delete('/badges/{id}',            [\App\Http\Controllers\BadgeController::class, 'destroy']);
+    Route::get('/badges',                              [\App\Http\Controllers\BadgeController::class, 'index']);
+    Route::get('/badges/create',                       [\App\Http\Controllers\BadgeController::class, 'create']);
+    Route::post('/badges',                             [\App\Http\Controllers\BadgeController::class, 'store']);
+    Route::post('/badges/starter',                     [\App\Http\Controllers\BadgeController::class, 'starter']);
+    Route::post('/badges/check',                       [\App\Http\Controllers\BadgeController::class, 'checkAll']);
+    Route::get('/badges/members',                      [\App\Http\Controllers\BadgeController::class, 'members']);
+    Route::post('/badges/bulk',                        [\App\Http\Controllers\BadgeController::class, 'bulk']);
+    Route::get('/badges/requests',                     [\App\Http\Controllers\BadgeController::class, 'requests']);
+    Route::post('/badges/requests/{id}',               [\App\Http\Controllers\BadgeController::class, 'decide']);
+    Route::get('/badges/requests/{id}/file/{index}',   [\App\Http\Controllers\BadgeController::class, 'proof']);
+    Route::get('/badges/history',                      [\App\Http\Controllers\BadgeController::class, 'history']);
+    Route::get('/badges/sales.csv',                    [\App\Http\Controllers\BadgeController::class, 'salesCsv']);
+    Route::get('/badges/settings',                     [\App\Http\Controllers\BadgeController::class, 'settings']);
+    Route::put('/badges/settings',                     [\App\Http\Controllers\BadgeController::class, 'saveSettings']);
+    Route::get('/badges/{id}/edit',                    [\App\Http\Controllers\BadgeController::class, 'edit']);
+    Route::post('/badges/{id}/toggle',                 [\App\Http\Controllers\BadgeController::class, 'toggle']);
+    Route::put('/badges/{id}',                         [\App\Http\Controllers\BadgeController::class, 'update']);
+    Route::delete('/badges/{id}',                      [\App\Http\Controllers\BadgeController::class, 'destroy']);
 
     // Google News
     Route::get('/google-news',               [\App\Http\Controllers\GoogleNewsController::class, 'index']);
@@ -776,6 +790,17 @@ Route::middleware('auth')->group(function () {
 
 // ─── QR Profile Card ──────────────────────────────────────────────────────────
 Route::get('/profile/{username}/qr-card',                   [\App\Http\Controllers\QrCardController::class, 'show']);
+
+// Badges (members)
+Route::get('/badges',                      [\App\Http\Controllers\MemberBadgeController::class, 'index']);
+Route::get('/badges/{id}',                 [\App\Http\Controllers\MemberBadgeController::class, 'show'])->whereNumber('id');
+Route::get('/profile/{username}/badges',   [\App\Http\Controllers\MemberBadgeController::class, 'member']);
+Route::middleware('auth')->group(function () {
+    Route::get('/my-badges',               [\App\Http\Controllers\MemberBadgeController::class, 'mine']);
+    Route::post('/my-badges',              [\App\Http\Controllers\MemberBadgeController::class, 'saveMine']);
+    Route::post('/badges/{id}/request',     [\App\Http\Controllers\MemberBadgeController::class, 'request'])->middleware('throttle:5,1')->whereNumber('id');
+    Route::post('/badges/{id}/buy',         [\App\Http\Controllers\MemberBadgeController::class, 'buy'])->middleware('throttle:5,1')->whereNumber('id');
+});
 
 // ─── Static Pages (catch-all — must be last) ──────────────────────────────────
 // Serves admin-created pages at /{slug} e.g. /privacy-policy, /terms

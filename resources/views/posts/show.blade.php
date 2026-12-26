@@ -118,6 +118,7 @@
                         </div>
                         <div>
                             <a href="/profile/{{ $post->author->username }}" class="text-sm font-semibold text-gray-800 hover:text-brand-600">{{ $post->author->name }}</a>
+                            <x-user-badges :user="$post->author" place="post" :size="16" />
                             <p class="text-xs text-gray-400">{{ $post->published_at->format('d M Y') }}</p>
                         </div>
                     </div>
@@ -406,6 +407,7 @@
 
             {{-- Comments list --}}
             <div class="space-y-5">
+                @php app(\App\Services\Badges\BadgeService::class)->preload($comments->pluck('user_id')->merge($comments->flatMap(fn ($c) => $c->replies->pluck('user_id')))); @endphp
                 @forelse($comments as $comment)
                 <div class="flex gap-3" id="comment-{{ $comment->id }}">
                     <div class="w-9 h-9 rounded-full bg-brand-400 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
@@ -415,6 +417,7 @@
                         <div class="bg-gray-50 rounded-xl px-4 py-3">
                             <div class="flex items-center justify-between mb-1">
                                 <span class="text-sm font-semibold text-gray-800">{{ $comment->displayName() }}</span>
+                                <x-user-badges :user="$comment->user" place="comments" :size="15" />
                                 <span class="text-xs text-gray-400">{{ $comment->created_at->diffForHumans() }}</span>
                             </div>
                             <p class="text-sm text-gray-700 leading-relaxed font-nepali">{{ $comment->body }}</p>
@@ -475,7 +478,7 @@
                                 </div>
                                 <div class="flex-1 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl px-4 py-2">
                                     <div class="flex items-center justify-between mb-0.5">
-                                        <span class="text-xs font-semibold text-gray-800 dark:text-gray-200">{{ $reply->displayName() }}</span>
+                                        <span class="text-xs font-semibold text-gray-800 dark:text-gray-200">{{ $reply->displayName() }}</span> <x-user-badges :user="$reply->user" place="comments" :size="14" />
                                         <span class="text-xs text-gray-400">{{ $reply->created_at->diffForHumans() }}</span>
                                     </div>
                                     <p class="text-sm text-gray-700 dark:text-gray-300 font-nepali">{{ $reply->body }}</p>
@@ -492,7 +495,7 @@
                                         </div>
                                         <div class="flex-1 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl px-4 py-2">
                                             <div class="flex items-center justify-between mb-0.5">
-                                                <span class="text-xs font-semibold text-gray-800 dark:text-gray-200">{{ $reply->displayName() }}</span>
+                                                <span class="text-xs font-semibold text-gray-800 dark:text-gray-200">{{ $reply->displayName() }}</span> <x-user-badges :user="$reply->user" place="comments" :size="14" />
                                                 <span class="text-xs text-gray-400">{{ $reply->created_at->diffForHumans() }}</span>
                                             </div>
                                             <p class="text-sm text-gray-700 dark:text-gray-300 font-nepali">{{ $reply->body }}</p>

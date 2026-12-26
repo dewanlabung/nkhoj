@@ -72,6 +72,7 @@ $socialDefs = [
                 <img src="/flags/{{ $user->country_code }}.svg" width="27" height="20"
                     class="h-5 w-auto rounded-sm" alt="{{ $country }} flag" title="{{ $country }}">
                 @endif
+                <x-user-badges :user="$user" place="profile" :size="22" />
                 @if($user->role === 'admin')
                 <span class="text-xs font-bold bg-brand-500 text-white px-2 py-0.5 rounded-full">Admin</span>
                 @elseif($user->role === 'editor')

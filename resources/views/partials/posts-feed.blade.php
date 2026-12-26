@@ -1,5 +1,6 @@
 {{-- Community feed cards — rendered standalone for AJAX tab switching and infinite scroll --}}
 <div id="posts-feed-list" class="grid grid-cols-1 gap-4">
+    @php app(\App\Services\Badges\BadgeService::class)->preload($posts->pluck('author_id')); @endphp
     @forelse($posts as $post)
     <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
         <div class="flex items-center gap-3 p-4 pb-2">
@@ -11,7 +12,10 @@
                 @endif
             </a>
             <div class="min-w-0">
-                <a href="/profile/{{ $post->author->username }}" class="block text-sm font-bold text-gray-900 dark:text-white truncate">{{ $post->author->name }}</a>
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <a href="/profile/{{ $post->author->username }}" class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ $post->author->name }}</a>
+                    <x-user-badges :user="$post->author" place="feed" :size="16" />
+                </div>
                 <p class="text-xs text-gray-500">{{ $post->published_at->diffForHumans() }}@if($post->category) · <a href="/category/{{ $post->category->slug }}" class="font-nepali">{{ $post->category->name_ne ?? $post->category->name_en }}</a>@endif</p>
             </div>
         </div>

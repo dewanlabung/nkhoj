@@ -16,7 +16,11 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        // One instance per request, so badges beside names are loaded once.
+        $this->app->scoped(\App\Services\Badges\BadgeService::class);
+    }
 
     public function boot(): void
     {
