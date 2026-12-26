@@ -38,6 +38,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/categories',         [V1\CategoryController::class, 'index']);
         Route::get('/questions',          [V1\QuestionController::class, 'index']);
         Route::get('/questions/{slug}',   [V1\QuestionController::class, 'show']);
+        Route::get('/announcements',      [V1\AnnouncementController::class, 'index'])->middleware('optional.auth:sanctum');
         Route::get('/pages',              [V1\PageController::class, 'index']);
         Route::get('/pages/{slug}',       [V1\PageController::class, 'show']);
         Route::get('/pages/{slug}/posts', [V1\PageController::class, 'posts']);
@@ -86,6 +87,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/questions', [V1\QuestionController::class, 'store']);
             Route::match(['patch', 'post'], '/questions/{id}', [V1\QuestionController::class, 'update'])->whereNumber('id');
             Route::delete('/questions/{id}', [V1\QuestionController::class, 'destroy'])->whereNumber('id');
+            Route::post('/announcements/{id}/dismiss', [V1\AnnouncementController::class, 'dismiss'])->whereNumber('id')->middleware('throttle:60,1,announcement');
             Route::get('/me/pages', [V1\PageController::class, 'mine'])->withoutMiddleware($writer);
             Route::get('/me/page-conversations', [V1\PageMessageController::class, 'mine'])->withoutMiddleware($writer);
             Route::get('/pages/{id}/conversation', [V1\PageMessageController::class, 'thread'])->withoutMiddleware($writer)->whereNumber('id');

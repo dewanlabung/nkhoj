@@ -204,6 +204,7 @@
 
 
 @include('partials.site-header')
+@include('partials.announcements')
 
 {{-- Impersonation banner --}}
 @if(session('impersonating_admin_id'))

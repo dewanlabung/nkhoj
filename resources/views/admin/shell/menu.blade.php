@@ -44,6 +44,7 @@
             ['Support Center', 'life', '/admin/support'],
         ],
         'Reach' => [
+            ['Announcements', 'alert', [['All announcements', '/admin/announcements'], ['Add new', '/admin/announcements/create'], ['Settings', '/admin/announcements/settings']]],
             ['Newsletter', 'send', [['Campaigns', '/admin/newsletter/campaigns'], ['Subscribers', '/admin/newsletter']]],
         ],
         'Tools' => [

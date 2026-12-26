@@ -72,3 +72,8 @@ All need a signed-in token; sending needs "write" access and is limited to 20 a 
 | `GET pages/{id}/inbox` | page owner or admin | the page's threads |
 | `GET page-conversations/{id}` | page owner or admin | one thread; marks it read |
 | `POST page-conversations/{id}/messages` (`body`) | page owner or admin | reply as the page |
+
+## Announcements
+
+`GET announcements` lists the banners the caller should see (public; send a token to get members' ones).
+`POST announcements/{id}/dismiss` closes one for the signed-in member.

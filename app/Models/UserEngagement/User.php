@@ -323,4 +323,8 @@ class User extends Authenticatable
         };
     }
 
+    public function announcementDismissals()
+    {
+        return $this->hasMany(\App\Domains\Announcement\Models\AnnouncementDismissal::class, 'user_id');
+    }
 }
