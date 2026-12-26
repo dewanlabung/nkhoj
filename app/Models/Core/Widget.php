@@ -40,6 +40,7 @@ class Widget extends Model
             'related_searches'   => 'Related Searches / Topics',
             'comment_highlights' => 'Comment Highlights',
             'dark_mode_toggle'   => 'Dark Mode Toggle',
+            'custom_html'        => 'Custom HTML/Text',
         ];
     }
 

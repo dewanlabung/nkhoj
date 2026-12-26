@@ -362,6 +362,17 @@ $relatedTags = !empty($topics)
     </div>
 </div>
 
+@elseif($type === 'custom_html')
+@php $cfg = $widget->config ?? []; @endphp
+@if(!empty($cfg['html']))
+<div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
+    <h3 class="font-bold text-gray-900 dark:text-white mb-3 text-sm">{{ $title }}</h3>
+    <div class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+        {!! $cfg['html'] !!}
+    </div>
+</div>
+@endif
+
 @elseif($type === 'social_proof')
 @php
 $cfg      = $widget->config ?? [];

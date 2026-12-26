@@ -18,7 +18,7 @@
     </div>
 </div>
 
-<form method="POST" action="/admin/widgets/{{ $widget->id }}" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<form method="POST" action="/admin/widgets/{{ $widget->id }}" class="grid grid-cols-1 lg:grid-cols-3 gap-6" x-data="{ type: '{{ $widget->type }}' }">
     @csrf @method('PUT')
 
     {{-- Settings panel --}}
@@ -28,7 +28,7 @@
         <div>
             <label class="text-sm font-semibold text-gray-700 dark:text-gray-200 block mb-1.5">Widget Type <span class="text-red-500">*</span></label>
             <div class="relative">
-                <select name="type"
+                <select name="type" x-model="type"
                     class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white appearance-none pr-8">
                     @foreach($types as $key => $label)
                     <option value="{{ $key }}" {{ $widget->type === $key ? 'selected' : '' }}>{{ $label }}</option>
@@ -80,6 +80,13 @@
                 <input type="text" name="title" value="{{ $widget->title }}" required
                     class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
             </div>
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5" x-show="type === 'custom_html'" x-cloak>
+            <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-4">HTML Content</h3>
+            <textarea id="widget-html-edit" name="config[html]" rows="10"
+                class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500">{{ old('config.html', $widget->config['html'] ?? '') }}</textarea>
+            @include('partials.tinymce', ['editorId' => 'widget-html-edit', 'height' => 320, 'mediaType' => 'posts'])
         </div>
 
         <div class="flex justify-end">

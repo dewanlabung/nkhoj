@@ -965,7 +965,11 @@ class AdminController extends Controller
             'title'           => 'required|string|max:150',
             'where_to_display'=> 'required|in:' . implode(',', array_keys(Widget::positions())),
             'display_order'   => 'nullable|integer|min:0|max:999',
+            'config.html'     => 'nullable|string',
         ]);
+        if ($data['type'] !== 'custom_html') {
+            unset($data['config']);
+        }
         Widget::create($data + ['is_active' => true, 'display_order' => $data['display_order'] ?? 0]);
         $this->flushWidgetCaches();
         return back()->with('success', 'Widget created.');
@@ -989,7 +993,11 @@ class AdminController extends Controller
             'title'           => 'required|string|max:150',
             'where_to_display'=> 'required|in:' . implode(',', array_keys(Widget::positions())),
             'display_order'   => 'nullable|integer|min:0|max:999',
+            'config.html'     => 'nullable|string',
         ]);
+        if ($data['type'] !== 'custom_html') {
+            unset($data['config']);
+        }
         Widget::findOrFail($id)->update($data + ['is_active' => $request->boolean('is_active'), 'display_order' => $data['display_order'] ?? 0]);
         $this->flushWidgetCaches();
         return redirect('/admin/widgets')->with('success', 'Widget updated.');
