@@ -9,6 +9,8 @@ class TokenController extends Controller
 {
     public function index()
     {
+        $this->adminOnly();
+
         try {
             $tokens = auth()->user()->tokens()->latest()->get();
         } catch (\Throwable) {
@@ -19,6 +21,8 @@ class TokenController extends Controller
 
     public function store(Request $request)
     {
+        $this->adminOnly();
+
         $data = $request->validate([
             'name'   => 'required|string|max:80',
             'scopes' => 'nullable|array',
@@ -39,6 +43,8 @@ class TokenController extends Controller
 
     public function destroy(int $id)
     {
+        $this->adminOnly();
+
         try {
             auth()->user()->tokens()->where('id', $id)->delete();
         } catch (\Throwable) {}
@@ -47,6 +53,8 @@ class TokenController extends Controller
 
     public function activity(int $id)
     {
+        $this->adminOnly();
+
         try {
             $token = auth()->user()->tokens()->findOrFail($id);
             $logs  = \DB::table('api_audit_logs')
@@ -58,5 +66,11 @@ class TokenController extends Controller
             $logs  = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 30);
         }
         return view('account.token-activity', compact('token', 'logs'));
+    }
+
+    /** Personal API tokens are for site admins. Signing in from the mobile apps is separate and open to all members. */
+    private function adminOnly(): void
+    {
+        abort_unless(auth()->user()->role === 'admin', 403, 'API tokens are available to admins only.');
     }
 }
