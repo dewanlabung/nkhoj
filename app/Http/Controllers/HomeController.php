@@ -3,15 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Blog\Category;
-use App\Models\Blog\Comment;
-use App\Models\MediaContent\Poll;
 use App\Models\Blog\Post;
-use App\Models\Blog\Tag;
 use App\Models\UserEngagement\User;
 use App\Models\Core\Widget;
 use App\Services\SiteSettingsService;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\File;
 
 class HomeController extends Controller
 {
@@ -66,64 +62,7 @@ class HomeController extends Controller
 
         // Pre-fetch data needed by widget types that are active
         $allWidgets = $sidebarWidgets->merge($homeTopWidgets)->merge($homeBottomWidgets);
-        $widgetTypes = $allWidgets->pluck('type')->unique();
-
-        $widgetData = [];
-
-        if ($widgetTypes->contains('popular_posts')) {
-            $widgetData['popular_posts'] = Cache::remember('widget_popular_posts', 600, fn() =>
-                Post::withoutBody()->with(['author','category'])->published()->orderByDesc('view_count')->limit(5)->get()
-            );
-        }
-        if ($widgetTypes->contains('popular_tags')) {
-            $widgetData['popular_tags'] = Cache::remember('widget_popular_tags', 900, fn() =>
-                Tag::withCount(['posts' => fn($q) => $q->published()])
-                    ->having('posts_count', '>', 0)->orderByDesc('posts_count')->limit(15)->get()
-            );
-        }
-        if ($widgetTypes->contains('recommended_posts')) {
-            $widgetData['recommended_posts'] = Cache::remember('widget_recommended_posts', 600, fn() =>
-                Post::withoutBody()->with(['author','category'])->published()->latest('published_at')->limit(5)->get()
-            );
-        }
-        if ($widgetTypes->contains('voting_poll')) {
-            $widgetData['voting_poll'] = Cache::remember('widget_voting_poll', 300, fn() =>
-                Poll::with('options')->latest()->first()
-            );
-        }
-        if ($widgetTypes->contains('follow_us') || $widgetTypes->contains('about_us') || $widgetTypes->contains('social_proof')) {
-            $path = storage_path('app/site_settings.json');
-            $widgetData['settings'] = File::exists($path)
-                ? (json_decode(File::get($path), true) ?? []) : [];
-        }
-        if ($widgetTypes->contains('trending_now')) {
-            $widgetData['trending_now'] = Cache::remember('widget_trending_now', 300, fn() =>
-                Post::withoutBody()->with(['author','category'])
-                    ->published()
-                    ->where('published_at', '>=', now()->subHours(24))
-                    ->orderByDesc('view_count')
-                    ->limit(5)
-                    ->get()
-                    ->whenEmpty(fn() => Post::withoutBody()->with(['author','category'])->published()->orderByDesc('view_count')->limit(5)->get())
-            );
-        }
-        if ($widgetTypes->contains('comment_highlights')) {
-            $widgetData['comment_highlights'] = Cache::remember('widget_comment_highlights', 300, fn() =>
-                Comment::with(['post:id,slug,title', 'author:id,name,username'])
-                    ->approved()
-                    ->whereNotNull('body')
-                    ->where('body', '!=', '')
-                    ->latest()
-                    ->limit(4)
-                    ->get()
-            );
-        }
-        if ($widgetTypes->contains('related_searches') && !isset($widgetData['popular_tags'])) {
-            $widgetData['popular_tags'] = Cache::remember('widget_related_tags', 900, fn() =>
-                Tag::withCount(['posts' => fn($q) => $q->published()])
-                    ->having('posts_count', '>', 0)->orderByDesc('posts_count')->limit(12)->get()
-            );
-        }
+        $widgetData = Widget::dataFor($allWidgets->pluck('type')->unique());
 
         if (request()->ajax() || request('ajax')) {
             return view('partials.posts-feed', compact('posts'));
