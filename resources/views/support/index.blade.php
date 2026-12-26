@@ -1,8 +1,8 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', 'Support Center')
 
 @section('content')
-<div class="max-w-5xl mx-auto">
     {{-- Hero --}}
     <div class="bg-gradient-to-br from-brand-500 to-brand-700 rounded-2xl p-8 mb-6 text-white">
         <div class="flex items-center justify-between flex-wrap gap-4">
@@ -91,5 +91,4 @@
         <div class="px-5 py-3 border-t border-gray-50 dark:border-gray-700">{{ $tickets->links() }}</div>
         @endif
     </div>
-</div>
 @endsection

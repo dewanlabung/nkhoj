@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('shell', 'off')
 @section('title', 'Blog')
 @section('description', 'Browse posts by topic, author and page.')
 
