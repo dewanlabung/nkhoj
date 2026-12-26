@@ -60,7 +60,7 @@
                     @endif
                     <div class="absolute top-3 left-3">
                         <span class="text-xs px-2.5 py-1 bg-brand-500 text-white rounded-full font-bold">
-                            {{ $post->category->name_ne ?? $post->category->name_en }}
+                            {{ $post->category?->name_ne ?? $post->category?->name_en ?? 'Post' }}
                         </span>
                     </div>
                 </a>

@@ -106,7 +106,7 @@
                     <td class="px-4 py-3 text-gray-500 dark:text-gray-400 text-xs hidden sm:table-cell">{{ $post->author?->name ?? '—' }}</td>
                     <td class="px-4 py-3 hidden md:table-cell">
                         @if($post->category)
-                        <span class="px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-full text-xs">{{ $post->category->name_en }}</span>
+                        <span class="px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-full text-xs">{{ $post->category?->name_en }}</span>
                         @endif
                     </td>
                     <td class="px-5 py-3 text-right">

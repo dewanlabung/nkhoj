@@ -17,7 +17,7 @@
                 </div>
                 @endif
                 <div class="absolute top-2 left-2">
-                    <span class="text-xs px-2 py-0.5 bg-brand-500 text-white rounded-full font-semibold">{{ $pick->category->name_ne ?? $pick->category->name_en }}</span>
+            @if($pick->category)<span class="text-xs px-2 py-0.5 bg-brand-500 text-white rounded-full font-semibold">{{ $pick->category->name_ne ?? $pick->category->name_en }}</span>@endif
                 </div>
             </div>
             <div class="p-3">

@@ -129,7 +129,7 @@
                     @endif
                 </div>
                 <div class="p-4">
-                    <p class="text-xs text-brand-600 dark:text-brand-400 font-semibold uppercase">{{ $post->category->name_en }}</p>
+                    <p class="text-xs text-brand-600 dark:text-brand-400 font-semibold uppercase">{{ $post->category?->name_en }}</p>
                     <h3 class="text-lg font-bold text-gray-900 dark:text-white mt-2 line-clamp-2 group-hover:text-brand-500 transition-colors">{{ $post->title }}</h3>
                     <p class="text-sm text-gray-600 dark:text-gray-400 mt-2 line-clamp-2">{{ strip_tags($post->excerpt) ?? substr(strip_tags($post->content), 0, 100) }}</p>
                     <div class="flex items-center gap-2 mt-3 text-xs text-gray-500 dark:text-gray-400">
