@@ -27,6 +27,12 @@ class ContentReport extends Model
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
+    /** The reported post, comment or other content (used by SpamGuard's author score). */
+    public function reportable(): \Illuminate\Database\Eloquent\Relations\MorphTo
+    {
+        return $this->morphTo();
+    }
+
     public static function reasons(): array
     {
         return [

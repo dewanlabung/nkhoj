@@ -54,10 +54,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Author([Author]) -->|GET /dashboard/posts/create| Dashboard[Dashboard Create Form]
+    Author([Author]) -->|GET /posts/create| Dashboard[Dashboard Create Form]
     Dashboard --> TinyMCE[TinyMCE rich text editor]
     Author -->|Fill title, body, tags, settings| FormFill
-    FormFill -->|POST /dashboard/posts| DashboardStore[DashboardController::store]
+    FormFill -->|POST /posts| DashboardStore[DashboardController::store]
 
     DashboardStore --> Validate{Validation\npasses?}
     Validate -->|No| BackWithErrors[Redirect back with errors]
@@ -76,7 +76,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Author([Author]) -->|GET /dashboard/posts/id/edit| EditForm[edit.blade.php\nAlpine.js editForm]
+    Author([Author]) -->|GET /posts/id/edit| EditForm[edit.blade.php\nAlpine.js editForm]
 
     EditForm --> AlpineInit[init: parse currentTags\nload sources, FAQ, toggles]
 
@@ -91,7 +91,7 @@ flowchart TD
     end
 
     Author -->|Submit| FormSubmit[@submit handler\nsets tagsHidden value]
-    FormSubmit -->|PUT /dashboard/posts/id| DashboardUpdate[DashboardController::update]
+    FormSubmit -->|PUT /posts/id| DashboardUpdate[DashboardController::update]
     DashboardUpdate --> ValidateUpdate{Validation}
     ValidateUpdate -->|Yes| SavePost[post.update with all fields\nbooleans cast correctly]
     SavePost --> SyncTagsU[syncTags]

@@ -236,7 +236,7 @@ class User extends Authenticatable
             'bio'      => ['label' => 'Bio',                   'done' => (bool) $this->bio,                 'url' => '/account/personal-info'],
             'verified' => ['label' => 'Email verified',        'done' => (bool) $this->email_verified_at,   'url' => '/account/personal-info'],
             'twofa'    => ['label' => 'Two-factor auth',       'done' => (bool) $this->two_factor_enabled,  'url' => '/account/security'],
-            'post'     => ['label' => 'Published first post',  'done' => $this->posts()->published()->exists(), 'url' => '/dashboard/new'],
+            'post'     => ['label' => 'Published first post',  'done' => $this->posts()->published()->exists(), 'url' => '/posts/create'],
             'website'  => ['label' => 'Website / social link', 'done' => (bool) $this->website,             'url' => '/account/personal-info'],
         ];
         $done    = collect($steps)->where('done', true)->count();
