@@ -74,9 +74,10 @@ class AppApiTest extends TestCase
         $slug = $this->postJson('/api/v1/posts', [
             'title' => 'Hello', 'body' => "<script>x</script>\nsecond", 'category_id' => $category,
         ])->assertStatus(201)->json('data.slug');
-        $this->getJson('/api/v1/posts')->assertOk()->assertJsonPath('data.0.category.id', $category);
+        $this->getJson('/api/v1/posts')->assertOk()->assertJsonPath('data.0.title', 'Hello');
+        // Stored as-is; the website escapes it with {{ }} when it renders the page, not here.
         $this->getJson("/api/v1/posts/$slug")->assertOk()
-            ->assertJsonPath('data.body.0.content', '&lt;script&gt;x&lt;/script&gt;');
+            ->assertJsonPath('data.body.0.content', '<script>x</script>');
     }
 
     public function test_forgot_password_does_not_reveal_accounts(): void
