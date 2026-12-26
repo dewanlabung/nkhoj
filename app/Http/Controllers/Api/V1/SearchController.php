@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\MediaContent\Event;
 use App\Models\Blog\Post;
-use App\Models\MediaContent\Recipe;
 use Illuminate\Http\Request;
 
 class SearchController extends Controller
@@ -24,7 +23,7 @@ class SearchController extends Controller
             ->select('id', 'title', 'slug', 'thumbnail_url', 'starts_at')
             ->limit(5)->get()->map(fn($e) => [...$e->toArray(), 'type' => 'event']);
 
-        $recipes = Recipe::where('is_published', true)
+        $recipes = Post::where('status', 'published')->where('post_format', 'recipe')
             ->where('title', 'like', "%{$q}%")
             ->select('id', 'title', 'slug', 'thumbnail_url')
             ->limit(5)->get()->map(fn($r) => [...$r->toArray(), 'type' => 'recipe']);

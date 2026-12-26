@@ -184,7 +184,7 @@ class User extends Authenticatable
 
     public function recipeRatings()
     {
-        return $this->hasMany(\App\Models\MediaContent\RecipeRating::class);
+        return $this->hasMany(\App\Domains\Blog\Models\PostRecipeRating::class);
     }
 
     public function userSessions()

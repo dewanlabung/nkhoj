@@ -747,19 +747,18 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
     Route::post('/posts', [DashboardController::class, 'store'])->middleware('readonly.forbid');
     Route::get('/posts/{id}/edit', [DashboardController::class, 'edit']);
     Route::put('/posts/{id}', [DashboardController::class, 'update']);
+    Route::delete('/posts/{id}', [DashboardController::class, 'destroy'])->middleware('readonly.forbid');
     Route::get('/pages', [SocialPageController::class, 'myPages']);
 });
 
 // Content reporting
 Route::middleware('auth')->post('/report', [\App\Http\Controllers\ContentReportController::class, 'store'])->middleware('throttle:10,1');
 
-// Recipes community
-Route::get('/recipe',                    [\App\Http\Controllers\RecipeController::class, 'index']);
-Route::get('/recipe/create',             [\App\Http\Controllers\RecipeController::class, 'create'])->middleware('auth');
-Route::post('/recipe',                   [\App\Http\Controllers\RecipeController::class, 'store'])->middleware('auth');
-Route::get('/recipe/{slug}',             [\App\Http\Controllers\RecipeController::class, 'show']);
-Route::post('/recipe/{recipe}/like',     [\App\Http\Controllers\RecipeController::class, 'like'])->middleware('auth');
-Route::post('/recipe/{recipe}/rate',     [\App\Http\Controllers\RecipeController::class, 'rate'])->middleware('throttle:5,1')->middleware('auth');
+// Recipes — Post rows with post_format=recipe; /recipe is just the discovery hub.
+Route::get('/recipe',             [\App\Http\Controllers\RecipeController::class, 'index']);
+Route::get('/recipe/create',      [\App\Http\Controllers\RecipeController::class, 'create'])->middleware('auth');
+Route::get('/recipe/{slug}',      [\App\Http\Controllers\RecipeController::class, 'show']);
+Route::post('/recipe/{id}/rate',  [\App\Http\Controllers\RecipeController::class, 'rate'])->whereNumber('id')->middleware('throttle:5,1')->middleware('auth');
 
 // Events community
 Route::get('/events',                    [\App\Http\Controllers\EventController::class, 'index']);

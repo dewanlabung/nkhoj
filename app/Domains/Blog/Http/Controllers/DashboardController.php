@@ -114,7 +114,8 @@ class DashboardController extends Controller
 
     public function store(Request $request)
     {
-        $isEvent = $request->input('post_format') === 'event';
+        $isEvent  = $request->input('post_format') === 'event';
+        $isRecipe = $request->input('post_format') === 'recipe';
 
         $rules = [
             'title'         => 'required|string|max:300',
@@ -154,6 +155,19 @@ class DashboardController extends Controller
                 'event_speakers.*'        => 'nullable|string',
                 'event_faq_q'             => 'nullable|array',
                 'event_faq_a'             => 'nullable|array',
+            ]);
+        }
+
+        if ($isRecipe) {
+            $rules = array_merge($rules, [
+                'recipe_difficulty'        => 'nullable|in:easy,medium,hard',
+                'recipe_prep_time'         => 'nullable|string|max:50',
+                'recipe_cook_time'         => 'nullable|string|max:50',
+                'recipe_servings'          => 'nullable|string|max:50',
+                'recipe_ingredients'       => 'nullable|array|max:100',
+                'recipe_ingredients.*.amount' => 'nullable|string|max:100',
+                'recipe_ingredients.*.item'   => 'nullable|string|max:300',
+                'recipe_notes'             => 'nullable|string|max:2000',
             ]);
         }
 
@@ -229,6 +243,22 @@ class DashboardController extends Controller
             ]);
         }
 
+        if ($isRecipe) {
+            $ingredients = array_values(array_filter(
+                $data['recipe_ingredients'] ?? [],
+                fn ($ing) => !empty($ing['amount']) || !empty($ing['item'])
+            ));
+
+            $postData = array_merge($postData, [
+                'recipe_difficulty'  => $data['recipe_difficulty'] ?? null,
+                'recipe_prep_time'   => $data['recipe_prep_time'] ?? null,
+                'recipe_cook_time'   => $data['recipe_cook_time'] ?? null,
+                'recipe_servings'    => $data['recipe_servings'] ?? null,
+                'recipe_ingredients' => $ingredients ?: null,
+                'recipe_notes'       => $data['recipe_notes'] ?? null,
+            ]);
+        }
+
         $post = Post::create($postData);
         $this->syncTags($post, $data['tags'] ?? '');
 
@@ -255,7 +285,7 @@ class DashboardController extends Controller
             ]);
         }
 
-        $label = $isEvent ? 'Event' : 'Article';
+        $label = $isEvent ? 'Event' : ($isRecipe ? 'Recipe' : 'Article');
         return redirect('/dashboard')->with('success', "{$label} saved!");
     }
 
@@ -273,6 +303,10 @@ class DashboardController extends Controller
             : ($post->body ?? '');
 
         $currentTags = $post->tags->pluck('name_en')->implode(', ');
+
+        if ($post->post_format === 'recipe') {
+            return view('dashboard.edit-recipe', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags'));
+        }
 
         return view('dashboard.edit', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags', 'canChangeTopic', 'topicRequirement'));
     }
@@ -306,6 +340,14 @@ class DashboardController extends Controller
             'sources'          => 'nullable|array',
             'sources.*.label'  => 'nullable|string|max:200',
             'sources.*.url'    => 'nullable|string|max:500',
+            'recipe_difficulty'        => 'nullable|in:easy,medium,hard',
+            'recipe_prep_time'         => 'nullable|string|max:50',
+            'recipe_cook_time'         => 'nullable|string|max:50',
+            'recipe_servings'          => 'nullable|string|max:50',
+            'recipe_ingredients'       => 'nullable|array|max:100',
+            'recipe_ingredients.*.amount' => 'nullable|string|max:100',
+            'recipe_ingredients.*.item'   => 'nullable|string|max:300',
+            'recipe_notes'             => 'nullable|string|max:2000',
         ]);
 
         $previousTopicId = $post->category_id;
@@ -363,7 +405,17 @@ class DashboardController extends Controller
             'article_faq'    => $articleFaq ?: null,
             'sources'        => $sources ?: null,
             'published_at'   => ($data['status'] === 'published' && !$post->published_at) ? now() : $post->published_at,
-        ]);
+        ] + ($post->post_format === 'recipe' ? [
+            'recipe_difficulty'  => $data['recipe_difficulty'] ?? null,
+            'recipe_prep_time'   => $data['recipe_prep_time'] ?? null,
+            'recipe_cook_time'   => $data['recipe_cook_time'] ?? null,
+            'recipe_servings'    => $data['recipe_servings'] ?? null,
+            'recipe_ingredients' => array_values(array_filter(
+                $data['recipe_ingredients'] ?? [],
+                fn ($ing) => !empty($ing['amount']) || !empty($ing['item'])
+            )) ?: null,
+            'recipe_notes'       => $data['recipe_notes'] ?? null,
+        ] : []));
 
         $this->syncTags($post, $data['tags'] ?? '');
 
@@ -391,6 +443,14 @@ class DashboardController extends Controller
         }
 
         return redirect('/dashboard')->with('success', 'Article updated!');
+    }
+
+    public function destroy(int $id)
+    {
+        $post = Post::where('author_id', auth()->id())->findOrFail($id);
+        $post->delete();
+
+        return redirect('/dashboard')->with('success', 'Deleted.');
     }
 
     /** @throws \Illuminate\Validation\ValidationException */

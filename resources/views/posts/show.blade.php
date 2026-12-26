@@ -131,6 +131,12 @@
                             class="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded-lg hover:bg-amber-100 transition-colors font-medium">
                             ✏️ Edit
                         </a>
+                        <form method="POST" action="/dashboard/posts/{{ $post->id }}" onsubmit="return confirm('Delete this post? This cannot be undone.');">
+                            @csrf @method('DELETE')
+                            <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1 bg-red-50 text-red-600 border border-red-200 rounded-lg hover:bg-red-100 transition-colors font-medium">
+                                🗑️ Delete
+                            </button>
+                        </form>
                         @endif
                     </div>
                 </div>
@@ -165,6 +171,83 @@
                         {!! nl2br(e($post->body)) !!}
                     @endif
                 </x-content-locker>
+
+                {{-- ═══════════════════ RECIPE DETAILS ═══════════════════ --}}
+                @if($post->isRecipe())
+                <div class="mt-8 pt-6 border-t border-gray-100">
+                    <h4 class="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+                        🍽️ Recipe Details
+                    </h4>
+                    <div class="flex flex-wrap gap-2 mb-5">
+                        @if($post->recipe_prep_time)
+                        <span class="inline-flex items-center gap-1.5 bg-gray-50 border border-gray-100 rounded-full px-3 py-1.5 text-xs font-medium text-gray-600">⏱ Prep: {{ $post->recipe_prep_time }}</span>
+                        @endif
+                        @if($post->recipe_cook_time)
+                        <span class="inline-flex items-center gap-1.5 bg-gray-50 border border-gray-100 rounded-full px-3 py-1.5 text-xs font-medium text-gray-600">🔥 Cook: {{ $post->recipe_cook_time }}</span>
+                        @endif
+                        @if($post->recipe_servings)
+                        <span class="inline-flex items-center gap-1.5 bg-gray-50 border border-gray-100 rounded-full px-3 py-1.5 text-xs font-medium text-gray-600">🍽️ Serves: {{ $post->recipe_servings }}</span>
+                        @endif
+                        @if($post->recipe_difficulty)
+                        <span class="inline-flex items-center gap-1.5 bg-orange-50 border border-orange-100 rounded-full px-3 py-1.5 text-xs font-bold text-orange-600">{{ ucfirst($post->recipe_difficulty) }}</span>
+                        @endif
+                        @if($post->recipe_ratings_count > 0)
+                        <span class="inline-flex items-center gap-1.5 bg-yellow-50 border border-yellow-100 rounded-full px-3 py-1.5 text-xs font-bold text-yellow-600">
+                            ⭐ {{ number_format($post->recipe_rating_avg, 1) }} ({{ $post->recipe_ratings_count }})
+                        </span>
+                        @endif
+                    </div>
+
+                    @if(!empty($post->recipe_ingredients))
+                    <div class="mb-5">
+                        <h5 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Ingredients</h5>
+                        <ul class="space-y-1.5">
+                            @foreach($post->recipe_ingredients as $ing)
+                            <li class="text-sm text-gray-700 flex gap-2">
+                                <span class="text-brand-500">•</span>
+                                @if(!empty($ing['amount']))<span class="font-semibold">{{ $ing['amount'] }}</span>@endif
+                                <span>{{ $ing['item'] ?? '' }}</span>
+                            </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                    @endif
+
+                    @if($post->recipe_notes)
+                    <div class="mb-5 bg-amber-50 border border-amber-100 rounded-xl p-4">
+                        <h5 class="text-xs font-bold text-amber-700 uppercase tracking-wide mb-1">Tips & Notes</h5>
+                        <p class="text-sm text-amber-800 whitespace-pre-line">{{ $post->recipe_notes }}</p>
+                    </div>
+                    @endif
+
+                    @auth
+                    <div class="bg-gray-50 rounded-xl p-4" x-data="{
+                        rating: {{ optional(auth()->user()->recipeRatings()->where('post_id', $post->id)->first())->rating ?? 0 }},
+                        hover: 0,
+                        sending: false,
+                        done: false,
+                        submit() {
+                            if (!this.rating || this.sending) return;
+                            this.sending = true;
+                            fetch('/recipe/{{ $post->id }}/rate', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                                body: JSON.stringify({ rating: this.rating })
+                            }).then(() => { this.done = true; this.sending = false; }).catch(() => this.sending = false);
+                        }
+                    }">
+                        <p class="text-xs font-semibold text-gray-600 mb-2">Rate this recipe</p>
+                        <div class="flex items-center gap-1">
+                            <template x-for="i in [1,2,3,4,5]" :key="i">
+                                <button type="button" @click="rating = i; submit()" @mouseenter="hover = i" @mouseleave="hover = 0"
+                                    class="text-2xl leading-none" :class="(hover || rating) >= i ? 'text-yellow-400' : 'text-gray-300'">★</button>
+                            </template>
+                            <span x-show="done" class="ml-2 text-xs text-green-600">Thanks for rating!</span>
+                        </div>
+                    </div>
+                    @endauth
+                </div>
+                @endif
 
                 {{-- ═══════════════════ SOURCES ═══════════════════ --}}
                 @if($post->sources && count($post->sources))

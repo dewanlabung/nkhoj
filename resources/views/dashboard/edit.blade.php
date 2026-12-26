@@ -213,6 +213,15 @@
                     </div>
                 </div>
 
+                <form method="POST" action="/dashboard/posts/{{ $post->id }}"
+                    onsubmit="return confirm('Delete this post? This cannot be undone.');">
+                    @csrf @method('DELETE')
+                    <button type="submit"
+                        class="w-full py-2 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 rounded-xl transition-colors">
+                        Delete Post
+                    </button>
+                </form>
+
                 {{-- Featured Image --}}
                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden"
                     x-data="{ preview: '{{ old('thumbnail_url', $post->thumbnail_url) }}' }">

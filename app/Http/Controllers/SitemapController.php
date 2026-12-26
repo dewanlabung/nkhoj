@@ -6,7 +6,6 @@ use App\Models\Blog\Category;
 use App\Models\MediaContent\Event;
 use App\Models\Blog\Post;
 use App\Models\QnA\Question;
-use App\Models\MediaContent\Recipe;
 use App\Models\SocialPages\SocialPage;
 use App\Models\Blog\Tag;
 
@@ -18,11 +17,10 @@ class SitemapController extends Controller
         $categories = Category::where('is_active', true)->get(['slug', 'updated_at']);
         $tags       = Tag::all(['slug', 'updated_at']);
         $events     = Event::where('is_published', true)->latest()->get(['slug', 'uuid', 'updated_at']);
-        $recipes    = Recipe::where('is_published', true)->latest()->get(['slug', 'uuid', 'updated_at']);
         $questions  = Question::where('status', 'open')->latest()->get(['slug', 'id', 'updated_at']);
         $pages      = SocialPage::where('status', 'active')->latest()->get(['slug', 'updated_at']);
 
-        return response()->view('sitemap', compact('posts', 'categories', 'tags', 'events', 'recipes', 'questions', 'pages'))
+        return response()->view('sitemap', compact('posts', 'categories', 'tags', 'events', 'questions', 'pages'))
             ->header('Content-Type', 'application/xml');
     }
 

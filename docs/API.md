@@ -48,6 +48,9 @@ Also: `POST questions/{id}/answers` (`content`, `is_anonymous`), `PATCH|DELETE a
 `POST pages/{id}/posts` (`body`, `image`, `video_url`), `DELETE page-posts/{id}`,
 `GET hashtags-feed`, `POST hashtags/{id}/follow`.
 
+Recipes have been stored as a `post` with `post_format=recipe` since 2026-12-26
+(the dedicated Recipe module was retired); the `/recipes*` JSON fields above are unchanged.
+
 ## AI Spam Guard
 `GET spam-guard/status` (signed in) returns the caller's own moderation status —
 `{spam_status, is_read_only, is_banned}` — so the app can explain why posting or

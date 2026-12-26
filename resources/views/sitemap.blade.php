@@ -40,14 +40,6 @@
         <priority>0.7</priority>
     </url>
     @endforeach
-    @foreach($recipes as $recipe)
-    <url>
-        <loc>{{ url('/recipes/' . ($recipe->slug ?? $recipe->uuid)) }}</loc>
-        <lastmod>{{ $recipe->updated_at->toAtomString() }}</lastmod>
-        <changefreq>monthly</changefreq>
-        <priority>0.7</priority>
-    </url>
-    @endforeach
     @foreach($questions as $question)
     <url>
         <loc>{{ url('/questions/' . ($question->slug ?? $question->id)) }}</loc>

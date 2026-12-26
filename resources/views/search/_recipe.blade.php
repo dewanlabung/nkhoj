@@ -1,4 +1,4 @@
-<a href="/recipes/{{ $recipe->slug ?? $recipe->uuid }}"
+<a href="/posts/{{ $recipe->slug }}"
     class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition block group">
     @if($recipe->thumbnail_url)
     <div class="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
@@ -12,16 +12,16 @@
             {{ $recipe->title }}
         </h3>
         <div class="flex items-center gap-1.5 text-xs text-gray-400 mt-0.5">
-            @if($recipe->cuisine_type)
-            <span>{{ $recipe->cuisine_type }}</span>
+            @if($recipe->recipe_cuisine_type)
+            <span>{{ $recipe->recipe_cuisine_type }}</span>
             @endif
-            @if($recipe->meal_type)
+            @if($recipe->recipe_meal_type)
             <span>·</span>
-            <span class="capitalize">{{ $recipe->meal_type }}</span>
+            <span class="capitalize">{{ $recipe->recipe_meal_type }}</span>
             @endif
-            @if($recipe->total_time)
+            @if($recipe->recipe_prep_time)
             <span>·</span>
-            <span>⏱ {{ $recipe->total_time }}m</span>
+            <span>⏱ {{ $recipe->recipe_prep_time }}</span>
             @endif
         </div>
         @if($recipe->author)

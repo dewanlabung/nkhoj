@@ -26,6 +26,9 @@ class Post extends Model
         'event_registration_type', 'event_faq',
         'optional_url', 'sources', 'article_faq',
         'is_sensitive', 'is_promoted', 'promoted_until', 'repost_of_id', 'is_spam_hidden',
+        'recipe_cuisine_type', 'recipe_meal_type', 'recipe_difficulty',
+        'recipe_prep_time', 'recipe_cook_time', 'recipe_servings',
+        'recipe_ingredients', 'recipe_notes', 'recipe_rating_avg', 'recipe_ratings_count',
     ];
 
     protected function casts(): array
@@ -48,6 +51,8 @@ class Post extends Model
             'is_spam_hidden'   => 'boolean',
             'is_promoted'      => 'boolean',
             'promoted_until'   => 'datetime',
+            'recipe_ingredients' => 'array',
+            'recipe_rating_avg'  => 'decimal:2',
         ];
     }
 
@@ -117,6 +122,26 @@ class Post extends Model
     public function bookmarks()
     {
         return $this->hasMany(Bookmark::class);
+    }
+
+    public function recipeRatings(): HasMany
+    {
+        return $this->hasMany(PostRecipeRating::class);
+    }
+
+    public function isRecipe(): bool
+    {
+        return $this->post_format === 'recipe';
+    }
+
+    public function getRecipeDifficultyColorAttribute(): string
+    {
+        return match ($this->recipe_difficulty) {
+            'easy'   => 'bg-green-100 text-green-700',
+            'medium' => 'bg-amber-100 text-amber-700',
+            'hard'   => 'bg-red-100 text-red-700',
+            default  => 'bg-gray-100 text-gray-600',
+        };
     }
 
     public function reactionCounts(): array

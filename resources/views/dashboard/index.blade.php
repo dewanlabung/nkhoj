@@ -124,6 +124,14 @@
                     View
                 </a>
                 @endif
+                <form method="POST" action="/dashboard/posts/{{ $post->id }}"
+                    onsubmit="return confirm('Delete this post? This cannot be undone.');">
+                    @csrf @method('DELETE')
+                    <button type="submit"
+                        class="px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors">
+                        Delete
+                    </button>
+                </form>
             </div>
         </div>
         @empty

@@ -7,7 +7,6 @@ use App\Http\Controllers\Controller;
 use App\Models\MediaContent\Event;
 use App\Models\Blog\Post;
 use App\Models\QnA\Question;
-use App\Models\MediaContent\Recipe;
 use App\Models\LoggingAnalytics\SearchLog;
 use App\Models\SocialPages\SocialPage;
 use App\Models\UserEngagement\User;
@@ -100,10 +99,10 @@ class SearchController extends Controller
                 ->orWhere('title', 'like', $like))
                 ->count();
 
-            $counts['recipes'] = Recipe::where('is_published', true)
-                ->where(fn($q) => $q->whereRaw('MATCH(title,description) AGAINST(? IN BOOLEAN MODE)', [$ft])
+            $counts['recipes'] = Post::published()->where('post_format', 'recipe')
+                ->where(fn($q) => $q->whereRaw('MATCH(title,excerpt) AGAINST(? IN BOOLEAN MODE)', [$ft])
                     ->orWhere('title', 'like', $like)
-                    ->orWhere('cuisine_type', 'like', $like))
+                    ->orWhere('recipe_cuisine_type', 'like', $like))
                 ->count();
 
             $counts['all'] = array_sum(array_values($counts));
@@ -160,11 +159,10 @@ class SearchController extends Controller
                     ->paginate(12)
                     ->withQueryString(),
 
-                'recipes' => Recipe::with('author')
-                    ->where('is_published', true)
-                    ->where(fn($q) => $q->whereRaw('MATCH(title,description) AGAINST(? IN BOOLEAN MODE)', [$ft])
+                'recipes' => Post::withoutBody()->with('author')->published()->where('post_format', 'recipe')
+                    ->where(fn($q) => $q->whereRaw('MATCH(title,excerpt) AGAINST(? IN BOOLEAN MODE)', [$ft])
                         ->orWhere('title', 'like', $like)
-                        ->orWhere('cuisine_type', 'like', $like))
+                        ->orWhere('recipe_cuisine_type', 'like', $like))
                     ->orderByRaw("CASE WHEN title LIKE ? THEN 0 ELSE 1 END", [$like])
                     ->latest()
                     ->paginate(12)
@@ -267,11 +265,10 @@ class SearchController extends Controller
                 ->orderByRaw("CASE WHEN title LIKE ? THEN 0 ELSE 1 END", [$like])
                 ->latest()->limit(4)->get(),
 
-            'recipes' => Recipe::with('author')
-                ->where('is_published', true)
-                ->where(fn($q) => $q->whereRaw('MATCH(title,description) AGAINST(? IN BOOLEAN MODE)', [$ft])
+            'recipes' => Post::withoutBody()->with('author')->published()->where('post_format', 'recipe')
+                ->where(fn($q) => $q->whereRaw('MATCH(title,excerpt) AGAINST(? IN BOOLEAN MODE)', [$ft])
                     ->orWhere('title', 'like', $like)
-                    ->orWhere('cuisine_type', 'like', $like))
+                    ->orWhere('recipe_cuisine_type', 'like', $like))
                 ->orderByRaw("CASE WHEN title LIKE ? THEN 0 ELSE 1 END", [$like])
                 ->limit(4)->get(),
         ];

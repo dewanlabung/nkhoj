@@ -104,27 +104,29 @@
                     @else
                         <div class="w-full h-full flex items-center justify-center text-5xl">🍽️</div>
                     @endif
+                    @if($recipe->recipe_difficulty)
                     <div class="absolute top-2 left-2">
-                        <span class="px-2 py-0.5 rounded-full text-xs font-bold {{ $recipe->difficulty_color }}">{{ ucfirst($recipe->difficulty) }}</span>
+                        <span class="px-2 py-0.5 rounded-full text-xs font-bold {{ $recipe->recipe_difficulty_color }}">{{ ucfirst($recipe->recipe_difficulty) }}</span>
                     </div>
-                    @if($recipe->cuisine_type)
-                    <div class="absolute top-2 right-2 bg-black/50 text-white text-xs font-medium px-2 py-0.5 rounded-full backdrop-blur-sm">{{ $recipe->cuisine_type }}</div>
+                    @endif
+                    @if($recipe->recipe_cuisine_type)
+                    <div class="absolute top-2 right-2 bg-black/50 text-white text-xs font-medium px-2 py-0.5 rounded-full backdrop-blur-sm">{{ $recipe->recipe_cuisine_type }}</div>
                     @endif
                 </div>
                 <div class="p-3">
                     <h3 class="font-bold text-gray-900 dark:text-white text-sm line-clamp-2 mb-1 group-hover:text-orange-500 transition-colors">{{ $recipe->title }}</h3>
                     <div class="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-                        @if($recipe->total_time > 0)
+                        @if($recipe->recipe_prep_time || $recipe->recipe_cook_time)
                             <span class="flex items-center gap-1">
                                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                {{ $recipe->total_time }}m
+                                {{ $recipe->recipe_prep_time ?: $recipe->recipe_cook_time }}
                             </span>
                         @endif
                         <span class="flex items-center gap-1">
                             <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
                             {{ number_format($recipe->likes_count) }}
                         </span>
-                        <span>{{ $recipe->views_count }} views</span>
+                        <span>{{ number_format($recipe->view_count) }} views</span>
                     </div>
                     <div class="flex items-center gap-1.5 mt-2">
                         @if($recipe->author->avatar_url)
