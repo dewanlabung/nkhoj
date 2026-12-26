@@ -17,14 +17,14 @@ Route::middleware('throttle:60,1')->group(function () {
 // API v1
 Route::prefix('v1')->name('api.v1.')->group(function () {
     // Auth — register, issue / revoke tokens
-    Route::post('/auth/register', [V1\AuthController::class, 'register'])->middleware('throttle:10,1');
-    Route::post('/auth/token',    [V1\AuthController::class, 'token'])->middleware('throttle:10,1');
-    Route::post('/auth/forgot-password', [V1\AuthController::class, 'forgotPassword'])->middleware('throttle:5,10');
+    Route::post('/auth/register', [V1\AuthController::class, 'register'])->middleware('throttle:10,1,register');
+    Route::post('/auth/token',    [V1\AuthController::class, 'token'])->middleware('throttle:10,1,sign-in');
+    Route::post('/auth/forgot-password', [V1\AuthController::class, 'forgotPassword'])->middleware('throttle:5,10,forgot');
     Route::delete('/auth/token',  [V1\AuthController::class, 'revoke'])->middleware('auth:sanctum');
     Route::get('/auth/me',        [V1\AuthController::class, 'me'])->middleware('auth:sanctum');
 
     // Public content endpoints (read-only, throttled)
-    Route::middleware('throttle:120,1')->group(function () {
+    Route::middleware('throttle:120,1,read')->group(function () {
         Route::get('/posts',              [V1\PostController::class, 'index']);
         Route::get('/posts/{slug}',       [V1\PostController::class, 'show']);
         Route::get('/events',             [V1\EventController::class, 'index']);
@@ -51,7 +51,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::patch('/account/password',[AccountApiController::class, 'changePassword']);
 
         // Creating content
-        Route::middleware(['throttle:20,1', \App\Http\Middleware\EnsureCanWrite::class])->group(function () {
+        Route::middleware(['throttle:20,1,write', \App\Http\Middleware\EnsureCanWrite::class])->group(function () {
             Route::post('/posts',                  [V1\ContentController::class, 'storePost']);
             Route::post('/events',                 [V1\ContentController::class, 'storeEvent']);
             Route::post('/recipes',                [V1\ContentController::class, 'storeRecipe']);

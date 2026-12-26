@@ -86,4 +86,13 @@ class AppApiTest extends TestCase
         $unknown = $this->postJson('/api/v1/auth/forgot-password', ['login' => 'nobody@example.com'])->assertOk()->json();
         $this->assertSame($known, $unknown);
     }
+
+    public function test_browsing_does_not_use_up_the_sign_in_limit(): void
+    {
+        for ($i = 0; $i < 15; $i++) {
+            $this->getJson('/api/v1/posts')->assertOk();
+        }
+        $user = $this->user();
+        $this->postJson('/api/v1/auth/token', ['email' => $user->email, 'password' => 'secret-pass-1', 'device_name' => 't'])->assertOk();
+    }
 }
