@@ -8,13 +8,13 @@
     {{-- Top bar --}}
     <div class="flex items-center justify-between mb-5">
         <div class="flex items-center gap-3">
-            <a href="/dashboard/posts" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+            <a href="/dashboard" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             </a>
             <nav class="flex items-center gap-1.5 text-xs text-gray-400">
                 <a href="/dashboard" class="hover:text-brand-500">Dashboard</a>
                 <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                <a href="/dashboard/posts" class="hover:text-brand-500">Posts</a>
+                <a href="/dashboard" class="hover:text-brand-500">Posts</a>
                 <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 <span class="text-gray-600 dark:text-gray-300">Add Recipe</span>
             </nav>
@@ -22,7 +22,7 @@
         <span class="text-xs text-gray-400 px-2.5 py-1 bg-gray-100 dark:bg-gray-700 rounded-full hidden sm:inline">🍽️ Recipe</span>
     </div>
 
-    <form method="POST" action="/dashboard/posts" enctype="multipart/form-data" id="recipe-form">
+    <form method="POST" action="/posts" enctype="multipart/form-data" id="recipe-form" class="composer-form">
         @csrf
         <input type="hidden" name="post_format" value="recipe">
         <input type="hidden" name="tags" x-model="tagsJson">
@@ -89,6 +89,26 @@
                                 <option value="easy" {{ old('recipe_difficulty') === 'easy' ? 'selected' : '' }}>Easy</option>
                                 <option value="medium" {{ old('recipe_difficulty') === 'medium' ? 'selected' : '' }}>Medium</option>
                                 <option value="hard" {{ old('recipe_difficulty') === 'hard' ? 'selected' : '' }}>Hard</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-400 block mb-1">🌍 Cuisine</label>
+                            <select name="recipe_cuisine_type"
+                                class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <option value="">—</option>
+                                @foreach($recipeCategories as $rc)
+                                <option value="{{ $rc->name }}" {{ old('recipe_cuisine_type') === $rc->name ? 'selected' : '' }}>{{ $rc->icon }} {{ $rc->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-400 block mb-1">🕐 Meal Type</label>
+                            <select name="recipe_meal_type"
+                                class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <option value="">—</option>
+                                @foreach(['breakfast' => 'Breakfast', 'lunch' => 'Lunch', 'dinner' => 'Dinner', 'snack' => 'Snack', 'dessert' => 'Dessert', 'beverage' => 'Beverage'] as $val => $label)
+                                <option value="{{ $val }}" {{ old('recipe_meal_type') === $val ? 'selected' : '' }}>{{ $label }}</option>
+                                @endforeach
                             </select>
                         </div>
                     </div>
@@ -215,7 +235,7 @@
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
                             Publish
                         </button>
-                        <a href="/dashboard/posts" class="block text-center text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">Cancel</a>
+                        <a href="/dashboard" class="block text-center text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">Cancel</a>
                     </div>
                 </div>
 

@@ -5,6 +5,7 @@ namespace App\Domains\Blog\Http\Controllers;
 use App\Http\Controllers\Controller;
 
 use App\Domains\Blog\Models\TopicActivityLog;
+use App\Domains\Blog\Models\RecipeCategory;
 use App\Jobs\CreateNotification;
 use App\Models\Blog\Category;
 use App\Models\Blog\Comment;
@@ -104,7 +105,8 @@ class DashboardController extends Controller
             return view('dashboard.create-event', compact('categories', 'allTags'));
         }
         if ($postFormat === 'recipe') {
-            return view('dashboard.create-recipe', compact('categories', 'allTags'));
+            $recipeCategories = RecipeCategory::active()->get();
+            return view('dashboard.create-recipe', compact('categories', 'allTags', 'recipeCategories'));
         }
         if ($postFormat === 'poll') {
             return view('dashboard.create-poll', compact('categories', 'allTags'));
@@ -161,6 +163,8 @@ class DashboardController extends Controller
         if ($isRecipe) {
             $rules = array_merge($rules, [
                 'recipe_difficulty'        => 'nullable|in:easy,medium,hard',
+                'recipe_cuisine_type'      => 'nullable|string|max:100',
+                'recipe_meal_type'         => 'nullable|in:breakfast,lunch,dinner,snack,dessert,beverage',
                 'recipe_prep_time'         => 'nullable|string|max:50',
                 'recipe_cook_time'         => 'nullable|string|max:50',
                 'recipe_servings'          => 'nullable|string|max:50',
@@ -250,12 +254,14 @@ class DashboardController extends Controller
             ));
 
             $postData = array_merge($postData, [
-                'recipe_difficulty'  => $data['recipe_difficulty'] ?? null,
-                'recipe_prep_time'   => $data['recipe_prep_time'] ?? null,
-                'recipe_cook_time'   => $data['recipe_cook_time'] ?? null,
-                'recipe_servings'    => $data['recipe_servings'] ?? null,
-                'recipe_ingredients' => $ingredients ?: null,
-                'recipe_notes'       => $data['recipe_notes'] ?? null,
+                'recipe_difficulty'   => $data['recipe_difficulty'] ?? null,
+                'recipe_cuisine_type' => $data['recipe_cuisine_type'] ?? null,
+                'recipe_meal_type'    => $data['recipe_meal_type'] ?? null,
+                'recipe_prep_time'    => $data['recipe_prep_time'] ?? null,
+                'recipe_cook_time'    => $data['recipe_cook_time'] ?? null,
+                'recipe_servings'     => $data['recipe_servings'] ?? null,
+                'recipe_ingredients'  => $ingredients ?: null,
+                'recipe_notes'        => $data['recipe_notes'] ?? null,
             ]);
         }
 
@@ -289,9 +295,19 @@ class DashboardController extends Controller
         return redirect('/dashboard')->with('success', "{$label} saved!");
     }
 
+    /** Owners manage their own posts; admins may manage any post. */
+    private function editablePostQuery(int $id): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = Post::where('id', $id);
+        if (!auth()->user()->isAdmin()) {
+            $query->where('author_id', auth()->id());
+        }
+        return $query;
+    }
+
     public function edit(int $id)
     {
-        $post       = Post::with('tags')->where('author_id', auth()->id())->findOrFail($id);
+        $post       = $this->editablePostQuery($id)->with('tags')->firstOrFail();
         $categories = Category::enabled()->orderBy('sort_order')->get()
             ->filter(fn (Category $c) => $c->id === $post->category_id || $c->canBePostedToBy(auth()->user()));
         $allTags    = Tag::orderBy('name_en')->get();
@@ -305,7 +321,8 @@ class DashboardController extends Controller
         $currentTags = $post->tags->pluck('name_en')->implode(', ');
 
         if ($post->post_format === 'recipe') {
-            return view('dashboard.edit-recipe', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags'));
+            $recipeCategories = RecipeCategory::active()->get();
+            return view('dashboard.edit-recipe', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags', 'recipeCategories'));
         }
 
         return view('dashboard.edit', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags', 'canChangeTopic', 'topicRequirement'));
@@ -313,7 +330,7 @@ class DashboardController extends Controller
 
     public function update(Request $request, int $id)
     {
-        $post = Post::where('author_id', auth()->id())->findOrFail($id);
+        $post = $this->editablePostQuery($id)->firstOrFail();
 
         $data = $request->validate([
             'title'          => 'required|string|max:300',
@@ -341,6 +358,8 @@ class DashboardController extends Controller
             'sources.*.label'  => 'nullable|string|max:200',
             'sources.*.url'    => 'nullable|string|max:500',
             'recipe_difficulty'        => 'nullable|in:easy,medium,hard',
+            'recipe_cuisine_type'      => 'nullable|string|max:100',
+            'recipe_meal_type'         => 'nullable|in:breakfast,lunch,dinner,snack,dessert,beverage',
             'recipe_prep_time'         => 'nullable|string|max:50',
             'recipe_cook_time'         => 'nullable|string|max:50',
             'recipe_servings'          => 'nullable|string|max:50',
@@ -406,15 +425,17 @@ class DashboardController extends Controller
             'sources'        => $sources ?: null,
             'published_at'   => ($data['status'] === 'published' && !$post->published_at) ? now() : $post->published_at,
         ] + ($post->post_format === 'recipe' ? [
-            'recipe_difficulty'  => $data['recipe_difficulty'] ?? null,
-            'recipe_prep_time'   => $data['recipe_prep_time'] ?? null,
-            'recipe_cook_time'   => $data['recipe_cook_time'] ?? null,
-            'recipe_servings'    => $data['recipe_servings'] ?? null,
-            'recipe_ingredients' => array_values(array_filter(
+            'recipe_difficulty'   => $data['recipe_difficulty'] ?? null,
+            'recipe_cuisine_type' => $data['recipe_cuisine_type'] ?? null,
+            'recipe_meal_type'    => $data['recipe_meal_type'] ?? null,
+            'recipe_prep_time'    => $data['recipe_prep_time'] ?? null,
+            'recipe_cook_time'    => $data['recipe_cook_time'] ?? null,
+            'recipe_servings'     => $data['recipe_servings'] ?? null,
+            'recipe_ingredients'  => array_values(array_filter(
                 $data['recipe_ingredients'] ?? [],
                 fn ($ing) => !empty($ing['amount']) || !empty($ing['item'])
             )) ?: null,
-            'recipe_notes'       => $data['recipe_notes'] ?? null,
+            'recipe_notes'        => $data['recipe_notes'] ?? null,
         ] : []));
 
         $this->syncTags($post, $data['tags'] ?? '');
@@ -447,7 +468,7 @@ class DashboardController extends Controller
 
     public function destroy(int $id)
     {
-        $post = Post::where('author_id', auth()->id())->findOrFail($id);
+        $post = $this->editablePostQuery($id)->firstOrFail();
         $post->delete();
 
         return redirect('/dashboard')->with('success', 'Deleted.');

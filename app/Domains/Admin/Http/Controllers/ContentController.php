@@ -12,6 +12,7 @@ use App\Models\MediaContent\Poll;
 use App\Models\Blog\Post;
 use App\Models\QnA\Question;
 use App\Models\Blog\Tag;
+use App\Domains\Blog\Models\RecipeCategory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -148,6 +149,65 @@ class ContentController extends BaseAdminController
         $this->requireAdmin();
         Tag::findOrFail($id)->delete();
         return back()->with('success', 'Tag deleted.');
+    }
+
+    // ── Recipe Categories ────────────────────────────────────────
+
+    public function recipeCategories()
+    {
+        $this->requireAdmin();
+        return view('admin.recipe-categories', [
+            'categories' => RecipeCategory::orderBy('sort_order')->get(),
+        ]);
+    }
+
+    public function storeRecipeCategory(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'name' => 'required|string|max:100|unique:recipe_categories,name',
+            'icon' => 'nullable|string|max:10',
+        ]);
+        $max = RecipeCategory::max('sort_order') ?? 0;
+        RecipeCategory::create([
+            'name'       => $data['name'],
+            'slug'       => Str::slug($data['name']),
+            'icon'       => $data['icon'] ?? null,
+            'sort_order' => $max + 1,
+            'is_active'  => true,
+        ]);
+        return back()->with('success', 'Recipe category added.');
+    }
+
+    public function updateRecipeCategory(Request $request, int $id)
+    {
+        $this->requireAdmin();
+        $category = RecipeCategory::findOrFail($id);
+        $data = $request->validate([
+            'name' => 'required|string|max:100|unique:recipe_categories,name,' . $category->id,
+            'icon' => 'nullable|string|max:10',
+        ]);
+        $category->update([
+            'name' => $data['name'],
+            'slug' => Str::slug($data['name']),
+            'icon' => $data['icon'] ?? null,
+        ]);
+        return back()->with('success', 'Recipe category updated.');
+    }
+
+    public function toggleRecipeCategory(int $id)
+    {
+        $this->requireAdmin();
+        $category = RecipeCategory::findOrFail($id);
+        $category->update(['is_active' => !$category->is_active]);
+        return back()->with('success', $category->is_active ? 'Recipe category enabled.' : 'Recipe category disabled.');
+    }
+
+    public function deleteRecipeCategory(int $id)
+    {
+        $this->requireAdmin();
+        RecipeCategory::findOrFail($id)->delete();
+        return back()->with('success', 'Recipe category deleted.');
     }
 
     // ── Media ──────────────────────────────────────────────────

@@ -70,7 +70,7 @@
 
         @auth
         @if($canPost)
-        <a href="/dashboard/posts/create?category_id={{ $topic->id }}" class="flex items-center gap-3 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 mb-5 hover:border-brand-300 transition-colors">
+        <a href="/posts/create?category_id={{ $topic->id }}" class="flex items-center gap-3 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 mb-5 hover:border-brand-300 transition-colors">
             <span class="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-700 flex-shrink-0"></span>
             <span class="text-sm text-gray-400">What is on your mind?</span>
         </a>

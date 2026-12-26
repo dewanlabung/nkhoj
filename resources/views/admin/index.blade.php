@@ -84,7 +84,7 @@
                     <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ $post->title }}</p>
                     <p class="text-xs text-gray-400 dark:text-gray-500">{{ $post->author?->name }} · {{ $post->created_at->diffForHumans() }}</p>
                 </div>
-                <a href="/dashboard/posts/{{ $post->id }}/edit" class="text-xs text-brand-600 hover:underline ml-3">Edit</a>
+                <a href="/posts/{{ $post->id }}/edit" class="text-xs text-brand-600 hover:underline ml-3">Edit</a>
             </div>
             @empty
             <p class="px-5 py-4 text-sm text-gray-400 dark:text-gray-500 text-center">No pending posts.</p>

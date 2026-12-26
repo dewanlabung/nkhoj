@@ -17,7 +17,7 @@
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
             Analytics
         </a>
-        <a href="/dashboard/posts/create"
+        <a href="/posts/create"
             class="px-5 py-2.5 bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm rounded-xl transition-colors flex items-center gap-2">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             New Article
@@ -114,7 +114,7 @@
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <a href="/dashboard/posts/{{ $post->id }}/edit"
+                <a href="/posts/{{ $post->id }}/edit"
                     class="px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
                     Edit
                 </a>
@@ -124,7 +124,7 @@
                     View
                 </a>
                 @endif
-                <form method="POST" action="/dashboard/posts/{{ $post->id }}"
+                <form method="POST" action="/posts/{{ $post->id }}"
                     onsubmit="return confirm('Delete this post? This cannot be undone.');">
                     @csrf @method('DELETE')
                     <button type="submit"
@@ -138,7 +138,7 @@
         <div class="px-6 py-16 text-center">
             <div class="text-4xl mb-3">✍️</div>
             <p class="text-gray-500">You haven't written anything yet.</p>
-            <a href="/dashboard/posts/create" class="mt-3 inline-block text-sm font-semibold text-brand-600 hover:text-brand-700">
+            <a href="/posts/create" class="mt-3 inline-block text-sm font-semibold text-brand-600 hover:text-brand-700">
                 Write your first article →
             </a>
         </div>

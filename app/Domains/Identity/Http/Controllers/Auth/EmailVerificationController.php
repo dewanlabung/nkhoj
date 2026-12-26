@@ -103,8 +103,7 @@ class EmailVerificationController extends Controller
 
         if ($user->email_verified_at) {
             $request->session()->forget('pending_verification_user_id');
-            Auth::login($user);
-            return redirect('/dashboard')->with('info', 'Email already verified.');
+            return redirect('/login')->with('success', 'Your email is already verified. Please sign in.');
         }
 
         $user->update(['email_verified_at' => now()]);

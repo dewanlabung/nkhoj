@@ -112,7 +112,7 @@
         <p class="text-5xl mb-4">📊</p>
         <p class="font-semibold text-gray-600 dark:text-gray-300">No published articles yet</p>
         <p class="text-sm mt-1">Publish your first article to start tracking analytics.</p>
-        <a href="/dashboard/posts/create" class="mt-4 inline-block px-5 py-2.5 bg-brand-600 text-white rounded-xl text-sm font-semibold hover:bg-brand-700 transition-colors">
+        <a href="/posts/create" class="mt-4 inline-block px-5 py-2.5 bg-brand-600 text-white rounded-xl text-sm font-semibold hover:bg-brand-700 transition-colors">
             Write an Article
         </a>
     </div>

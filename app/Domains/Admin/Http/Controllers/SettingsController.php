@@ -142,6 +142,7 @@ class SettingsController extends BaseAdminController
     {
         $this->requireAdmin();
         $s = $this->settings->get();
+        $before = $s['auth'] ?? [];
         $s['auth']['disable_registration']        = $request->boolean('disable_registration');
         $s['auth']['require_email_confirmation']  = $request->boolean('require_email_confirmation');
         $s['auth']['email_verification_method']   = $request->input('email_verification_method', 'both');
@@ -158,12 +159,14 @@ class SettingsController extends BaseAdminController
 
         // Persist OAuth credentials to .env for config:cache compatibility
         $auth = $s['auth'];
-        (new DotEnvEditor())->write(array_filter([
-            'GOOGLE_CLIENT_ID'       => $auth['google_client_id'] ?: null,
-            'GOOGLE_CLIENT_SECRET'   => $auth['google_client_secret'] ?: null,
-            'FACEBOOK_CLIENT_ID'     => $auth['facebook_client_id'] ?: null,
-            'FACEBOOK_CLIENT_SECRET' => $auth['facebook_client_secret'] ?: null,
-        ]));
+        $env = [];
+        foreach (['google_client_id', 'google_client_secret', 'facebook_client_id', 'facebook_client_secret'] as $key) {
+            // Empty and never saved here means the key lives only in .env: leave it alone.
+            if (filled($auth[$key]) || filled($before[$key] ?? null)) {
+                $env[strtoupper($key)] = $auth[$key] ?: null;
+            }
+        }
+        (new DotEnvEditor())->write($env);
         try { Artisan::call('config:clear'); } catch (\Throwable) {}
 
         return back()->with('success', 'Authentication settings saved.');

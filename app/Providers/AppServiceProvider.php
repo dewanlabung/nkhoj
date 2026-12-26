@@ -80,14 +80,14 @@ class AppServiceProvider extends ServiceProvider
         if (!empty($auth['google_client_id'])) {
             config([
                 'services.google.client_id'     => $auth['google_client_id'],
-                'services.google.client_secret' => $auth['google_client_secret'] ?? config('services.google.client_secret'),
+                'services.google.client_secret' => ($auth['google_client_secret'] ?? null) ?: config('services.google.client_secret'),
                 'services.google.redirect'       => $appUrl . '/auth/google/callback',
             ]);
         }
         if (!empty($auth['facebook_client_id'])) {
             config([
                 'services.facebook.client_id'     => $auth['facebook_client_id'],
-                'services.facebook.client_secret' => $auth['facebook_client_secret'] ?? config('services.facebook.client_secret'),
+                'services.facebook.client_secret' => ($auth['facebook_client_secret'] ?? null) ?: config('services.facebook.client_secret'),
                 'services.facebook.redirect'       => $appUrl . '/auth/facebook/callback',
             ]);
         }

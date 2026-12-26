@@ -56,6 +56,11 @@ class OtpController extends Controller
             ], 422);
         }
 
+        if (!User::where('email', $request->email)->exists()
+            && ($refusal = \App\Domains\Identity\Services\SignInRules::signUpRefusal($request->email))) {
+            return response()->json(['success' => false, 'message' => $refusal], 403);
+        }
+
         $user = User::firstOrCreate(
             ['email' => $request->email],
             [

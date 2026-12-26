@@ -189,7 +189,7 @@
                 @forelse($drafts as $draft)
                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                     <td class="px-5 py-3">
-                        <a href="/dashboard/posts/{{ $draft->id }}/edit" class="font-medium text-gray-900 dark:text-white hover:text-brand-600 line-clamp-1 block max-w-xs" target="_blank">
+                        <a href="/posts/{{ $draft->id }}/edit" class="font-medium text-gray-900 dark:text-white hover:text-brand-600 line-clamp-1 block max-w-xs" target="_blank">
                             {{ $draft->title }}
                         </a>
                         <p class="text-xs text-gray-400 mt-0.5">{{ $draft->sources }}</p>
