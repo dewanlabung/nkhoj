@@ -4,6 +4,8 @@ namespace App\Domains\Admin\Http\Controllers;
 
 use App\Models\Core\Widget;
 use App\Services\DotEnvEditor;
+use Illuminate\Support\Facades\DB;
+use App\Services\Mail\MailConfig;
 use App\Services\OutgoingMailCredentialsValidator;
 use App\Services\SiteSettingsService;
 use Illuminate\Http\Request;
@@ -140,6 +142,7 @@ class SettingsController extends BaseAdminController
     {
         $this->requireAdmin();
         $s = $this->settings->get();
+        $before = $s['auth'] ?? [];
         $s['auth']['disable_registration']        = $request->boolean('disable_registration');
         $s['auth']['require_email_confirmation']  = $request->boolean('require_email_confirmation');
         $s['auth']['email_verification_method']   = $request->input('email_verification_method', 'both');
@@ -156,12 +159,14 @@ class SettingsController extends BaseAdminController
 
         // Persist OAuth credentials to .env for config:cache compatibility
         $auth = $s['auth'];
-        (new DotEnvEditor())->write(array_filter([
-            'GOOGLE_CLIENT_ID'       => $auth['google_client_id'] ?: null,
-            'GOOGLE_CLIENT_SECRET'   => $auth['google_client_secret'] ?: null,
-            'FACEBOOK_CLIENT_ID'     => $auth['facebook_client_id'] ?: null,
-            'FACEBOOK_CLIENT_SECRET' => $auth['facebook_client_secret'] ?: null,
-        ]));
+        $env = [];
+        foreach (['google_client_id', 'google_client_secret', 'facebook_client_id', 'facebook_client_secret'] as $key) {
+            // Empty and never saved here means the key lives only in .env: leave it alone.
+            if (filled($auth[$key]) || filled($before[$key] ?? null)) {
+                $env[strtoupper($key)] = $auth[$key] ?: null;
+            }
+        }
+        (new DotEnvEditor())->write($env);
         try { Artisan::call('config:clear'); } catch (\Throwable) {}
 
         return back()->with('success', 'Authentication settings saved.');
@@ -562,15 +567,29 @@ class SettingsController extends BaseAdminController
         $this->requireAdmin();
         $s = $this->settings->get();
         $s['email'] = $this->effectiveEmail($s['email'] ?? []);
-        return view('admin.email-settings', compact('s'));
+
+        // Mail waiting this long means nothing on the server is running the queue.
+        try {
+            $waiting = DB::table('jobs')->where('created_at', '<', now()->subMinutes(10)->getTimestamp())->count();
+        } catch (\Throwable) {
+            $waiting = 0;
+        }
+
+        return view('admin.email-settings', compact('s', 'waiting'));
     }
 
     /** Saved mail settings, with anything never saved taken from the running config (.env). */
     private function effectiveEmail(array $saved): array
     {
         $port = config('mail.mailers.smtp.port') ?: 587;
+        // Older saves offered provider names that all connected over SMTP.
+        if (isset($saved['service']) && !in_array($saved['service'], ['smtp', 'sendmail', 'gmail-api'], true)) {
+            $saved['service'] = 'smtp';
+        }
+
         $live = [
-            'service'      => config('mail.default') === 'log' ? 'smtp' : config('mail.default'),
+            'service'      => in_array(config('mail.default'), ['sendmail', 'gmail-api'], true) ? config('mail.default') : 'smtp',
+            'auth'         => filled($saved['username'] ?? config('mail.mailers.smtp.username')),
             'encryption'   => config('mail.mailers.smtp.encryption') ?: ((int) $port === 465 ? 'ssl' : 'tls'),
             'host'         => config('mail.mailers.smtp.host'),
             'port'         => $port,
@@ -583,89 +602,64 @@ class SettingsController extends BaseAdminController
         return array_merge($saved, array_filter($live, fn ($v, $k) => blank($saved[$k] ?? null), ARRAY_FILTER_USE_BOTH));
     }
 
-    public function updateEmailSettings(Request $request)
-    {
-        $this->requireAdmin();
-        $request->validate(['contact_email' => 'nullable|email|max:200']);
-        $s = $this->settings->get();
-        $s['email'] = array_merge($s['email'] ?? [], [
-            'verification'    => $request->boolean('email_verification'),
-            'contact_forward' => $request->boolean('contact_forward'),
-            'contact_email'   => $request->input('contact_email', ''),
-        ]);
-        $this->settings->save($s);
-        return back()->with('success', 'Email settings saved.');
-    }
-
     public function updateSmtpSettings(Request $request)
     {
         $this->requireAdmin();
         $request->validate([
-            'mail_host'     => 'nullable|string|max:200',
+            'mail_service'  => 'required|in:smtp,sendmail,gmail-api',
+            'mail_host'     => 'nullable|required_if:mail_service,smtp|string|max:200',
             'mail_port'     => 'nullable|integer|min:1|max:65535',
             'mail_username' => 'nullable|string|max:200',
+            'mail_password' => 'nullable|string|max:200',
             'mail_from'     => 'nullable|email|max:200',
             'reply_to'      => 'nullable|email|max:200',
             'mail_title'    => 'nullable|string|max:100',
+            'contact_email' => 'nullable|required_if:contact_forward,1|email|max:200',
         ]);
+
         // Google shows app passwords in groups of four; the spaces are not part of the password.
         if (preg_match('/(gmail|google)/i', (string) $request->input('mail_host'))) {
             $request->merge(['mail_password' => preg_replace('/\s+/u', '', (string) $request->input('mail_password'))]);
         }
 
         $s = $this->settings->get();
+        $port = (int) $request->input('mail_port') ?: 587;
         $s['email'] = array_merge($s['email'] ?? [], [
-            'service'      => $request->input('mail_service', 'mailpit'),
-            'protocol'     => $request->input('mail_protocol', 'smtp'),
-            'encryption'   => $request->input('mail_encryption', 'tls'),
-            'host'         => $request->input('mail_host', ''),
-            'port'         => (int) $request->input('mail_port', 587),
-            'username'     => $request->input('mail_username', ''),
-            'password'     => $request->input('mail_password') ?: $this->effectiveEmail($s['email'] ?? [])['password'],
-            'from_address' => $request->input('mail_from', ''),
-            'reply_to'     => $request->input('reply_to', ''),
-            'title'        => $request->input('mail_title', config('app.name')),
+            'service'         => $request->input('mail_service'),
+            'auth'            => $request->boolean('mail_auth'),
+            'encryption'      => MailConfig::usesSsl($port, $request->boolean('mail_ssl') ? 'ssl' : 'tls') ? 'ssl' : 'tls',
+            'host'            => trim((string) $request->input('mail_host')),
+            'port'            => $port,
+            'username'        => trim((string) $request->input('mail_username')),
+            // The box is never filled in for the admin, so empty means "no change".
+            'password'        => $request->input('mail_password') ?: $this->effectiveEmail($s['email'] ?? [])['password'] ?? '',
+            'from_address'    => (string) $request->input('mail_from'),
+            'reply_to'        => (string) $request->input('reply_to'),
+            'title'           => (string) $request->input('mail_title') ?: config('app.name'),
+            'contact_forward' => $request->boolean('contact_forward'),
+            'contact_email'   => (string) $request->input('contact_email'),
         ]);
         $this->settings->save($s);
 
         $em = $s['email'];
-        $mailer = match($em['service'] ?? 'smtp') {
-            'gmail-api' => 'gmail-api',
-            'mailgun'   => 'mailgun',
-            'ses'       => 'ses',
-            'sendmail'  => 'sendmail',
-            default     => 'smtp',
-        };
-        $encryption = ($em['encryption'] ?? 'tls') === 'none' ? null : ($em['encryption'] ?? 'tls');
 
-        // Persist to .env so credentials survive config:cache rebuilds
+        // Keep .env in step, for command-line tasks and config:cache rebuilds.
         (new DotEnvEditor())->write([
-            'MAIL_MAILER'       => $mailer,
+            'MAIL_MAILER'       => $em['service'],
             'MAIL_HOST'         => $em['host'] ?: 'null',
-            'MAIL_PORT'         => $em['port'] ?: 587,
-            'MAIL_USERNAME'     => $em['username'] ?: 'null',
-            'MAIL_PASSWORD'     => $em['password'] ?: 'null',
-            'MAIL_ENCRYPTION'   => $encryption ?: 'null',
+            'MAIL_PORT'         => $em['port'],
+            'MAIL_USERNAME'     => $em['auth'] ? ($em['username'] ?: 'null') : 'null',
+            'MAIL_PASSWORD'     => $em['auth'] ? ($em['password'] ?: 'null') : 'null',
+            'MAIL_ENCRYPTION'   => $em['encryption'],
             'MAIL_FROM_ADDRESS' => $em['from_address'] ?: 'null',
-            'MAIL_FROM_NAME'    => $em['title'] ?: config('app.name'),
+            'MAIL_FROM_NAME'    => $em['title'],
         ]);
 
-        // Apply to running config immediately
-        config([
-            'mail.default'                 => $mailer,
-            'mail.mailers.smtp.host'       => $em['host'],
-            'mail.mailers.smtp.port'       => $em['port'],
-            'mail.mailers.smtp.encryption' => $encryption,
-            'mail.mailers.smtp.username'   => $em['username'],
-            'mail.mailers.smtp.password'   => $em['password'],
-            'mail.from.address'            => $em['from_address'] ?: config('mail.from.address'),
-            'mail.from.name'               => $em['title'] ?: config('app.name'),
-        ]);
+        MailConfig::apply($em);
 
-        // Clear config cache so .env changes take effect on next request
         try { Artisan::call('config:clear'); } catch (\Throwable) {}
 
-        return back()->with('success', 'SMTP settings saved.');
+        return back()->with('success', 'Email settings saved.');
     }
 
     public function testSmtpConnection(Request $request)
@@ -682,15 +676,6 @@ class SettingsController extends BaseAdminController
         }
 
         return back()->with('success', 'Test email sent to ' . $recipient . '. Check your inbox.');
-    }
-
-    public function updateEmailTemplate(Request $request)
-    {
-        $this->requireAdmin();
-        $s = $this->settings->get();
-        $s['email']['template'] = $request->input('template', 'pure-minimalist');
-        $this->settings->save($s);
-        return back()->with('success', 'Email template updated.');
     }
 
     public function sendTestEmail(Request $request)

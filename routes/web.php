@@ -73,7 +73,7 @@ Route::get('/feed.xml',    [SitemapController::class, 'feed']);
 
 // Contact form (public)
 Route::get('/contact',  [ContactController::class, 'show'])->name('contact');
-Route::post('/contact', [ContactController::class, 'store']);
+Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:5,1');
 
 // Newsletter subscribe (public)
 Route::get('/newsletter/subscribe',             fn() => view('newsletter.subscribe'))->name('newsletter.subscribe');
@@ -405,9 +405,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/gmail/disconnect',         [GmailOAuthController::class, 'disconnect']);
 
     Route::get('/email-settings',            [AdminSettings::class, 'emailSettings']);
-    Route::post('/email-settings',           [AdminSettings::class, 'updateEmailSettings']);
     Route::post('/email-settings/smtp',      [AdminSettings::class, 'updateSmtpSettings']);
-    Route::post('/email-settings/template',  [AdminSettings::class, 'updateEmailTemplate']);
     Route::post('/email-settings/test',      [AdminSettings::class, 'sendTestEmail']);
 
     // Mail Settings (SMTP Configuration)

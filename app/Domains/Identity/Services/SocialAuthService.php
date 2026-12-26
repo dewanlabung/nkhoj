@@ -4,6 +4,7 @@ namespace App\Domains\Identity\Services;
 
 use App\Models\SocialPages\SocialAccount;
 use App\Models\UserEngagement\User;
+use App\Services\SiteSettingsService;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 
@@ -24,13 +25,38 @@ class SocialAuthService
             return $social->user;
         }
 
-        $user = User::where('email', $socialUser->getEmail())->first();
+        $email = (string) $socialUser->getEmail();
+        $name = ucfirst($provider);
+
+        if ($email === '') {
+            throw new SocialSignInRefused("{$name} did not share an email address. Please register with your email instead.");
+        }
+
+        $raw = method_exists($socialUser, 'getRaw') ? $socialUser->getRaw() : [];
+        if (($raw['email_verified'] ?? $raw['verified_email'] ?? true) === false) {
+            throw new SocialSignInRefused("Your email address is not confirmed with {$name} yet.");
+        }
+
+        $user = User::where('email', $email)->first();
+
+        // Anyone can register an account with someone else's address, so a matching email
+        // alone must not join a provider to an account that has its own password.
+        if ($user && $user->password) {
+            throw new SocialSignInRefused("An account with this email already exists. Sign in with your password (or reset it), then connect {$name} under Account, Linked Accounts.");
+        }
 
         if (!$user) {
+            if (app(SiteSettingsService::class)->get()['auth']['social_login_require_account'] ?? false) {
+                throw new SocialSignInRefused("No account uses this email. Register first, then connect {$name}.");
+            }
+            if ($refusal = SignInRules::signUpRefusal($email)) {
+                throw new SocialSignInRefused($refusal);
+            }
+
             $user = User::create([
                 'uuid'              => Str::uuid(),
                 'name'              => $socialUser->getName() ?? $socialUser->getNickname() ?? 'User',
-                'email'             => $socialUser->getEmail(),
+                'email'             => $email,
                 'username'          => $this->uniqueUsername($socialUser->getNickname() ?? $socialUser->getName()),
                 'avatar_url'        => $socialUser->getAvatar(),
                 'role'              => 'author',
@@ -46,6 +72,19 @@ class SocialAuthService
         }
 
         return $user;
+    }
+
+    /** Connects a provider to the member who is already signed in. */
+    public function connect(User $user, string $provider, SocialiteUser $socialUser): void
+    {
+        $existing = SocialAccount::where('provider', $provider)->where('provider_id', $socialUser->getId())->first();
+
+        if ($existing && $existing->user_id !== $user->id) {
+            throw new SocialSignInRefused('That ' . ucfirst($provider) . ' account is already connected to another member.');
+        }
+        if (!$existing) {
+            $this->linkAccount($user, $provider, $socialUser);
+        }
     }
 
     public function linkAccount(User $user, string $provider, SocialiteUser $socialUser): SocialAccount

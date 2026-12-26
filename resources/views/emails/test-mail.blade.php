@@ -1,14 +1,5 @@
-@component('mail::message')
-# SMTP Configuration Test
-
-Your mail server configuration is working correctly! ✓
-
-This is a test email sent from {{ config('app.name') }} to verify that your SMTP settings are properly configured.
-
-**Timestamp:** {{ now()->format('Y-m-d H:i:s') }}
-
-You can now use the email system for sending notifications and other messages.
-
-Thanks,<br>
-{{ config('app.name') }} Team
-@endcomponent
+<x-email-layout>
+  <h1 class="title">Your email settings work</h1>
+  <p class="body-text">This is a test from {{ config('app.name') }}. If you can read it, outgoing mail is set up correctly.</p>
+  <p class="body-text">Sent {{ now()->format('j M Y, g:i a') }}.</p>
+</x-email-layout>

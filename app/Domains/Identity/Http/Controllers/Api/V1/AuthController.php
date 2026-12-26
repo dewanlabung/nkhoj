@@ -2,6 +2,7 @@
 
 namespace App\Domains\Identity\Http\Controllers\Api\V1;
 
+use App\Domains\Identity\Services\SignInRules;
 use App\Domains\Identity\Services\AccountRecoveryService;
 use App\Domains\Identity\Services\RegistrationService;
 use App\Domains\Identity\Services\TwoFactorService;
@@ -23,6 +24,19 @@ class AuthController extends Controller
             'password' => 'required|string|min:8|confirmed',
             'device_name' => 'required|string|max:80',
         ]);
+
+        if ($refusal = SignInRules::signUpRefusal($data['email'])) {
+            return response()->json(['error' => $refusal], 403);
+        }
+
+        if (SignInRules::confirmationRequired()) {
+            $this->registration->register($data, true);
+
+            return response()->json([
+                'verification_required' => true,
+                'message' => 'Check your email to confirm your account, then sign in.',
+            ], 201);
+        }
 
         $user  = $this->registration->register($data);
         $token = $user->createToken($data['device_name'], ['read', 'write']);
@@ -53,6 +67,10 @@ class AuthController extends Controller
 
         if ($user->is_banned) {
             return response()->json(['error' => 'Account suspended'], 403);
+        }
+
+        if (SignInRules::mustConfirmEmail($user)) {
+            return response()->json(['error' => 'Confirm your email address before signing in. Sign in on the website to get a new message.', 'verification_required' => true], 403);
         }
 
         // A password alone must not sign in an account protected by two-factor authentication.

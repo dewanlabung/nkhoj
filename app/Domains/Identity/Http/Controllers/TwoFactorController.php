@@ -79,6 +79,8 @@ class TwoFactorController extends Controller
 
         session()->forget('2fa_user_id');
         auth()->login($user, session()->pull('2fa_remember', false));
+        $request->session()->regenerate();
+        app(\App\Domains\Identity\Services\SignInRecorder::class)->record($user, $request, 'two-factor');
 
         return redirect()->intended('/');
     }
