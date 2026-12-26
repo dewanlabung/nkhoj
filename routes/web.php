@@ -23,6 +23,8 @@ use App\Http\Controllers\Admin\GmailOAuthController;
 use App\Domains\Admin\Http\Controllers\AiController as AdminAi;
 use App\Domains\Admin\Http\Controllers\SocialPageAdminController as AdminSocialPage;
 use App\Domains\Admin\Http\Controllers\TopicAdminController as AdminTopic;
+use App\Domains\Admin\Http\Controllers\SpamControlController as AdminSpamControl;
+use App\Domains\Admin\Http\Controllers\SpamGuardAdminController as AdminSpamGuard;
 use App\Http\Controllers\TopicController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ContactController;
@@ -71,7 +73,7 @@ Route::post('/polls/{pollId}/vote',    [PollController::class, 'vote'])->middlew
 Route::get('/polls/{pollId}/results',  [PollController::class, 'results']);
 
 // Comments (auth or guest)
-Route::post('/posts/{slug}/comments', [CommentController::class, 'store'])->middleware('throttle:15,1');
+Route::post('/posts/{slug}/comments', [CommentController::class, 'store'])->middleware('throttle:15,1', 'readonly.forbid');
 Route::delete('/comments/{id}', [CommentController::class, 'destroy'])->middleware('auth');
 Route::post('/comments/{comment}/react', [\App\Http\Controllers\CommentReactionController::class, 'toggle']);
 
@@ -213,6 +215,31 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/topics/{id}/edit',          [AdminTopic::class, 'edit'])->whereNumber('id');
     Route::put('/topics/{id}',               [AdminTopic::class, 'update'])->whereNumber('id');
     Route::delete('/topics/{id}',            [AdminTopic::class, 'destroy'])->whereNumber('id');
+
+    // Spam Control: account-level moderation status, used by AI Spam Guard and by staff directly
+    Route::get('/spam-control',                      [AdminSpamControl::class, 'index']);
+    Route::post('/spam-control/{id}/suspected',      [AdminSpamControl::class, 'markSuspected'])->whereNumber('id');
+    Route::post('/spam-control/{id}/spammer',        [AdminSpamControl::class, 'markSpammer'])->whereNumber('id');
+    Route::post('/spam-control/{id}/regular',        [AdminSpamControl::class, 'markRegular'])->whereNumber('id');
+    Route::post('/spam-control/{id}/read-only',      [AdminSpamControl::class, 'toggleReadOnly'])->whereNumber('id');
+
+    // AI Spam Guard
+    Route::get('/spam-guard',                        [AdminSpamGuard::class, 'overview']);
+    Route::post('/spam-guard/check-now',             [AdminSpamGuard::class, 'checkNow']);
+    Route::post('/spam-guard/scan-existing',         [AdminSpamGuard::class, 'scanExisting']);
+    Route::get('/spam-guard/checks',                 [AdminSpamGuard::class, 'checks']);
+    Route::post('/spam-guard/checks/{id}/not-spam',  [AdminSpamGuard::class, 'notSpam'])->whereNumber('id');
+    Route::post('/spam-guard/checks/{id}/mark-spam', [AdminSpamGuard::class, 'markSpam'])->whereNumber('id');
+    Route::get('/spam-guard/campaigns',               [AdminSpamGuard::class, 'campaigns']);
+    Route::post('/spam-guard/campaigns/mark-spammers', [AdminSpamGuard::class, 'markCampaignSpammers']);
+    Route::get('/spam-guard/training',                [AdminSpamGuard::class, 'training']);
+    Route::delete('/spam-guard/training/{id}',        [AdminSpamGuard::class, 'removeTrainingExample'])->whereNumber('id');
+    Route::get('/spam-guard/settings',                [AdminSpamGuard::class, 'settings']);
+    Route::put('/spam-guard/settings',                [AdminSpamGuard::class, 'saveSettings']);
+    Route::post('/spam-guard/settings/{provider}/key', [AdminSpamGuard::class, 'saveProviderKey'])->where('provider', '[a-z]+');
+    Route::post('/spam-guard/settings/{provider}/test', [AdminSpamGuard::class, 'testConnection'])->where('provider', '[a-z]+');
+    Route::post('/spam-guard/settings/{provider}/refresh-models', [AdminSpamGuard::class, 'refreshModels'])->where('provider', '[a-z]+');
+    Route::get('/spam-guard/how-it-works',            [AdminSpamGuard::class, 'howItWorks']);
     Route::post('/topics/{id}/toggle',       [AdminTopic::class, 'toggle'])->whereNumber('id');
 
     // Posts
@@ -711,7 +738,7 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
     Route::get('/', [DashboardController::class, 'index']);
     Route::get('/analytics', [DashboardController::class, 'analytics']);
     Route::get('/posts/create', [DashboardController::class, 'create']);
-    Route::post('/posts', [DashboardController::class, 'store']);
+    Route::post('/posts', [DashboardController::class, 'store'])->middleware('readonly.forbid');
     Route::get('/posts/{id}/edit', [DashboardController::class, 'edit']);
     Route::put('/posts/{id}', [DashboardController::class, 'update']);
     Route::get('/pages', [SocialPageController::class, 'myPages']);

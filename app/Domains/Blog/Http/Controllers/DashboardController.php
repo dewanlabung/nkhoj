@@ -12,6 +12,7 @@ use App\Models\Blog\Post;
 use App\Models\Blog\Tag;
 use App\Models\MediaContent\Story;
 use App\Services\Topics as TopicsService;
+use App\Services\SpamGuard\SpamGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -23,7 +24,7 @@ class DashboardController extends Controller
 
     use SavesOptimizedThumbnail;
 
-    public function __construct(private TopicsService $topics) {}
+    public function __construct(private TopicsService $topics, private SpamGuardService $spamGuard) {}
 
     /** Required unless the topic requirement is optional/off, or this post type is exempt. */
     private function topicRequirementRule(?string $postFormat): string
@@ -239,6 +240,7 @@ class DashboardController extends Controller
 
         if ($post->status === 'published') {
             $this->notifyFollowersOfNewPost($post);
+            $this->spamGuard->checkPost($post);
         }
 
         // Create a story from this post if toggled on
@@ -373,6 +375,7 @@ class DashboardController extends Controller
 
         if ($post->wasChanged('status') && $post->status === 'published') {
             $this->notifyFollowersOfNewPost($post);
+            $this->spamGuard->checkPost($post);
         }
 
         // Create a story from this post if toggled on

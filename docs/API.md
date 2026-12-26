@@ -42,3 +42,10 @@ To upload a new photo while editing, send the same fields as multipart `POST {ty
 Also: `POST questions/{id}/answers` (`content`, `is_anonymous`), `PATCH|DELETE answers/{id}`,
 `POST pages/{id}/posts` (`body`, `image`, `video_url`), `DELETE page-posts/{id}`,
 `GET hashtags-feed`, `POST hashtags/{id}/follow`.
+
+## AI Spam Guard
+`GET spam-guard/status` (signed in) returns the caller's own moderation status —
+`{spam_status, is_read_only, is_banned}` — so the app can explain why posting or
+commenting is blocked. `account/me` also includes `is_read_only`. There is no
+write endpoint: AI Spam Guard moderates accounts from the admin, not from a
+member's own token.

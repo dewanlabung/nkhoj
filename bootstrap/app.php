@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'verified'      => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
             'optional.auth' => \App\Http\Middleware\OptionalAuthenticate::class,
+            'readonly.forbid' => \App\Http\Middleware\ForbidReadOnlyUser::class,
         ]);
         $middleware->web(append: [
             \App\Http\Middleware\TrackLastSeen::class,
