@@ -2,6 +2,7 @@
 @section('title', 'nkhoj — नेपाली समाचार')
 
 @section('content')
+@include('hashtags._welcome')
 
 @php
 // Default section order — admin can reorder/toggle via /admin/homepage

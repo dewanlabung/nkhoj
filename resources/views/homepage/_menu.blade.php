@@ -7,6 +7,7 @@ $_links = [
     'Live'      => ['/live',      'M12 10a2 2 0 110 4 2 2 0 010-4zM7 7a7 7 0 000 10M17 7a7 7 0 010 10'],
     'Stories'   => ['/stories',   'M12 4a8 8 0 110 16 8 8 0 010-16zM12 8v8M8 12h8'],
     'Pages'     => ['/pages',     'M5 21V4h11l-2 4 2 4H5'],
+    'Hashtags'  => ['/hashtags',  'M9 4L7 20M17 4l-2 16M5 9h15M4 15h15'],
     'Badges'    => ['/badges',    'M12 3a6 6 0 110 12 6 6 0 010-12zM9 14l-2 7 5-3 5 3-2-7'],
     'Trending'  => ['/trending',  'M4 17l6-6 4 4 6-8M15 7h5v5'],
 ];

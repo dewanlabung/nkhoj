@@ -28,6 +28,7 @@
                 </button>
                 <div x-show="open" x-cloak
                     class="absolute right-0 top-7 w-44 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg overflow-hidden z-50 text-gray-700 dark:text-gray-200">
+                    <a href="/hashtags" class="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">#️⃣ My hashtags</a>
                     <a href="/my-badges" class="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">🏅 My badges</a>
                     <a href="/wallet" class="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">🪙 My wallet</a>
                     <a href="/account" class="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">
@@ -440,6 +441,7 @@
                             <svg class="w-5 h-5 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                             View Profile
                         </a>
+                        <a href="/hashtags" @click="mobileMenu = false" class="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-200">#️⃣ Hashtags</a>
                         <a href="/badges" @click="mobileMenu = false" class="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-200">🏅 Badges</a>
                         <a href="/wallet" @click="mobileMenu = false" class="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-200">🪙 My wallet</a>
                         <a href="/account" @click="mobileMenu = false"

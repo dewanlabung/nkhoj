@@ -21,6 +21,12 @@ class SearchController extends Controller
         $query = trim($request->get('q', ''));
         $type  = $request->get('type', 'all');
 
+        // A search for "#word" goes straight to that hashtag.
+        if (str_starts_with($query, '#') && app(\App\Services\Hashtags::class)->settings()['replace_tag_page']) {
+            $tag = \App\Models\Blog\Tag::where('slug', \App\Services\Hashtags::slug($query))->first();
+            if ($tag) return redirect('/hashtags/' . rawurlencode($tag->slug));
+        }
+
         $results = null;
         $counts  = [
             'all'      => 0,

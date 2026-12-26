@@ -1,0 +1,189 @@
+<?php
+
+namespace App\Services;
+
+use App\Jobs\CreateNotification;
+use App\Models\Blog\Post;
+use App\Models\Blog\Tag;
+use App\Models\UserEngagement\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/** Hashtags are the existing post tags, with follows, mutes and summaries on top. */
+class Hashtags
+{
+    public function settings(): array
+    {
+        return (app(SiteSettingsService::class)->get()['hashtags'] ?? []) + [
+            'limit' => 100, 'replace_tag_page' => true, 'card' => true, 'welcome' => 'new',
+            'discover' => ['featured', 'trending', 'followed', 'yours'],
+            'summary' => true, 'daily' => true, 'weekly' => true, 'default' => 'weekly', 'email' => true,
+        ];
+    }
+
+    public function saveSettings(array $settings): void
+    {
+        app(SiteSettingsService::class)->merge(['hashtags' => $settings]);
+    }
+
+    /** Str::slug drops Devanagari, so names with other scripts keep their own letters. */
+    public static function slug(string $name): string
+    {
+        $name = trim($name, "# \t\n");
+        if (preg_match('/^[\x20-\x7E]*$/', $name)) return Str::slug($name);
+
+        return mb_strtolower(trim(preg_replace('/[^\p{L}\p{M}\p{N}_]+/u', '-', $name), '-'));
+    }
+
+    /** #words written in a piece of text. */
+    public static function inText(string $text): array
+    {
+        preg_match_all('/(?<![\p{L}\p{N}&\/#])#([\p{L}_][\p{L}\p{M}\p{N}_]{1,49})/u', $text, $m);
+
+        return array_slice(array_values(array_unique($m[1])), 0, 15);
+    }
+
+    public static function findOrCreate(string $name): ?Tag
+    {
+        $name = trim($name, "# \t\n");
+        if (($slug = self::slug($name)) === '') return null;
+
+        return Tag::where('name_en', $name)->orWhere('slug', $slug)->first()
+            ?? Tag::create(['slug' => $slug, 'name_en' => $name, 'name_ne' => $name]);
+    }
+
+    // ── Follows ──────────────────────────────────────────────────
+
+    public function followedIds(int $userId): array
+    {
+        return DB::table('tag_follows')->where('user_id', $userId)->pluck('tag_id')->all();
+    }
+
+    public function mutedIds(int $userId): array
+    {
+        return DB::table('tag_mutes')->where('user_id', $userId)->pluck('tag_id')->all();
+    }
+
+    /** Returns an error message, or null when the hashtag is now followed. */
+    public function follow(int $userId, Tag $tag): ?string
+    {
+        if ($tag->is_blocked) return 'This hashtag cannot be followed.';
+        $limit = $this->settings()['limit'];
+        if (DB::table('tag_follows')->where('user_id', $userId)->count() >= $limit) {
+            return "You can follow up to {$limit} hashtags.";
+        }
+        DB::table('tag_follows')->insertOrIgnore(['user_id' => $userId, 'tag_id' => $tag->id, 'created_at' => now()]);
+        DB::table('tag_mutes')->where('user_id', $userId)->where('tag_id', $tag->id)->delete();
+
+        return null;
+    }
+
+    public function unfollow(int $userId, int $tagId): void
+    {
+        DB::table('tag_follows')->where('user_id', $userId)->where('tag_id', $tagId)->delete();
+    }
+
+    /** New members start with the hashtags an admin marked "auto follow". */
+    public function welcomeNewMember(User $user): void
+    {
+        foreach (Tag::where('auto_follow', true)->where('is_blocked', false)->get() as $tag) {
+            $this->follow($user->id, $tag);
+        }
+    }
+
+    // ── Reading ──────────────────────────────────────────────────
+
+    /** Published posts in the followed hashtags, minus anything muted. */
+    public function feed(int $userId)
+    {
+        $followed = $this->followedIds($userId);
+        $muted = $this->mutedIds($userId);
+
+        return Post::with(['author', 'category', 'tags'])->published()
+            ->whereHas('tags', fn ($q) => $q->whereIn('tags.id', $followed))
+            ->whereDoesntHave('tags', fn ($q) => $q->whereIn('tags.id', $muted))
+            ->latest('published_at');
+    }
+
+    /** Hashtags with their follower, post and this-week numbers. */
+    public function withNumbers()
+    {
+        $posts = fn () => DB::table('post_tag')->join('posts', 'posts.id', '=', 'post_tag.post_id')
+            ->whereColumn('post_tag.tag_id', 'tags.id')->where('posts.status', 'published')->whereNull('posts.deleted_at')
+            ->selectRaw('count(*)');
+
+        return Tag::query()->select('tags.*')
+            ->selectSub(DB::table('tag_follows')->whereColumn('tag_id', 'tags.id')->selectRaw('count(*)'), 'followers_total')
+            ->selectSub($posts(), 'posts_total')
+            ->selectSub($posts()->where('posts.published_at', '>=', now()->subWeek()), 'week_total');
+    }
+
+    public function discover(?User $user): array
+    {
+        $show = $this->settings()['discover'];
+        $skip = $user ? $this->mutedIds($user->id) : [];
+        $base = fn () => $this->withNumbers()->where('is_blocked', false)->whereNotIn('tags.id', $skip);
+        $lists = [];
+
+        if (in_array('featured', $show)) {
+            $lists['Featured'] = $base()->where('is_featured', true)->orderByDesc('followers_total')->limit(12)->get();
+        }
+        if (in_array('trending', $show)) {
+            $lists['Trending this week'] = $base()->orderByDesc('week_total')->limit(9)->get()->where('week_total', '>', 0);
+        }
+        if (in_array('followed', $show)) {
+            $lists['Most followed'] = $base()->orderByDesc('followers_total')->limit(9)->get()->where('followers_total', '>', 0);
+        }
+        if (in_array('yours', $show) && $user) {
+            $mine = Post::where('author_id', $user->id)->latest('id')->limit(50)->pluck('id');
+            $ids = DB::table('post_tag')->whereIn('post_id', $mine)->pluck('tag_id')->diff($this->followedIds($user->id));
+            $lists['From your posts'] = $base()->whereIn('tags.id', $ids)->limit(9)->get();
+        }
+
+        return array_filter($lists, fn ($list) => $list->isNotEmpty());
+    }
+
+    // ── Summaries ────────────────────────────────────────────────
+
+    /** One notification per member with the number of new posts; nothing new sends nothing. */
+    public function sendSummaries(): int
+    {
+        $s = $this->settings();
+        if (!$s['summary']) return 0;
+        $sent = 0;
+
+        DB::table('tag_follows')->select('user_id')->distinct()->orderBy('user_id')->pluck('user_id')
+            ->each(function ($userId) use ($s, &$sent) {
+                $pref = DB::table('tag_digests')->where('user_id', $userId)->first();
+                $frequency = $pref?->frequency ?: $s['default'];
+                if ($frequency === 'off' || empty($s[$frequency])) return;
+
+                $period = $frequency === 'daily' ? now()->subDay() : now()->subWeek();
+                $last = $pref?->last_sent_at ? \Carbon\Carbon::parse($pref->last_sent_at) : null;
+                // The half hour of slack stops the send time drifting later with each hourly run.
+                if ($last && $last->gt($period->copy()->addMinutes(30))) return;
+
+                $tags = DB::table('tag_follows')->where('user_id', $userId)->where('notify', true)->pluck('tag_id');
+                $count = $tags->isEmpty() ? 0 : $this->feed($userId)
+                    ->whereHas('tags', fn ($q) => $q->whereIn('tags.id', $tags))
+                    ->where('author_id', '!=', $userId)
+                    ->where('published_at', '>', $last ?? $period)->count();
+
+                DB::table('tag_digests')->updateOrInsert(['user_id' => $userId], ['last_sent_at' => now()]);
+                if (!$count) return;
+
+                try {
+                    CreateNotification::dispatch($userId, 'hashtags', [
+                        'title' => 'New in your hashtags',
+                        'message' => $count . ' new ' . Str::plural('post', $count) . ' in the hashtags you follow.',
+                        'url' => '/hashtags',
+                    ]);
+                    $sent++;
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            });
+
+        return $sent;
+    }
+}

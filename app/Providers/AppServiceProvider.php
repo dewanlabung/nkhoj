@@ -26,6 +26,16 @@ class AppServiceProvider extends ServiceProvider
     {
         Story::observe(StoryObserver::class);
 
+        \Illuminate\Support\Facades\Event::listen('eloquent.created: *', function (string $event, array $data) {
+            if ($data[0] instanceof \App\Models\UserEngagement\User) {
+                try {
+                    app(\App\Services\Hashtags::class)->welcomeNewMember($data[0]);
+                } catch (\Throwable $e) {
+                    report($e); // sign-up must never fail because of this
+                }
+            }
+        });
+
         // Wildcard, so it also sees the thin App\Models subclasses of posts, comments and reactions.
         \Illuminate\Support\Facades\Event::listen('eloquent.saved: *', function (string $event, array $data) {
             try {

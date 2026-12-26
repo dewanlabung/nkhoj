@@ -397,5 +397,8 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 </script>
+@if(app(\App\Services\Hashtags::class)->settings()['card'])
+@include('hashtags._card')
+@endif
 </body>
 </html>

@@ -16,7 +16,8 @@
                     <a href="/profile/{{ $post->author->username }}" class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ $post->author->name }}</a>
                     <x-user-badges :user="$post->author" place="feed" :size="16" />
                 </div>
-                <p class="text-xs text-gray-500">{{ $post->published_at->diffForHumans() }}@if($post->category) · <a href="/category/{{ $post->category->slug }}" class="font-nepali">{{ $post->category->name_ne ?? $post->category->name_en }}</a>@endif</p>
+                <p class="text-xs text-gray-500">{{ $post->published_at->diffForHumans() }}@if($post->category) · <a href="/category/{{ $post->category->slug }}" class="font-nepali">{{ $post->category->name_ne ?? $post->category->name_en }}</a>@endif
+                @if(!empty($followedTags) && ($_from = $post->tags->first(fn ($t) => in_array($t->id, $followedTags)))) · <a href="/hashtags/{{ $_from->slug }}" class="text-brand-600 font-semibold">#{{ $_from->name }}</a>@endif</p>
             </div>
         </div>
         <a href="/posts/{{ $post->slug }}" class="block">

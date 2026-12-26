@@ -371,15 +371,19 @@ class DashboardController extends Controller
     private function syncTags(Post $post, string $tagInput): void
     {
         $names = array_filter(array_map('trim', explode(',', $tagInput)));
+
+        // #words written in the title, excerpt or text count as tags too.
+        $text = collect($post->body)->pluck('content')->filter(fn ($c) => is_string($c))
+            ->prepend($post->excerpt)->prepend($post->title)->implode("\n");
+        $names = array_merge($names, \App\Services\Hashtags::inText(strip_tags($text)));
+
         $tagIds = [];
         foreach ($names as $name) {
-            $tag = Tag::firstOrCreate(
-                ['slug' => Str::slug($name)],
-                ['name_en' => $name, 'name_ne' => $name]
-            );
-            $tagIds[] = $tag->id;
+            if ($tag = \App\Services\Hashtags::findOrCreate($name)) {
+                $tagIds[] = $tag->id;
+            }
         }
-        $post->tags()->sync($tagIds);
+        $post->tags()->sync(array_unique($tagIds));
     }
 
 }

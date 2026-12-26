@@ -386,6 +386,13 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/themes',                    [\App\Http\Controllers\ThemeController::class, 'index']);
     Route::post('/themes/{theme}/activate',  [\App\Http\Controllers\ThemeController::class, 'activate']);
 
+    // Hashtags
+    Route::get('/hashtags',                        [\App\Http\Controllers\HashtagAdminController::class, 'index']);
+    Route::post('/hashtags',                       [\App\Http\Controllers\HashtagAdminController::class, 'store']);
+    Route::post('/hashtags/bulk',                  [\App\Http\Controllers\HashtagAdminController::class, 'bulk']);
+    Route::get('/hashtags/settings',               [\App\Http\Controllers\HashtagAdminController::class, 'settings']);
+    Route::put('/hashtags/settings',               [\App\Http\Controllers\HashtagAdminController::class, 'saveSettings']);
+
     // Badges
     Route::get('/badges',                              [\App\Http\Controllers\BadgeController::class, 'index']);
     Route::get('/badges/create',                       [\App\Http\Controllers\BadgeController::class, 'create']);
@@ -789,6 +796,18 @@ Route::middleware('auth')->group(function () {
 
 // ─── QR Profile Card ──────────────────────────────────────────────────────────
 Route::get('/profile/{username}/qr-card',                   [\App\Http\Controllers\QrCardController::class, 'show']);
+
+// Hashtags
+Route::get('/hashtags',                        [\App\Http\Controllers\HashtagController::class, 'index']);
+Route::get('/hashtags/{slug}/card',            [\App\Http\Controllers\HashtagController::class, 'card'])->middleware('throttle:60,1');
+Route::get('/hashtags/{slug}',                 [\App\Http\Controllers\HashtagController::class, 'show']);
+Route::middleware(['auth', 'throttle:60,1'])->group(function () {
+    Route::post('/hashtags/summary',               [\App\Http\Controllers\HashtagController::class, 'summary']);
+    Route::post('/hashtags/welcome',               [\App\Http\Controllers\HashtagController::class, 'welcome']);
+    Route::post('/hashtags/{id}/follow',           [\App\Http\Controllers\HashtagController::class, 'follow'])->whereNumber('id');
+    Route::post('/hashtags/{id}/mute',             [\App\Http\Controllers\HashtagController::class, 'mute'])->whereNumber('id');
+    Route::post('/hashtags/{id}/bell',             [\App\Http\Controllers\HashtagController::class, 'bell'])->whereNumber('id');
+});
 
 // Badges (members)
 Route::get('/badges',                      [\App\Http\Controllers\MemberBadgeController::class, 'index']);

@@ -31,6 +31,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/recipes',            [V1\RecipeController::class, 'index']);
         Route::get('/recipes/{slug}',     [V1\RecipeController::class, 'show']);
         Route::get('/search',             [V1\SearchController::class, 'index']);
+        Route::get('/hashtags',           [V1\HashtagController::class, 'index']);
+        Route::get('/hashtags/{slug}',    [V1\HashtagController::class, 'show']);
         Route::get('/users/{username}',   [AccountApiController::class, 'profile']);
     });
 
@@ -45,6 +47,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::patch('/account/me',      [AccountApiController::class, 'update']);
         Route::post('/account/avatar',   [AccountApiController::class, 'updateAvatar']);
         Route::patch('/account/password',[AccountApiController::class, 'changePassword']);
+
+        // Hashtags
+        Route::get('/hashtags-feed',     [V1\HashtagController::class, 'feed']);
+        Route::post('/hashtags/{id}/follow', [V1\HashtagController::class, 'follow']);
 
         // Social graph
         Route::post('/users/{id}/follow',[AccountApiController::class, 'follow']);

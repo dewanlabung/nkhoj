@@ -114,3 +114,6 @@ app()->booted(function () {
 
 // Automatic badges, badge expiry and proof-file cleanup
 Schedule::command('badges:check')->hourly()->withoutOverlapping();
+
+// Daily and weekly hashtag summaries
+Schedule::command('hashtags:summary')->hourly()->withoutOverlapping();
