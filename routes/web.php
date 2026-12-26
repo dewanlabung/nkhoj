@@ -69,6 +69,10 @@ Route::post('/contact', [ContactController::class, 'store']);
 Route::get('/newsletter/subscribe',             fn() => view('newsletter.subscribe'))->name('newsletter.subscribe');
 Route::post('/newsletter/subscribe',            [ContactController::class, 'subscribe']);
 Route::get('/newsletter/unsubscribe/{token}',   [ContactController::class, 'unsubscribe']);
+// Signed links from members' newsletters.
+Route::get('/newsletter/leave/{user}',  [\App\Http\Controllers\NewsletterPreferenceController::class, 'show'])->middleware(['signed', 'throttle:30,1,newsletter-leave'])->name('newsletter.leave');
+Route::post('/newsletter/leave/{user}', [\App\Http\Controllers\NewsletterPreferenceController::class, 'leave'])->middleware(['signed', 'throttle:30,1,newsletter-leave']);
+Route::post('/account/newsletter',      [\App\Http\Controllers\NewsletterPreferenceController::class, 'update'])->middleware('auth');
 
 // Polls (public JSON endpoints)
 Route::post('/polls/{pollId}/vote',    [PollController::class, 'vote'])->middleware('throttle:10,1');
@@ -330,6 +334,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Newsletter Campaigns (Enhanced)
     Route::get('/newsletter/campaigns', [\App\Domains\Newsletter\Http\Controllers\Admin\NewsletterAdminController::class, 'campaigns'])->name('admin.newsletter.campaigns');
+    Route::post('/newsletter/speed', [\App\Domains\Newsletter\Http\Controllers\Admin\NewsletterAdminController::class, 'speed']);
     Route::post('/newsletter/campaigns', [\App\Domains\Newsletter\Http\Controllers\Admin\NewsletterAdminController::class, 'createCampaign'])->name('admin.newsletter.campaigns.create');
     Route::post('/newsletter/campaigns/{id}/send', [\App\Domains\Newsletter\Http\Controllers\Admin\NewsletterAdminController::class, 'sendCampaign'])->name('admin.newsletter.campaigns.send');
     Route::post('/newsletter/campaigns/{id}/send-batch', [\App\Domains\Newsletter\Http\Controllers\Admin\NewsletterAdminController::class, 'sendNextBatch'])->name('admin.newsletter.campaigns.send-batch');

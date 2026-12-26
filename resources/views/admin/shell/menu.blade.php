@@ -45,7 +45,7 @@
         ],
         'Reach' => [
             ['Announcements', 'alert', [['All announcements', '/admin/announcements'], ['Add new', '/admin/announcements/create'], ['Settings', '/admin/announcements/settings']]],
-            ['Newsletter', 'send', [['Campaigns', '/admin/newsletter/campaigns'], ['Subscribers', '/admin/newsletter']]],
+            ['Newsletter', 'send', [['Send', '/admin/newsletter/campaigns'], ['Subscribers & templates', '/admin/newsletter']]],
         ],
         'Tools' => [
             ['Database backup', 'database', '/admin/backup'],

@@ -1,553 +1,161 @@
 @extends('layouts.admin')
-
-@section('title', 'Newsletter Campaigns')
-
+@section('title', 'Newsletter')
 @section('content')
-<div class="container-fluid py-4">
-    <!-- Header -->
-    <div class="row mb-4">
-        <div class="col-md-8">
-            <h1 class="h3 d-inline-block">Newsletter Campaigns</h1>
+@php
+    $field = 'mt-1.5 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white';
+    $label = 'block text-sm font-medium text-gray-900 dark:text-white';
+    $head = 'text-sm font-semibold text-gray-800 dark:text-gray-200';
+    $section = 'p-4 sm:p-6 space-y-5';
+    $card = 'rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800';
+    $pill = ['draft' => 'bg-gray-100 text-gray-700', 'sending' => 'bg-sky-50 text-sky-700', 'completed' => 'bg-emerald-50 text-emerald-700', 'failed' => 'bg-rose-50 text-rose-700'];
+    $sending = $history->firstWhere('status', 'sending') ?? \App\Models\EmailCampaign::where('status', 'sending')->first();
+@endphp
+<div class="space-y-6">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <h2 class="text-2xl font-semibold text-gray-900 dark:text-white">Newsletter</h2>
+            <p class="text-sm text-gray-500 mt-1">Send email to opted-in members and subscribers.</p>
         </div>
-        <div class="col-md-4 text-end">
-            <button class="btn btn-primary" onclick="openCreateCampaignModal()">
-                <i class="bi bi-plus-circle"></i> New Campaign
+        <a href="/admin/newsletter" class="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200">Subscribers ({{ number_format($subscribers) }}) &amp; templates</a>
+    </div>
+
+    @if(session('error'))<p class="rounded-lg bg-rose-50 text-rose-800 p-3 text-sm">{{ session('error') }}</p>@endif
+    @if($errors->any())<p class="rounded-lg bg-rose-50 text-rose-800 p-3 text-sm">{{ $errors->first() }}</p>@endif
+    @unless($mailReady)<p class="rounded-lg bg-amber-50 text-amber-800 p-3 text-sm">Email is not set up, so nothing can be sent yet. Add your mail server in <a class="underline" href="/admin/settings">Settings</a>.</p>@endunless
+
+    <form id="nl-form" method="POST" action="/admin/newsletter/campaigns" class="{{ $card }} divide-y divide-gray-200 dark:divide-gray-700"
+          x-data="{ test: {{ old('is_test', $errors->any() || session('error') ? null : '1') ? 'true' : 'false' }}, to: @js(old('recipient_filter', 'all')) }">
+        <div class="{{ $section }}">
+            @csrf
+            <h3 class="{{ $head }}">Test Message</h3>
+            <label class="flex items-center justify-between gap-4 cursor-pointer">
+                <span>
+                    <span class="{{ $label }}">Test Message</span>
+                    <span class="block text-sm text-gray-500">The message is sent to one test address only.</span>
+                </span>
+                <span class="relative inline-flex shrink-0">
+                    <input type="checkbox" name="is_test" value="1" class="peer sr-only" x-model="test">
+                    <span class="h-6 w-11 rounded-full bg-gray-200 dark:bg-gray-600 transition-colors peer-checked:bg-gray-900 dark:peer-checked:bg-indigo-500 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-400"></span>
+                    <span class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
+                </span>
+            </label>
+            <label class="{{ $label }}" x-show="test">Test address
+                <input type="email" name="test_email" value="{{ old('test_email', auth()->user()->email) }}" class="{{ $field }}"></label>
+        </div>
+
+        <div class="{{ $section }}">
+            <h3 class="{{ $head }}">Compose</h3>
+            <label class="{{ $label }}">Send to
+                <select name="recipient_filter" x-model="to" class="{{ $field }}">
+                    @foreach($audiences as $key => $text)
+                        <option value="{{ $key }}">{{ $text }}@isset($counts[$key]) ({{ number_format($counts[$key]) }})@endisset</option>
+                    @endforeach
+                </select></label>
+
+            <fieldset x-show="to === 'groups'" x-cloak>
+                <legend class="{{ $label }}">User groups</legend>
+                <div class="mt-2 flex flex-wrap gap-4">
+                    @foreach(\App\Services\Newsletter\Mailing::ROLES as $role => $text)
+                    <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                        <input type="checkbox" name="roles[]" value="{{ $role }}" @checked(in_array($role, old('roles', [])))> {{ $text }} ({{ number_format($roleCounts[$role]) }})</label>
+                    @endforeach
+                </div>
+            </fieldset>
+
+            @if($templates->isNotEmpty())
+            <label class="{{ $label }}">Start from a template
+                <select id="nl-template" class="{{ $field }}">
+                    <option value="">None</option>
+                    @foreach($templates as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach
+                </select></label>
+            @endif
+
+            <label class="{{ $label }}">Subject
+                <input name="subject" maxlength="255" required autocomplete="off" value="{{ old('subject') }}" class="{{ $field }}"></label>
+
+            <div>
+                <label class="{{ $label }} mb-1.5" for="nl-message">Message</label>
+                <textarea id="nl-message" name="html_content" rows="10" class="{{ $field }}">{{ old('html_content') }}</textarea>
+                <p class="mt-1.5 text-sm text-gray-500">An unsubscribe link is added to the bottom of every newsletter.</p>
+            </div>
+        </div>
+
+        <div class="p-4 sm:p-6 flex justify-end">
+            <button class="rounded-lg bg-gray-900 dark:bg-white px-5 py-2.5 text-sm font-semibold text-white dark:text-gray-900 hover:opacity-90"
+                    @click="if (!test && !confirm('Send this newsletter to everyone in the chosen audience?')) $event.preventDefault()">
+                <span x-text="test ? 'Send Test' : 'Send'">Send</span>
             </button>
         </div>
-    </div>
+    </form>
 
-    <!-- Stats Row -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card">
-                <div class="card-body">
-                    <h6 class="text-muted mb-2">Total Campaigns</h6>
-                    <h3 class="mb-0">{{ $stats['total'] }}</h3>
-                </div>
-            </div>
+    <div class="{{ $card }} overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+            <h3 class="{{ $head }}">Sent newsletters</h3>
+            <form method="POST" action="/admin/newsletter/speed" class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                @csrf
+                <label>Emails per minute <input type="number" name="per_minute" min="1" max="100" value="{{ $perMinute }}" class="w-20 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-1 text-sm"></label>
+                <button class="rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1">Save</button>
+            </form>
         </div>
-        <div class="col-md-3">
-            <div class="card">
-                <div class="card-body">
-                    <h6 class="text-muted mb-2">Draft</h6>
-                    <h3 class="mb-0 text-warning">{{ $stats['draft'] }}</h3>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card">
-                <div class="card-body">
-                    <h6 class="text-muted mb-2">Sending</h6>
-                    <h3 class="mb-0 text-info">{{ $stats['sending'] }}</h3>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card">
-                <div class="card-body">
-                    <h6 class="text-muted mb-2">Completed</h6>
-                    <h3 class="mb-0 text-success">{{ $stats['completed'] }}</h3>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Campaigns Table -->
-    <div class="card">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Subject</th>
-                        <th>Recipients</th>
-                        <th>Sent</th>
-                        <th>Progress</th>
-                        <th>Status</th>
-                        <th>Created</th>
-                        <th>Actions</th>
-                    </tr>
+        @if($sending)<p class="border-t border-gray-100 dark:border-gray-700 px-4 py-2 text-sm text-sky-700">Sending in batches. It continues while this page is open, or on its own if the cron job is set up.</p>@endif
+        <div class="relative overflow-x-auto border-t border-gray-100 dark:border-gray-700">
+            <table class="w-full text-sm text-gray-700 dark:text-gray-300">
+                <thead class="text-left text-gray-500">
+                    <tr><th class="px-4 py-3">Subject</th><th class="px-4 py-3">Audience</th><th class="px-4 py-3">Progress</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
                 </thead>
-                <tbody id="campaigns-table-body">
-                    @forelse($campaigns as $campaign)
-                        <tr class="campaign-row" data-id="{{ $campaign->id }}">
-                            <td>
-                                <strong>{{ Str::limit($campaign->subject, 50) }}</strong>
-                            </td>
-                            <td>
-                                <span class="badge bg-secondary">{{ $campaign->total_recipients }}</span>
-                            </td>
-                            <td>
-                                <span class="sent-count">{{ $campaign->sent_count }}</span>
-                            </td>
-                            <td>
-                                <div class="progress" style="height: 20px; min-width: 150px;">
-                                    <div class="progress-bar progress-bar-striped progress-bar-animated campaign-progress"
-                                         style="width: {{ $campaign->getProgressPercentage() }}%">
-                                        <span class="progress-text">{{ number_format($campaign->getProgressPercentage(), 1) }}%</span>
-                                    </div>
-                                </div>
-                            </td>
-                            <td>
-                                <span class="badge status-badge" data-status="{{ $campaign->status }}">
-                                    {{ ucfirst($campaign->status) }}
-                                </span>
-                            </td>
-                            <td>
-                                <small class="text-muted">{{ $campaign->created_at->format('M d, H:i') }}</small>
-                            </td>
-                            <td>
-                                @if($campaign->status === 'draft')
-                                    <button class="btn btn-sm btn-success" onclick="startSending({{ $campaign->id }})" title="Start sending">
-                                        <i class="bi bi-play-fill"></i>
-                                    </button>
-                                    <button class="btn btn-sm btn-danger" onclick="deleteCampaign({{ $campaign->id }})" title="Delete">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                @elseif($campaign->status === 'sending')
-                                    <button class="btn btn-sm btn-info" onclick="viewProgress({{ $campaign->id }})" title="View progress">
-                                        <i class="bi bi-eye"></i>
-                                    </button>
-                                @elseif($campaign->status === 'completed')
-                                    <button class="btn btn-sm btn-secondary" onclick="viewStats({{ $campaign->id }})" title="View stats">
-                                        <i class="bi bi-bar-chart"></i>
-                                    </button>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="text-center text-muted py-4">
-                                No campaigns yet. <a href="#" onclick="openCreateCampaignModal()">Create one now</a>
-                            </td>
-                        </tr>
-                    @endforelse
+                <tbody>
+                @forelse($history as $c)
+                    <tr class="border-t border-gray-100 dark:border-gray-700" data-campaign="{{ $c->id }}">
+                        <td class="px-4 py-3"><span class="block font-semibold text-gray-900 dark:text-white">{{ $c->subject }}</span><span class="block text-xs text-gray-500">{{ $c->created_at->format('d M Y, H:i') }}</span></td>
+                        <td class="px-4 py-3">{{ $audiences[$c->recipient_filter] ?? $c->recipient_filter }}</td>
+                        <td class="px-4 py-3 whitespace-nowrap"><span data-progress>{{ number_format($c->sent_count) }} / {{ number_format($c->total_recipients) }}</span>@if($c->failed_count)<span class="block text-xs text-rose-600">{{ number_format($c->failed_count) }} failed</span>@endif</td>
+                        <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-xs font-medium {{ $pill[$c->status] ?? $pill['draft'] }}">{{ ucfirst($c->status) }}</span></td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                            @if($c->status === 'draft')
+                            <form method="POST" action="/admin/newsletter/campaigns/{{ $c->id }}/send" class="inline mr-3" onsubmit="return confirm('Send this draft now?')">@csrf<button class="text-gray-700 dark:text-gray-200 hover:underline">Send</button></form>
+                            @endif
+                            <form method="POST" action="/admin/newsletter/campaigns/{{ $c->id }}" class="inline" onsubmit="return confirm('{{ $c->status === 'sending' ? 'Stop sending and delete this newsletter?' : 'Delete this newsletter?' }}')">
+                                @csrf @method('DELETE')<button class="text-rose-600 hover:underline">{{ $c->status === 'sending' ? 'Stop' : 'Delete' }}</button></form>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="5" class="px-4 py-8 text-center text-gray-500">Nothing sent yet.</td></tr>
+                @endforelse
                 </tbody>
             </table>
         </div>
-    </div>
-
-    <!-- Pagination -->
-    @if($campaigns->hasPages())
-        <div class="d-flex justify-content-center mt-4">
-            {{ $campaigns->links() }}
-        </div>
-    @endif
-</div>
-
-<!-- Create Campaign Modal -->
-<div class="modal fade" id="createCampaignModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Create New Campaign</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form id="createCampaignForm">
-                    @csrf
-                    <div class="mb-3">
-                        <label class="form-label">Subject <span class="text-danger">*</span></label>
-                        <input type="text" name="subject" class="form-control" placeholder="Email subject" required maxlength="255">
-                        <small class="text-muted">Used as email subject line</small>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Message <span class="text-danger">*</span></label>
-                        <textarea id="campaign-editor" name="html_content" class="form-control tinymce-editor" required></textarea>
-                        <small class="text-muted">HTML content for email body</small>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Plain Text Version</label>
-                        <textarea name="text_content" class="form-control" rows="3" placeholder="Optional plain text version for email clients that don't support HTML"></textarea>
-                    </div>
-
-                    <div class="alert alert-info mb-0">
-                        <small>
-                            <i class="bi bi-info-circle"></i>
-                            This will be sent to <strong id="subscriber-count">0</strong> active subscribers.
-                            Unsubscribe links will be automatically added.
-                        </small>
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="createCampaign()">
-                    <i class="bi bi-check-circle"></i> Create Campaign
-                </button>
-            </div>
-        </div>
+        @if($history->hasPages())<div class="p-4">{{ $history->links() }}</div>@endif
     </div>
 </div>
-
-<!-- Send Campaign Modal -->
-<div class="modal fade" id="sendCampaignModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Send Campaign</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <h6>Campaign: <span id="send-subject" class="text-primary"></span></h6>
-                    <p class="text-muted mb-0">Recipients: <span id="send-total" class="badge bg-secondary"></span></p>
-                </div>
-
-                <div class="mb-4">
-                    <label class="form-label">Send Method</label>
-                    <div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" name="sendMethod" id="sendAllAtOnce" value="all" checked>
-                            <label class="form-check-label" for="sendAllAtOnce">
-                                Send all at once (faster, may take 1-5 minutes)
-                            </label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" name="sendMethod" id="sendInBatches" value="batch">
-                            <label class="form-check-label" for="sendInBatches">
-                                Send in batches (slower, shows real-time progress)
-                            </label>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Progress Section (hidden initially) -->
-                <div id="progressSection" style="display: none;">
-                    <h6 class="mb-3">Sending Progress</h6>
-                    <div class="progress mb-3" style="height: 25px;">
-                        <div id="sendProgress" class="progress-bar progress-bar-striped progress-bar-animated"
-                             style="width: 0%">
-                            <span id="progressText">0%</span>
-                        </div>
-                    </div>
-                    <div class="row mb-3">
-                        <div class="col-md-6">
-                            <small class="text-muted">Sent: <strong id="sentCount">0</strong></small>
-                        </div>
-                        <div class="col-md-6 text-end">
-                            <small class="text-muted">Remaining: <strong id="remainingCount">0</strong></small>
-                        </div>
-                    </div>
-                    <div id="statusMessage" class="alert alert-info mb-0">
-                        <small>Sending emails...</small>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="cancelSendBtn">Cancel</button>
-                <button type="button" class="btn btn-success" onclick="confirmSend()" id="confirmSendBtn">
-                    <i class="bi bi-send"></i> Send Campaign
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-@push('styles')
-<style>
-    .campaign-row {
-        transition: background-color 0.2s;
-    }
-
-    .campaign-row:hover {
-        background-color: #f8f9fa;
-    }
-
-    .progress-text {
-        color: white;
-        font-size: 12px;
-        font-weight: bold;
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        transform: translate(-50%, -50%);
-    }
-
-    .status-badge {
-        font-weight: 600;
-        padding: 0.5rem 0.75rem;
-    }
-
-    .status-badge[data-status="draft"] {
-        background-color: #ffc107 !important;
-        color: #000;
-    }
-
-    .status-badge[data-status="sending"] {
-        background-color: #17a2b8 !important;
-    }
-
-    .status-badge[data-status="completed"] {
-        background-color: #28a745 !important;
-    }
-
-    .status-badge[data-status="failed"] {
-        background-color: #dc3545 !important;
-    }
-
-    .tinymce-editor {
-        min-height: 300px;
-    }
-</style>
-@endpush
+@endsection
 
 @push('scripts')
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.2/tinymce.min.js"></script>
+@include('partials.tinymce', ['editorId' => 'nl-message', 'height' => 360, 'mediaType' => 'posts', 'convertUrls' => false])
 <script>
-// Initialize TinyMCE
-tinymce.init({
-    selector: '.tinymce-editor',
-    plugins: ['advlist', 'autolink', 'lists', 'link', 'image', 'charmap', 'preview', 'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen', 'insertdatetime', 'media', 'table', 'help', 'wordcount'],
-    toolbar: 'undo redo | formatselect | bold italic backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | removeformat | help',
-    height: 300,
-    setup: function(editor) {
-        editor.on('change', function() {
-            tinymce.triggerSave();
-        });
-    }
-});
+(function () {
+    const templates = @json($templates->keyBy('id'));
+    document.getElementById('nl-template')?.addEventListener('change', (e) => {
+        const t = templates[e.target.value];
+        if (!t) return;
+        document.querySelector('#nl-form [name=subject]').value = t.subject;
+        document.getElementById('nl-message').value = t.html_content;
+        window.tinymce?.get('nl-message')?.setContent(t.html_content);
+    });
 
-let currentCampaignId = null;
-let sendInProgress = false;
-
-// Open create campaign modal
-function openCreateCampaignModal() {
-    document.getElementById('createCampaignForm').reset();
-    tinymce.get('campaign-editor').setContent('');
-    const modal = new bootstrap.Modal(document.getElementById('createCampaignModal'));
-    modal.show();
-}
-
-// Create campaign
-async function createCampaign() {
-    const form = document.getElementById('createCampaignForm');
-    const formData = new FormData(form);
-
-    try {
-        const response = await fetch('{{ route("admin.newsletter.campaigns.create") }}', {
-            method: 'POST',
-            headers: {
-                'X-CSRF-Token': document.querySelector('input[name="_token"]').value,
-                'Accept': 'application/json'
-            },
-            body: formData
-        });
-
-        if (!response.ok) throw new Error('Failed to create campaign');
-
-        const campaign = await response.json();
-        showToast('Campaign created successfully!', 'success');
-
-        // Close modal
-        bootstrap.Modal.getInstance(document.getElementById('createCampaignModal')).hide();
-
-        // Reload table
-        setTimeout(() => location.reload(), 1000);
-    } catch (error) {
-        showToast('Error: ' + error.message, 'danger');
-    }
-}
-
-// Start sending - show send modal
-function startSending(campaignId) {
-    currentCampaignId = campaignId;
-    const row = document.querySelector(`[data-id="${campaignId}"]`);
-
-    document.getElementById('send-subject').textContent = row.querySelector('strong').textContent;
-    document.getElementById('send-total').textContent = row.querySelector('.badge').textContent;
-
-    const modal = new bootstrap.Modal(document.getElementById('sendCampaignModal'));
-    modal.show();
-}
-
-// Confirm and start send
-async function confirmSend() {
-    const sendMethod = document.querySelector('input[name="sendMethod"]:checked').value;
-
-    if (!currentCampaignId) return;
-
-    document.getElementById('confirmSendBtn').disabled = true;
-    document.getElementById('progressSection').style.display = 'block';
-
-    if (sendMethod === 'all') {
-        await sendAllAtOnce();
-    } else {
-        await sendInBatches();
-    }
-}
-
-// Send all emails at once
-async function sendAllAtOnce() {
-    try {
-        const response = await fetch(`{{ url('/admin/newsletter/campaigns') }}/${currentCampaignId}/send`, {
-            method: 'POST',
-            headers: {
-                'X-CSRF-Token': document.querySelector('input[name="_token"]').value,
-                'Accept': 'application/json'
-            }
-        });
-
-        if (!response.ok) throw new Error('Failed to start sending');
-
-        updateProgressInterval();
-    } catch (error) {
-        showToast('Error: ' + error.message, 'danger');
-        document.getElementById('confirmSendBtn').disabled = false;
-    }
-}
-
-// Send in batches with progress
-async function sendInBatches() {
-    const batchSize = 50;
-    let completed = false;
-
-    while (!completed && !sendInProgress === false) {
+    @if($sending)
+    const token = document.querySelector('meta[name=csrf-token]').content;
+    async function tick() {
         try {
-            const response = await fetch(`{{ url('/admin/newsletter/campaigns') }}/${currentCampaignId}/send-batch`, {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-Token': document.querySelector('input[name="_token"]').value,
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/x-www-form-urlencoded'
-                },
-                body: `batch_size=${batchSize}`
-            });
-
-            if (!response.ok) throw new Error('Failed to send batch');
-
-            const result = await response.json();
-            updateProgressUI(result);
-
-            if (result.completed) {
-                completed = true;
-                showToast('Campaign sending completed!', 'success');
-                setTimeout(() => location.reload(), 2000);
-            } else {
-                // Wait 2 seconds before next batch
-                await new Promise(r => setTimeout(r, 2000));
-            }
-        } catch (error) {
-            showToast('Error: ' + error.message, 'danger');
-            break;
-        }
+            const r = await fetch('/admin/newsletter/campaigns/{{ $sending->id }}/send-batch', { method: 'POST', headers: { 'X-CSRF-TOKEN': token, Accept: 'application/json' } });
+            const c = await r.json();
+            const cell = document.querySelector(`[data-campaign="${c.id}"] [data-progress]`);
+            if (cell) cell.textContent = `${c.sent_count.toLocaleString()} / ${c.total_recipients.toLocaleString()}`;
+            if (c.status !== 'sending') return;
+        } catch (e) { /* try again on the next round */ }
+        setTimeout(tick, 20000);
     }
-}
-
-// Update progress UI from batch result
-function updateProgressUI(result) {
-    const progress = result.progress || 0;
-    const progressBar = document.getElementById('sendProgress');
-    const progressText = document.getElementById('progressText');
-    const sentCount = document.getElementById('sentCount');
-    const remainingCount = document.getElementById('remainingCount');
-
-    progressBar.style.width = progress + '%';
-    progressText.textContent = Math.round(progress) + '%';
-    sentCount.textContent = result.sent || 0;
-    remainingCount.textContent = result.remaining || 0;
-
-    // Update row in table
-    if (currentCampaignId) {
-        const row = document.querySelector(`[data-id="${currentCampaignId}"]`);
-        if (row) {
-            row.querySelector('.campaign-progress').style.width = progress + '%';
-            row.querySelector('.sent-count').textContent = (result.sent || 0);
-        }
-    }
-}
-
-// Update progress at intervals
-function updateProgressInterval() {
-    const interval = setInterval(async () => {
-        try {
-            const response = await fetch(`{{ url('/admin/newsletter/campaigns') }}/${currentCampaignId}/status`, {
-                headers: { 'Accept': 'application/json' }
-            });
-
-            const campaign = await response.json();
-            updateProgressUI(campaign);
-
-            if (campaign.status === 'completed') {
-                clearInterval(interval);
-                showToast('Campaign sending completed!', 'success');
-                setTimeout(() => location.reload(), 2000);
-            }
-        } catch (error) {
-            console.error('Error updating progress:', error);
-        }
-    }, 3000); // Update every 3 seconds
-}
-
-// Delete campaign
-async function deleteCampaign(campaignId) {
-    if (!confirm('Are you sure? This action cannot be undone.')) return;
-
-    try {
-        const response = await fetch(`{{ url('/admin/newsletter/campaigns') }}/${campaignId}`, {
-            method: 'DELETE',
-            headers: {
-                'X-CSRF-Token': document.querySelector('input[name="_token"]').value,
-                'Accept': 'application/json'
-            }
-        });
-
-        if (!response.ok) throw new Error('Failed to delete campaign');
-
-        showToast('Campaign deleted', 'success');
-        setTimeout(() => location.reload(), 1000);
-    } catch (error) {
-        showToast('Error: ' + error.message, 'danger');
-    }
-}
-
-// View progress
-function viewProgress(campaignId) {
-    currentCampaignId = campaignId;
-    document.getElementById('progressSection').style.display = 'block';
-    document.getElementById('confirmSendBtn').style.display = 'none';
-
-    const modal = new bootstrap.Modal(document.getElementById('sendCampaignModal'));
-    modal.show();
-
-    updateProgressInterval();
-}
-
-// Show toast notification
-function showToast(message, type = 'info') {
-    const toastHtml = `
-        <div class="toast align-items-center text-white bg-${type} border-0" role="alert">
-            <div class="d-flex">
-                <div class="toast-body">${message}</div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
-            </div>
-        </div>
-    `;
-
-    const toastContainer = document.createElement('div');
-    toastContainer.className = 'toast-container position-fixed bottom-0 end-0 p-3';
-    toastContainer.innerHTML = toastHtml;
-    document.body.appendChild(toastContainer);
-
-    const toast = new bootstrap.Toast(toastContainer.querySelector('.toast'));
-    toast.show();
-
-    setTimeout(() => toastContainer.remove(), 5000);
-}
-
-// Fetch subscriber count on page load
-document.addEventListener('DOMContentLoaded', async () => {
-    try {
-        const response = await fetch('{{ route("newsletter.subscribe") }}', {
-            headers: { 'Accept': 'application/json' }
-        });
-        // You may want to add an endpoint to get subscriber count
-        // For now, update this manually or fetch from another endpoint
-    } catch (error) {
-        console.error('Error fetching subscriber count:', error);
-    }
-});
+    tick();
+    @endif
+})();
 </script>
 @endpush
-@endsection
