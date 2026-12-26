@@ -4,15 +4,12 @@
 @section('content')
 <div x-data="{ tab: '{{ $tab }}' }" class="space-y-6">
     {{-- Tab Navigation --}}
-    <div class="flex gap-2 border-b border-gray-200">
+    <div class="flex flex-wrap gap-2 border-b border-gray-200">
         <button @click="tab = 'subscribers'" :class="tab === 'subscribers' ? 'border-b-2 border-brand-500 text-brand-600' : 'text-gray-600'"
             class="px-4 py-3 font-medium transition-colors">
             Subscribers
         </button>
-        <button @click="tab = 'send'" :class="tab === 'send' ? 'border-b-2 border-brand-500 text-brand-600' : 'text-gray-600'"
-            class="px-4 py-3 font-medium transition-colors">
-            Send Newsletter
-        </button>
+        <a href="/admin/newsletter/campaigns" class="px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Send Newsletter</a>
         <button @click="tab = 'templates'" :class="tab === 'templates' ? 'border-b-2 border-brand-500 text-brand-600' : 'text-gray-600'"
             class="px-4 py-3 font-medium transition-colors">
             Templates
@@ -88,44 +85,6 @@
                 </table>
             </div>
             <div class="px-5 py-3 border-t border-gray-50">{{ $subscribers->links() }}</div>
-        </div>
-    </div>
-
-    {{-- Send Newsletter Tab --}}
-    <div x-show="tab === 'send'" class="space-y-4">
-        <h2 class="text-xl font-bold text-gray-900">Send Newsletter</h2>
-
-        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-            <form method="POST" action="/admin/newsletter/send" class="space-y-4">
-                @csrf
-                <div>
-                    <label class="text-sm font-semibold text-gray-700 block mb-2">Select Template (optional)</label>
-                    <select name="template_id" class="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                        <option value="">— Custom Subject & Body —</option>
-                        @foreach($templates as $tpl)
-                        <option value="{{ $tpl->id }}">{{ $tpl->name }} ({{ $tpl->subject }})</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label class="text-sm font-semibold text-gray-700 block mb-2">Subject</label>
-                    <input type="text" name="subject" required placeholder="e.g., Weekly نेपाली News Digest..."
-                        class="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                </div>
-
-                <div>
-                    <label class="text-sm font-semibold text-gray-700 block mb-2">Message</label>
-                    <textarea name="body" rows="8" required placeholder="Write your newsletter content (HTML supported)..."
-                        class="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none font-mono text-xs"></textarea>
-                    <p class="text-xs text-gray-400 mt-2">💡 Tip: Use HTML formatting for better-looking emails</p>
-                </div>
-
-                <button type="submit" onclick="return confirm('Send to all {{ $activeSubscribers }} active subscribers?')"
-                    class="w-full py-3 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg transition-colors">
-                    📤 Send to {{ $activeSubscribers }} subscribers
-                </button>
-            </form>
         </div>
     </div>
 

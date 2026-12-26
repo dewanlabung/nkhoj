@@ -12,6 +12,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // One-click unsubscribe from mail apps; the signed address protects it.
+        $middleware->validateCsrfTokens(except: ['newsletter/leave/*']);
         $middleware->trustProxies(at: '*');
         $middleware->alias([
             'verified'      => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,

@@ -17,6 +17,11 @@ Artisan::command('announcements:notify', function (\App\Domains\Announcement\Ser
 })->purpose('Send notices for announcements that have now started');
 Schedule::command('announcements:notify')->everyFiveMinutes();
 
+Artisan::command('newsletter:send', function (\App\Services\Newsletter\Mailing $mailing) {
+    $this->info('Handled ' . $mailing->sendBatch());
+})->purpose('Send the next batch of queued newsletter emails');
+Schedule::command('newsletter:send')->everyMinute()->withoutOverlapping();
+
 Schedule::command('schedule:health')->everyMinute();
 
 // AI auto-post generation — runs daily at 6:00 AM server time

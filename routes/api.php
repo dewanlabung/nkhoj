@@ -88,6 +88,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::match(['patch', 'post'], '/questions/{id}', [V1\QuestionController::class, 'update'])->whereNumber('id');
             Route::delete('/questions/{id}', [V1\QuestionController::class, 'destroy'])->whereNumber('id');
             Route::post('/announcements/{id}/dismiss', [V1\AnnouncementController::class, 'dismiss'])->whereNumber('id')->middleware('throttle:60,1,announcement');
+            Route::get('/me/newsletter', [V1\NewsletterController::class, 'show'])->withoutMiddleware($writer);
+            Route::put('/me/newsletter', [V1\NewsletterController::class, 'update'])->withoutMiddleware($writer)->middleware('throttle:20,1,newsletter-pref');
             Route::get('/me/pages', [V1\PageController::class, 'mine'])->withoutMiddleware($writer);
             Route::get('/me/page-conversations', [V1\PageMessageController::class, 'mine'])->withoutMiddleware($writer);
             Route::get('/pages/{id}/conversation', [V1\PageMessageController::class, 'thread'])->withoutMiddleware($writer)->whereNumber('id');

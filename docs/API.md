@@ -78,3 +78,7 @@ All need a signed-in token; sending needs "write" access and is limited to 20 a 
 `GET announcements` lists the banners the caller should see (public; send a token to get members' ones).
 `message` is plain text; `message_html` keeps the formatting.
 `POST announcements/{id}/dismiss` closes one for the signed-in member.
+
+## Newsletter preference
+
+`GET me/newsletter` returns `{"enabled": true}`. `PUT me/newsletter` with `enabled` (boolean) changes it.

@@ -284,9 +284,8 @@ class ContentController extends BaseAdminController
     public function sendNewsletter(Request $request)
     {
         $this->requireAdmin();
-        $request->validate(['subject' => 'required|string|max:200', 'body' => 'required|string']);
-        $count = NewsletterSubscriber::where('is_active', true)->count();
-        return back()->with('success', "Newsletter queued for {$count} subscribers. (SMTP configuration required to send.)");
+
+        return redirect('/admin/newsletter/campaigns');
     }
 
     public function deleteSubscriber(int $id)

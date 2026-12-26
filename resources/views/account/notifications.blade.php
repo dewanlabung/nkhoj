@@ -8,6 +8,13 @@
 
     @if(session('success'))<div class="mb-4 px-4 py-3 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 rounded-xl text-sm">{{ session('success') }}</div>@endif
 
+    <form method="POST" action="/account/newsletter" class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 dark:border-gray-700 p-4">
+        @csrf
+        <label class="flex items-center gap-2 text-sm font-medium text-gray-800 dark:text-gray-200">
+            <input type="checkbox" name="newsletter_enabled" value="1" @checked(auth()->user()->newsletter_enabled ?? true)> Email me newsletters</label>
+        <button class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white">Save</button>
+    </form>
+
     <form method="POST" action="/account/notifications">
         @csrf
 
