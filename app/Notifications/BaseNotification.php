@@ -64,15 +64,16 @@ abstract class BaseNotification extends Notification implements ShouldQueue
 
     public function toMail(User $notifiable): MailMessage
     {
-        $msg = (new MailMessage())
+        $url = $this->actionUrl();
+
+        return (new MailMessage())
             ->subject($this->subject($notifiable))
-            ->line($this->body($notifiable));
-
-        if ($url = $this->actionUrl()) {
-            $msg->action($this->actionLabel(), $url);
-        }
-
-        return $msg;
+            ->view('emails.notification', [
+                'user'   => $notifiable,
+                'body'   => $this->body($notifiable),
+                'url'    => $url,
+                'action' => $url ? $this->actionLabel() : null,
+            ]);
     }
 
     public function toArray(User $notifiable): array

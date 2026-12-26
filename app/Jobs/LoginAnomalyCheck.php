@@ -41,21 +41,31 @@ class LoginAnomalyCheck implements ShouldQueue
 
         // If we have history and current IP is completely new, send alert
         if ($knownIps->count() >= 2 && !$knownIps->contains($this->ip)) {
-            Mail::raw(
-                "Hi {$user->name},\n\n" .
-                "We noticed a sign-in to your Nkhoj account from a new location.\n\n" .
-                "IP address: {$this->ip}\n" .
-                "Device: {$this->userAgent}\n" .
-                "Time: " . now()->format('Y-m-d H:i:s') . " UTC\n\n" .
-                "If this was you, no action is needed.\n\n" .
-                "If this wasn't you, please change your password immediately:\n" .
-                url('/account/security') . "\n\n" .
-                "— Nkhoj Security",
-                function ($m) use ($user) {
-                    $m->to($user->email)
-                      ->subject('New sign-in to your Nkhoj account');
-                }
-            );
+            $data = [
+                'user'   => $user,
+                'ip'     => $this->ip,
+                'device' => self::device($this->userAgent),
+                'time'   => now()->timezone(config('app.timezone'))->format('j M Y, g:i a T'),
+            ];
+            Mail::send('emails.new-login', $data, function ($m) use ($user) {
+                $m->to($user->email)->subject('New sign-in to your ' . config('app.name') . ' account');
+            });
         }
+    }
+
+    /** "Chrome on Windows" reads better than a raw user agent string. */
+    public static function device(string $agent): string
+    {
+        $find = function (array $names) use ($agent) {
+            foreach ($names as $needle => $name) {
+                if (stripos($agent, $needle) !== false) {
+                    return $name;
+                }
+            }
+        };
+        $browser = $find(['Edg' => 'Edge', 'OPR' => 'Opera', 'SamsungBrowser' => 'Samsung Internet', 'Firefox' => 'Firefox', 'Chrome' => 'Chrome', 'Safari' => 'Safari']);
+        $system = $find(['Android' => 'Android', 'iPhone' => 'iPhone', 'iPad' => 'iPad', 'Windows' => 'Windows', 'Mac OS' => 'macOS', 'Linux' => 'Linux']);
+
+        return implode(' on ', array_filter([$browser, $system])) ?: ($agent !== '' ? mb_substr($agent, 0, 80) : 'Unknown');
     }
 }

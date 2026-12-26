@@ -71,6 +71,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Register Gmail API custom mailer
+        Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Listeners\AddPlainTextPart::class);
         Mail::extend('gmail-api', fn() => new GmailApiMailTransport());
 
         // Apply social OAuth credentials from admin settings
