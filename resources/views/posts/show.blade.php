@@ -359,6 +359,7 @@
         </div>
 
         {{-- ═══════════════════ COMMENTS ═══════════════════ --}}
+        <span id="comments" class="block scroll-mt-20"></span>
         <div class="mt-8 bg-white rounded-2xl shadow-sm border border-gray-100 p-6"
             x-data="{
                 showForm: false,
