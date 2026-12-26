@@ -25,6 +25,7 @@ class User extends Authenticatable
         'cover_url',
         'role',
         'bio',
+        'country_code',
         'website',
         'social_links',
         'is_banned',
@@ -75,6 +76,11 @@ class User extends Authenticatable
             'recovery_email_verified_at'   => 'datetime',
             'recovery_token_expires_at'    => 'datetime',
         ];
+    }
+
+    public function countryName(): ?string
+    {
+        return $this->country_code ? config('countries.' . $this->country_code) : null;
     }
 
     public function displayName(): string

@@ -67,6 +67,17 @@
                 <input type="url" name="website" value="{{ old('website', $user->website) }}" placeholder="https://..."
                     class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
             </div>
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Country</label>
+                <select name="country_code"
+                    class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="">— Not shown —</option>
+                    @foreach(config('countries') as $code => $countryName)
+                    <option value="{{ $code }}" @selected(old('country_code', $user->country_code) === $code)>{{ $countryName }}</option>
+                    @endforeach
+                </select>
+                <p class="text-xs text-gray-400 mt-1">The flag appears next to your name on your public profile.</p>
+            </div>
             <div class="pt-2">
                 <button type="submit" class="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-xl">Save Changes</button>
             </div>

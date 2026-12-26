@@ -15,7 +15,7 @@ class AccountService
     public function updatePersonalInfo(User $user, array $data): void
     {
         $user->update(array_intersect_key($data, array_flip([
-            'name', 'first_name', 'last_name', 'username', 'bio', 'website',
+            'name', 'first_name', 'last_name', 'username', 'bio', 'website', 'country_code',
         ])));
     }
 

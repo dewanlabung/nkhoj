@@ -34,6 +34,7 @@ class AccountController extends Controller
             'username'   => 'nullable|string|max:40|alpha_dash|unique:users,username,' . $user->id,
             'bio'        => 'nullable|string|max:500',
             'website'    => 'nullable|url|max:200',
+            'country_code' => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys(config('countries')))],
         ]);
 
         $this->account->updatePersonalInfo($user, $request->all());
