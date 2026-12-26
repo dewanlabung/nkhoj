@@ -12,11 +12,18 @@ jobs:
     steps:
       - name: Deploy via webhook
         run: |
-          HTTP=$(curl -s -o /tmp/resp.txt -w "%{http_code}" \
-            -X POST https://dewanlabung.com.np/webhook/deploy \
-            -H "Content-Type: application/json" \
-            -H "Authorization: Bearer ${{ secrets.DEPLOY_SECRET }}" \
-            -d '{"ref":"refs/heads/master"}')
+          # The host sometimes answers with a "One moment, please..." bot check, so the request
+          # never reaches the app. It is safe to send again.
+          for attempt in 1 2 3 4; do
+            HTTP=$(curl -s -o /tmp/resp.txt -w "%{http_code}" \
+              -X POST https://dewanlabung.com.np/webhook/deploy \
+              -H "Content-Type: application/json" \
+              -H "Authorization: Bearer ${{ secrets.DEPLOY_SECRET }}" \
+              -d '{"ref":"refs/heads/master"}')
+            grep -q "One moment, please" /tmp/resp.txt || break
+            echo "Bot check on attempt $attempt, retrying"
+            sleep 30
+          done
           cat /tmp/resp.txt
           echo "HTTP status: $HTTP"
           echo "$HTTP" | grep -qE '^2' || { echo "Deploy failed"; exit 1; }

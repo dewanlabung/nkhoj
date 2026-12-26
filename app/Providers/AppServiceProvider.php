@@ -26,6 +26,15 @@ class AppServiceProvider extends ServiceProvider
     {
         Story::observe(StoryObserver::class);
 
+        // Wildcard, so it also sees the thin App\Models subclasses of posts, comments and reactions.
+        \Illuminate\Support\Facades\Event::listen('eloquent.saved: *', function (string $event, array $data) {
+            try {
+                app(\App\Services\CoinRewards::class)->saved($data[0]);
+            } catch (\Throwable $e) {
+                report($e); // coins must never stop someone posting or commenting
+            }
+        });
+
         Relation::morphMap([
             'App\Models\Question'          => \App\Models\QnA\Question::class,
             'App\Models\Category'          => \App\Models\Blog\Category::class,

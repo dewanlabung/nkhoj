@@ -13,9 +13,32 @@
         <p class="text-xs opacity-70 mt-2">Use coins to send virtual gifts to creators you love</p>
     </div>
 
-    {{-- Buying coins stays closed until a real payment method is connected --}}
+    {{-- Earning --}}
+    <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5">
+        <h2 class="text-base font-bold text-gray-900 dark:text-white mb-3">How to earn coins</h2>
+        @foreach(config('coins') as $rule)
+        <div class="flex justify-between gap-3 py-1.5 text-sm text-gray-700 dark:text-gray-300">
+            <span>{{ $rule['label'] }}</span>
+            <span class="whitespace-nowrap"><strong class="text-brand-500">+{{ $rule['coins'] }}</strong> · up to {{ $rule['daily'] }} a day</span>
+        </div>
+        @endforeach
+        <p class="text-xs text-gray-400 mt-2">Your activity also earns <a href="/badges" class="text-brand-600 font-semibold">badges</a> automatically.</p>
+        @if($earnings->isNotEmpty())
+        <div class="mt-3 border-t border-gray-100 dark:border-gray-700 pt-3">
+            @foreach($earnings as $e)
+            <div class="flex justify-between text-xs text-gray-500 py-0.5">
+                <span>{{ config("coins.{$e->reason}.label", $e->reason) }} · {{ \Carbon\Carbon::parse($e->created_at)->diffForHumans() }}</span>
+                <span class="font-bold">+{{ $e->coins }}</span>
+            </div>
+            @endforeach
+        </div>
+        @endif
+    </div>
+
+    {{-- Withdraw: not built yet --}}
     <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5 text-center">
-        <p class="text-sm text-gray-500">Buying coins is not available yet.</p>
+        <button type="button" disabled class="px-6 py-2.5 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-500 text-sm font-semibold cursor-not-allowed">Withdraw — coming soon</button>
+        <p class="text-xs text-gray-400 mt-2">Withdrawals are still being developed. Coins have no cash value for now.</p>
     </div>
 
     {{-- Gift types reference --}}

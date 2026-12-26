@@ -15,7 +15,8 @@ class GiftController extends Controller
         $wallet = UserWallet::forUser(auth()->id());
         $sent   = VirtualGift::where('sender_id', auth()->id())->with('recipient')->latest()->limit(20)->get();
         $received = VirtualGift::where('recipient_id', auth()->id())->with('sender')->latest()->limit(20)->get();
-        return view('gifts.wallet', compact('wallet', 'sent', 'received'));
+        $earnings = DB::table('coin_awards')->where('user_id', auth()->id())->latest('id')->limit(10)->get();
+        return view('gifts.wallet', compact('wallet', 'sent', 'received', 'earnings'));
     }
 
     public function send(Request $request, User $user)
