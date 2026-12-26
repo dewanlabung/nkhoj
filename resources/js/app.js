@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import './announcements.js';
 import intersect from '@alpinejs/intersect';
 import axios from 'axios';
 

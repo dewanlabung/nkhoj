@@ -119,15 +119,23 @@ class AnnouncementService
     public function save(Announcement $a, array $data): Announcement
     {
         $a->fill($data)->save();
-        if ($a->send_notification && !$a->notified_at && $a->audience !== 'visitors') {
-            SendAnnouncementNotifications::dispatch($a->id);
-        }
+        $this->notifyIfDue($a);
         $this->flush();
         return $a;
+    }
+
+    /** Notices go out once the announcement has started; `announcements:notify` sends later ones. */
+    public function notifyIfDue(Announcement $a): void
+    {
+        if ($a->send_notification && !$a->notified_at && $a->audience !== 'visitors' && $a->status() === 'active') {
+            // Sent in the request: the server may have no queue worker.
+            SendAnnouncementNotifications::dispatchSync($a->id);
+        }
     }
 
     public function flush(): void
     {
         Cache::forget(self::CACHE_KEY);
+        \App\Support\PageCache::flush();
     }
 }

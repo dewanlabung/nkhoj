@@ -2,13 +2,13 @@
 
 Built from Sngine's announcement system (`announcements.php` trait, `ajax/admin/announcements.php`, `admin.announcements.tpl`, `__announcements_landing.tpl`). Your nkhoj repo has no announcements feature yet, so this adds one that fits the Laravel code.
 
-**Not run yet.** Copy the files into a branch, then test locally before you deploy.
+**Connected and tested.** The setup steps below are already done. Admin screens: Admin → Announcements. Scheduled notices need the Laravel cron job.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `database/migrations/2027_01_02_000001_create_announcements_tables.php` | `announcements`, `announcement_dismissals` |
+| `database/migrations/2027_01_02_000001_create_announcements_tables.php` | `site_announcements`, `site_announcement_dismissals` |
 | `app/Domains/Announcement/Models/Announcement.php` | Model, computed status, `live` scope |
 | `app/Domains/Announcement/Models/AnnouncementDismissal.php` | Signed-in dismissals |
 | `app/Domains/Announcement/Services/AnnouncementService.php` | Settings, audience filter, cache, dismiss, save |

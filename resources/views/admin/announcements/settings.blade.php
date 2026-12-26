@@ -1,11 +1,11 @@
-@extends('layouts.app')
-@section('shell', 'off')
+@extends('layouts.admin')
+@section('title', 'Announcements')
 @section('content')
-<div class="max-w-2xl mx-auto space-y-6">
+<div class="space-y-6">
     <h1 class="text-2xl font-semibold">Announcement settings</h1>
     @if(session('status'))<p class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{{ session('status') }}</p>@endif
 
-    <form method="POST" action="{{ url('/admin/announcements/settings') }}" class="space-y-4">
+    <form method="POST" action="{{ url('/admin/announcements/settings') }}" class="space-y-4 text-gray-700 dark:text-gray-300">
         @csrf @method('PUT')
         <label class="flex items-center gap-2"><input type="checkbox" name="enabled" value="1" @checked($cfg['enabled'])> Show announcements on the site</label>
         <label class="flex items-center gap-2"><input type="checkbox" name="guests_enabled" value="1" @checked($cfg['guests_enabled'])> Show announcements to visitors who are not signed in</label>

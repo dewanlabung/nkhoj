@@ -69,6 +69,11 @@ class GuestPageCache
             }
         }
 
+        // A visitor who closed an announcement must not be shown a copy that still has it.
+        if ($request->cookies->has(\App\Domains\Announcement\Services\AnnouncementService::GUEST_COOKIE)) {
+            return false;
+        }
+
         // One-off messages and re-filled form fields belong to a single visitor.
         $session = $request->session();
 

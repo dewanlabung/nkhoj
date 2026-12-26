@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Announcement extends Model
 {
+    protected $table = 'site_announcements';
+
     protected $fillable = [
         'name', 'title', 'message', 'link_url', 'type', 'audience', 'closable',
         'starts_at', 'ends_at', 'send_notification', 'notification_message',

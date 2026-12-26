@@ -11,6 +11,12 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Scheduler health check — canary job proving cron is alive (every minute)
+Artisan::command('announcements:notify', function (\App\Domains\Announcement\Services\AnnouncementService $service) {
+    \App\Domains\Announcement\Models\Announcement::live()->where('send_notification', true)->whereNull('notified_at')
+        ->get()->each(fn ($a) => $service->notifyIfDue($a));
+})->purpose('Send notices for announcements that have now started');
+Schedule::command('announcements:notify')->everyFiveMinutes();
+
 Schedule::command('schedule:health')->everyMinute();
 
 // AI auto-post generation — runs daily at 6:00 AM server time

@@ -1,7 +1,7 @@
-@extends('layouts.app')
-@section('shell', 'off')
+@extends('layouts.admin')
+@section('title', 'Announcements')
 @section('content')
-<div class="max-w-5xl mx-auto space-y-6">
+<div class="space-y-6">
     <div class="flex items-center justify-between gap-4">
         <h1 class="text-2xl font-semibold">Announcements</h1>
         <div class="flex gap-2">
@@ -12,8 +12,8 @@
 
     @if(session('status'))<p class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{{ session('status') }}</p>@endif
 
-    <table class="w-full text-sm">
-        <thead class="text-left text-base-content/60">
+    <div class="bg-white dark:bg-gray-800 rounded-xl overflow-x-auto p-4"><table class="w-full text-sm text-gray-700 dark:text-gray-300">
+        <thead class="text-left text-gray-500">
             <tr><th class="py-2">Name</th><th>Audience</th><th>Schedule</th><th>Status</th><th></th></tr>
         </thead>
         <tbody>
@@ -31,10 +31,10 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="5" class="py-6 text-center text-base-content/60">No announcements yet.</td></tr>
+            <tr><td colspan="5" class="py-6 text-center text-gray-500">No announcements yet.</td></tr>
         @endforelse
         </tbody>
-    </table>
+    </table></div>
     {{ $items->links() }}
 </div>
 @endsection

@@ -177,8 +177,21 @@ Route::middleware('auth')->group(function () {
 Route::get('/two-factor-challenge',  [\App\Http\Controllers\TwoFactorController::class, 'challenge'])->middleware('guest');
 Route::post('/two-factor-challenge', [\App\Http\Controllers\TwoFactorController::class, 'verify'])->middleware('guest');
 
+Route::post('/announcements/{announcement}/dismiss', [\App\Domains\Announcement\Http\Controllers\AnnouncementController::class, 'dismiss'])
+    ->middleware('throttle:60,1,announcement');
+
 // Admin panel
 Route::middleware('auth')->prefix('admin')->group(function () {
+    Route::controller(\App\Domains\Announcement\Http\Controllers\Admin\AnnouncementAdminController::class)->prefix('announcements')->group(function () {
+        Route::get('/', 'index');
+        Route::get('/create', 'create');
+        Route::get('/settings', 'settings');
+        Route::put('/settings', 'saveSettings');
+        Route::post('/', 'store');
+        Route::get('/{announcement}/edit', 'edit');
+        Route::put('/{announcement}', 'update');
+        Route::delete('/{announcement}', 'destroy');
+    });
     // Dashboard
     Route::get('/', [AdminDashboard::class, 'index']);
     Route::get('/analytics', [AdminDashboard::class, 'analytics']);

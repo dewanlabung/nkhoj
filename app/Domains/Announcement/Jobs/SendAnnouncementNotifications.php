@@ -11,6 +11,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Sends one notification per member, in batches, in the background.
@@ -26,7 +27,7 @@ class SendAnnouncementNotifications implements ShouldQueue
     public function handle(): void
     {
         // Lock first: only one worker can take this announcement.
-        $locked = DB::table('announcements')
+        $locked = DB::table('site_announcements')
             ->where('id', $this->announcementId)
             ->whereNull('notified_at')
             ->update(['notified_at' => now()]);
@@ -41,7 +42,10 @@ class SendAnnouncementNotifications implements ShouldQueue
         }
 
         // Skip accounts that asked to be deleted (users.deletion_requested_at).
-        $query = User::query()->whereNull('deletion_requested_at');
+        $query = User::query();
+        if (Schema::hasColumn('users', 'deletion_requested_at')) {
+            $query->whereNull('deletion_requested_at');
+        }
         if ($a->audience === 'admins') {
             $query->where('role', 'admin');
         }
