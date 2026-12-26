@@ -608,6 +608,11 @@ class SettingsController extends BaseAdminController
             'reply_to'      => 'nullable|email|max:200',
             'mail_title'    => 'nullable|string|max:100',
         ]);
+        // Google shows app passwords in groups of four; the spaces are not part of the password.
+        if (preg_match('/(gmail|google)/i', (string) $request->input('mail_host'))) {
+            $request->merge(['mail_password' => preg_replace('/\s+/u', '', (string) $request->input('mail_password'))]);
+        }
+
         $s = $this->settings->get();
         $s['email'] = array_merge($s['email'] ?? [], [
             'service'      => $request->input('mail_service', 'mailpit'),
