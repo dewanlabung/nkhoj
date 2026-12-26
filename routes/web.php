@@ -36,23 +36,23 @@ use App\Http\Controllers\SocialPageController;
 use App\Http\Controllers\Auth\OtpController;
 
 // Public routes
-Route::get('/', [HomeController::class, 'index']);
+Route::get('/', [HomeController::class, 'index'])->middleware('guest.cache');
 Route::get('/leaderboard', [HomeController::class, 'leaderboard']);
 Route::get('/health', fn() => response()->json(['status' => 'ok', 'app' => 'nkhoj', 'time' => now()->toIso8601String()]));
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:30,1');
 Route::get('/search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:60,1');
 Route::get('/category/{slug}', [CategoryController::class, 'show']);
-Route::get('/tag/{slug}', [TagController::class, 'show']);
+Route::get('/tag/{slug}', [TagController::class, 'show'])->middleware('guest.cache');
 
 // Topics
-Route::get('/topics', [TopicController::class, 'index']);
-Route::get('/topics/{slug}', [TopicController::class, 'show']);
+Route::get('/topics', [TopicController::class, 'index'])->middleware('guest.cache');
+Route::get('/topics/{slug}', [TopicController::class, 'show'])->middleware('guest.cache');
 Route::middleware('auth')->group(function () {
     Route::get('/my-topics', [TopicController::class, 'myTopics']);
     Route::post('/topics/{id}/follow', [TopicController::class, 'follow'])->whereNumber('id');
     Route::post('/topics/{id}/mute', [TopicController::class, 'mute'])->whereNumber('id');
 });
-Route::get('/posts/{slug}', [PostController::class, 'show']);
+Route::get('/posts/{slug}', [PostController::class, 'show'])->middleware('guest.cache');
 Route::post('/posts/{slug}/share', [PostController::class, 'share']);
 
 // SEO

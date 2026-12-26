@@ -2,6 +2,9 @@
 
 return [
     'name'            => env('APP_NAME', 'nkhoj'),
+
+    // Seconds a public page is reused for signed-out visitors; 0 switches it off.
+    'page_cache_seconds' => (int) env('PAGE_CACHE_SECONDS', 120),
     'env'             => env('APP_ENV', 'production'),
     'debug'           => (bool) env('APP_DEBUG', false),
     'url'             => env('APP_URL', 'http://localhost'),

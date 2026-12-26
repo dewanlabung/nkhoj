@@ -19,6 +19,7 @@ class PostController extends Controller
         $post = Post::with(['author', 'category', 'tags', 'series'])->published()->where('slug', $slug)->firstOrFail();
 
         $post->increment('view_count');
+        request()->attributes->set('page_cache_view', ['posts', $post->id]);
         try { DailyAnalytic::incrementPageView(); } catch (\Throwable) {}
 
         $related = Post::with(['author'])
