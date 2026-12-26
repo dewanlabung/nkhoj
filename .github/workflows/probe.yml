@@ -8,5 +8,5 @@ jobs:
     steps:
       - run: |
           curl -s -o r.txt -w "status=%{http_code}\n" -X POST https://dewanlabung.com.np/webhook/deploy \
-            -H "Authorization: Bearer deliberately-wrong-value" -d '{}'
-          head -c 80 r.txt; echo
+            -H "Authorization: Bearer deliberately-wrong-value" -H 'Content-Type: application/json' -d '{"ref":"refs/heads/master"}'
+          head -c 80 r.txt; echo; grep -oiE '<title>[^<]*</title>' r.txt || true
