@@ -41,7 +41,9 @@ To upload a new photo while editing, send the same fields as multipart `POST {ty
 | events | title, event_type (in-person, online, hybrid), starts_at | ends_at, description, category, venue, location, organizer, registration_url, ticket_price, thumbnail |
 | recipes | title, difficulty (easy, medium, hard) | description, cuisine_type, meal_type, prep_time, cook_time, servings, ingredients[], steps[], thumbnail |
 | questions | title | content, category_id, is_anonymous |
-| pages | name | username, page_type, bio, website, email, phone, location, avatar, cover |
+| pages | name | username, page_type, bio, website, email, phone, location, country_code, avatar, cover |
+
+`GET pages` also takes `sort` (`popular`, `newest`, `rating`, `name`) and `country` (two-letter code).
 | stories | media (file) or post_id | caption (the only field that can be edited) |
 
 Also: `POST questions/{id}/answers` (`content`, `is_anonymous`), `PATCH|DELETE answers/{id}`,

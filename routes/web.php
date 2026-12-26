@@ -532,6 +532,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Social Pages (admin module)
     Route::get('/social-pages',                          [AdminSocialPage::class, 'adminSocialPages']);
+    Route::post('/social-pages/settings',             [AdminSocialPage::class, 'saveSettings']);
     Route::post('/social-pages/{id}/action',             [AdminSocialPage::class, 'adminSocialPageAction']);
 
     // Page Categories

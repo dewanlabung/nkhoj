@@ -282,6 +282,15 @@
                                    class="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500">
                         </div>
                         <div>
+                            <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wide">Country</label>
+                            <select name="country_code" aria-label="Country" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:border-blue-500">
+                                <option value="">Country (optional)</option>
+                                @foreach(config('countries') as $code => $countryName)
+                                    <option value="{{ $code }}" @selected(old('country_code', $page->country_code) === $code)>{{ $countryName }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
                             <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wide">Search on map</label>
                             <div class="flex gap-2">
                                 <input type="text" id="geocode-input" placeholder="Type address and search..."

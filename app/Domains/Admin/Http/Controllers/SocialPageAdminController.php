@@ -10,6 +10,23 @@ use Illuminate\Support\Str;
 
 class SocialPageAdminController extends BaseAdminController
 {
+    public function saveSettings(Request $request)
+    {
+        $this->requireAdmin();
+
+        $data = $request->validate([
+            'default_sort' => ['required', \Illuminate\Validation\Rule::in(array_keys(\App\Support\PageSettings::SORTS))],
+            'per_page'     => 'required|integer|min:6|max:60',
+        ]);
+        \App\Support\PageSettings::save($data + [
+            'reviews'        => $request->boolean('reviews'),
+            'review_changes' => $request->boolean('review_changes'),
+            'country_filter' => $request->boolean('country_filter'),
+        ]);
+
+        return back()->with('success', 'Page settings saved.');
+    }
+
     public function adminSocialPages(Request $request)
     {
         $this->requireAdmin();

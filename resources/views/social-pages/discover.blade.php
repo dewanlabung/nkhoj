@@ -12,7 +12,7 @@
             <div class="absolute -top-10 -left-10 w-64 h-64 bg-white rounded-full"></div>
             <div class="absolute top-0 right-0 w-96 h-96 bg-white rounded-full -translate-y-1/2 translate-x-1/4"></div>
         </div>
-        <div class="relative max-w-5xl mx-auto px-4 py-10 text-center">
+        <div class="relative px-4 py-10 text-center">
             <h1 class="text-3xl md:text-4xl font-bold text-white mb-6">Discover Pages</h1>
             <form method="GET" action="/pages" class="max-w-xl mx-auto">
                 <div class="flex bg-white rounded-xl overflow-hidden shadow-lg">
@@ -30,7 +30,7 @@
 
     {{-- Tabs + Create button --}}
     <div class="bg-white border-b border-gray-200 sticky top-0 z-20 shadow-sm">
-        <div class="max-w-5xl mx-auto px-4 flex items-center justify-between">
+        <div class="px-4 flex items-center justify-between">
             <div class="flex overflow-x-auto scrollbar-hide">
                 <a href="/pages"
                    class="shrink-0 px-5 py-4 text-sm font-semibold border-b-2 transition whitespace-nowrap
@@ -41,7 +41,7 @@
                     <a href="/pages?tab=liked"
                        class="shrink-0 px-5 py-4 text-sm font-semibold border-b-2 transition whitespace-nowrap
                               {{ request('tab') === 'liked' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-600 hover:text-gray-900' }}">
-                        Liked Pages
+                        Following
                     </a>
                     <a href="/pages?tab=mine"
                        class="shrink-0 px-5 py-4 text-sm font-semibold border-b-2 transition whitespace-nowrap
@@ -62,7 +62,7 @@
         </div>
     </div>
 
-    <div class="max-w-5xl mx-auto px-4 py-6">
+    <div class="px-4 py-6">
         <div class="flex gap-6">
 
             {{-- Left sidebar: categories --}}
@@ -72,19 +72,15 @@
                         <p class="font-bold text-gray-900 text-sm">Category</p>
                     </div>
                     @php
-                        $sidebarCats = [
-                            'All', 'Arts & Entertainment', 'Business', 'Cars & Vehicles',
-                            'Comedy', 'Economics & Trade', 'Education', 'Food & Drink',
-                            'Gaming', 'Health & Fitness', 'Lifestyle', 'Music',
-                            'News & Media', 'Politics', 'Science & Tech', 'Sports',
-                            'Travel', 'Non-profit',
-                        ];
+                        $sidebarCats = array_merge(['All'], $categories);
                         $activeCategory = request('category', 'All');
+                        // Links and drop-downs keep the other choices the visitor made.
+                        $keep = array_filter(request()->only(['tab', 'q', 'sort', 'country']), 'is_string');
                     @endphp
-                    <ul class="py-1">
+                    <ul class="py-1 max-h-[70vh] overflow-y-auto">
                         @foreach($sidebarCats as $cat)
                             <li>
-                                <a href="/pages?category={{ urlencode($cat) }}{{ request('tab') ? '&tab='.request('tab') : '' }}"
+                                <a href="/pages?{{ http_build_query($keep + ['category' => $cat]) }}"
                                    class="block px-4 py-2 text-sm transition
                                           {{ $activeCategory === $cat
                                               ? 'text-blue-600 font-semibold bg-blue-50'
@@ -100,18 +96,32 @@
             {{-- Main content --}}
             <div class="flex-1 min-w-0">
 
-                {{-- Mobile category pills --}}
-                <div class="flex gap-2 overflow-x-auto scrollbar-hide pb-3 mb-4 md:hidden">
-                    @foreach(['All', 'Business', 'Education', 'Music', 'Sports', 'Food', 'Tech', 'News'] as $mcat)
-                        <a href="/pages?category={{ urlencode($mcat) }}"
-                           class="shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition border
-                                  {{ $activeCategory === $mcat
-                                      ? 'bg-blue-600 text-white border-blue-600'
-                                      : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300' }}">
-                            {{ $mcat }}
-                        </a>
+                {{-- Sort, country and (on phones) category --}}
+                @if(!in_array(request('tab'), ['mine', 'nearby']))
+                <form method="GET" action="/pages" class="flex flex-wrap items-center gap-2 mb-4">
+                    @foreach(array_filter(request()->only(['tab', 'q']), 'is_string') as $name => $value)
+                        <input type="hidden" name="{{ $name }}" value="{{ $value }}">
                     @endforeach
-                </div>
+                    <select name="category" onchange="this.form.submit()" aria-label="Category" class="md:hidden rounded-lg border border-gray-200 bg-white text-sm pl-3 pr-9 py-2">
+                        @foreach($sidebarCats as $cat)
+                            <option value="{{ $cat }}" @selected($activeCategory === $cat)>{{ $cat === 'All' ? 'All categories' : $cat }}</option>
+                        @endforeach
+                    </select>
+                    <select name="sort" onchange="this.form.submit()" aria-label="Sort by" class="rounded-lg border border-gray-200 bg-white text-sm pl-3 pr-9 py-2">
+                        @foreach(\App\Support\PageSettings::SORTS as $value => $label)
+                            <option value="{{ $value }}" @selected($sort === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    @if($countries->isNotEmpty())
+                        <select name="country" onchange="this.form.submit()" aria-label="Country" class="rounded-lg border border-gray-200 bg-white text-sm pl-3 pr-9 py-2">
+                            <option value="">All countries</option>
+                            @foreach($countries as $code => $countryName)
+                                <option value="{{ $code }}" @selected(request('country') === $code)>{{ $countryName }}</option>
+                            @endforeach
+                        </select>
+                    @endif
+                </form>
+                @endif
 
                 @php $tab = request('tab', 'discover'); @endphp
 

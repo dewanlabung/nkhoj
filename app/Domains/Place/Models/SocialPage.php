@@ -28,7 +28,7 @@ class SocialPage extends Model
         'donation_url', 'donation_label',
         'allow_tagging', 'allow_recommendations', 'posts_privacy_default', 'is_archived',
         'avatar_url', 'cover_url', 'website', 'email', 'phone', 'social_links',
-        'location', 'lat', 'lng', 'business_hours',
+        'location', 'country_code', 'lat', 'lng', 'business_hours',
         'last_post_at',
         'followers_count', 'rating_avg', 'reviews_count', 'views_count',
         'is_verified', 'is_active', 'status', 'disabled_reason', 'pinned_post_id',

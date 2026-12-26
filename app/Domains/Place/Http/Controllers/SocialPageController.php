@@ -2,6 +2,7 @@
 
 namespace App\Domains\Place\Http\Controllers;
 
+use App\Support\PageSettings;
 use App\Http\Controllers\Controller;
 
 use App\Models\Blog\Bookmark;
@@ -57,27 +58,40 @@ class SocialPageController extends Controller
             $query->whereJsonContains('categories', $category);
         }
 
+        $settings = PageSettings::all();
+        $country  = $settings['country_filter'] ? (string) $request->query('country') : '';
+        if ($country !== '' && config('countries.' . $country)) {
+            $query->where('country_code', $country);
+        }
+
+        $sort = null;
         if ($tab === 'liked' && auth()->check()) {
             $query->whereHas('followers', fn($q) => $q->where('user_id', auth()->id()));
-        } elseif ($tab === 'mine' && auth()->check()) {
-            $query->where('user_id', auth()->id());
-        } elseif ($tab === 'top_rated') {
-            $query->where('reviews_count', '>', 0)->orderByDesc('rating_avg');
         } elseif ($tab === 'nearby' && $request->filled('near')) {
-            [$lat, $lng] = explode(',', $request->query('near'));
-            $lat = (float) $lat; $lng = (float) $lng;
+            [$lat, $lng] = array_pad(explode(',', (string) $request->query('near')), 2, 0);
             $query->whereNotNull('lat')->whereNotNull('lng')
-                  ->orderByRaw('(POW(lat - ?, 2) + POW(lng - ?, 2))', [$lat, $lng]);
+                  ->orderByRaw('(POW(lat - ?, 2) + POW(lng - ?, 2))', [(float) $lat, (float) $lng]);
+        }
+        if ($tab !== 'nearby') {
+            $requested = $tab === 'top_rated' ? 'rating' : $request->query('sort');
+            $sort = PageSettings::sort($query, is_string($requested) ? $requested : null);
         }
 
-        if (!in_array($tab, ['top_rated', 'nearby'])) {
-            $query->orderByDesc('followers_count');
-        }
-
-        $pages      = $query->paginate(24)->withQueryString();
+        $pages      = $query->paginate((int) $settings['per_page'])->withQueryString();
         $categories = PageCategory::active()->pluck('name')->toArray() ?: SocialPage::CATEGORIES;
 
-        return view('social-pages.discover', compact('pages', 'myPages', 'categories'));
+        $followedIds = auth()->check()
+            ? DB::table('social_page_followers')->where('user_id', auth()->id())
+                ->whereIn('social_page_id', $pages->pluck('id'))->pluck('social_page_id')->all()
+            : [];
+        // Only countries that actually have pages are offered.
+        $countries = $settings['country_filter']
+            ? SocialPage::where('is_active', true)->where('status', 'active')->whereNotNull('country_code')
+                ->distinct()->pluck('country_code')
+                ->mapWithKeys(fn ($code) => [$code => config('countries.' . $code)])->filter()->sort()
+            : collect();
+
+        return view('social-pages.discover', compact('pages', 'myPages', 'categories', 'countries', 'sort', 'followedIds'));
     }
 
     // ─── Intro / Map ───────────────────────────────────────────────────────────
@@ -135,6 +149,7 @@ class SocialPageController extends Controller
                 'bio'          => 'nullable|string|max:500',
                 'website'      => 'nullable|url|max:255',
                 'location'     => 'nullable|string|max:255',
+                'country_code' => ['nullable', 'string', Rule::in(array_keys(config('countries')))],
                 'phone'        => 'nullable|string|max:50',
                 'social_links' => 'nullable|array',
             ]);
@@ -149,6 +164,7 @@ class SocialPageController extends Controller
                 'bio'          => 'nullable|string|max:500',
                 'website'      => 'nullable|url|max:255',
                 'location'     => 'nullable|string|max:255',
+                'country_code' => ['nullable', 'string', Rule::in(array_keys(config('countries')))],
                 'phone'        => 'nullable|string|max:50',
             ]);
         }
@@ -175,6 +191,7 @@ class SocialPageController extends Controller
             'bio'          => $data['bio'] ?? null,
             'website'      => $data['website'] ?? null,
             'location'     => $data['location'] ?? null,
+            'country_code' => $data['country_code'] ?? null,
             'phone'        => $data['phone'] ?? null,
             'social_links' => $data['social_links'] ?? null,
             'status'       => 'active',
@@ -547,6 +564,12 @@ class SocialPageController extends Controller
     {
         $page = SocialPage::where('slug', $slug)->where('is_active', true)->firstOrFail();
 
+        $settings = PageSettings::all();
+        abort_unless($settings['reviews'], 404);
+        if (!$settings['review_changes'] && $page->reviews()->where('user_id', auth()->id())->exists()) {
+            return back()->with('error', 'You have already reviewed this page.');
+        }
+
         $data = $request->validate([
             'rating' => 'required|integer|min:1|max:5',
             'body'   => 'nullable|string|max:1000',
@@ -864,6 +887,7 @@ class SocialPageController extends Controller
             'email'               => 'nullable|email|max:150',
             'phone'               => 'nullable|string|max:50',
             'location'            => 'nullable|string|max:200',
+            'country_code'        => ['nullable', 'string', Rule::in(array_keys(config('countries')))],
             'lat'                 => 'nullable|numeric|between:-90,90',
             'lng'                 => 'nullable|numeric|between:-180,180',
             'avatar'              => 'nullable|image|max:2048',
