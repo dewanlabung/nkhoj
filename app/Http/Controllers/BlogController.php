@@ -21,6 +21,11 @@ class BlogController extends Controller
 
         $activeTopic = $request->filled('topic') ? $topics->firstWhere('slug', $request->query('topic')) : null;
 
+        // A made-up topic shows the unfiltered page; do not keep a copy under its address.
+        if ($request->filled('topic') && !$activeTopic) {
+            $request->attributes->set('page_cache_skip', true);
+        }
+
         $base = fn () => Post::withoutBody()->with(['author', 'category'])->published()
             ->when($activeTopic, fn ($q) => $q->where('category_id', $activeTopic->id));
 

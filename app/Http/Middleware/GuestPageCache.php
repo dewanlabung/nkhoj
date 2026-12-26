@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 class GuestPageCache
 {
     /** Query keys that change the page. Any other key, apart from tracking tags, skips the cache. */
-    private const PAGE_KEYS = ['page', 'ajax'];
+    private const PAGE_KEYS = ['page', 'ajax', 'topic'];
 
     public function handle(Request $request, Closure $next): mixed
     {
@@ -41,7 +41,7 @@ class GuestPageCache
         // A link with tracking tags may be echoed into the page, so such a copy is never stored.
         $tagged = array_diff(array_keys($request->query()), self::PAGE_KEYS) !== [];
 
-        if (!$tagged && $response instanceof Response && $response->getStatusCode() === 200
+        if (!$tagged && !$request->attributes->get('page_cache_skip') && $response instanceof Response && $response->getStatusCode() === 200
             && $response->headers->getCookies() === [] && !auth()->check()) {
             Cache::put($key, [
                 'html' => str_replace(csrf_token(), PageCache::tokenMark(), $response->getContent()),
@@ -61,7 +61,10 @@ class GuestPageCache
 
         foreach ($request->query() as $name => $value) {
             $tracking = str_starts_with($name, 'utm_') || in_array($name, ['fbclid', 'gclid'], true);
-            if (!$tracking && (!in_array($name, self::PAGE_KEYS, true) || !is_string($value) || strlen($value) > 3)) {
+            // A topic is a short slug; page numbers and flags are shorter still.
+            $valid = is_string($value)
+                && preg_match($name === 'topic' ? '/^[\p{L}\p{M}\p{N}_-]{1,80}$/u' : '/^\d{1,3}$/', $value);
+            if (!$tracking && (!in_array($name, self::PAGE_KEYS, true) || !$valid)) {
                 return false;
             }
         }

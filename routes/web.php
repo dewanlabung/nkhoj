@@ -42,7 +42,7 @@ Route::get('/leaderboard', [HomeController::class, 'leaderboard']);
 Route::get('/health', fn() => response()->json(['status' => 'ok', 'app' => 'nkhoj', 'time' => now()->toIso8601String()]));
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:30,1');
 Route::get('/search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:60,1');
-Route::get('/blog', [BlogController::class, 'index']);
+Route::get('/blog', [BlogController::class, 'index'])->middleware('guest.cache');
 Route::get('/category/{slug}', [CategoryController::class, 'show']);
 Route::get('/tag/{slug}', [TagController::class, 'show'])->middleware('guest.cache');
 
