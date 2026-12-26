@@ -25,6 +25,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     // Public content endpoints (read-only, throttled)
     Route::middleware('throttle:120,1,read')->group(function () {
+        Route::get('/blog',               [V1\BlogController::class, 'index']);
         Route::get('/posts',              [V1\PostController::class, 'index']);
         Route::get('/posts/{slug}',       [V1\PostController::class, 'show']);
         Route::get('/events',             [V1\EventController::class, 'index']);
