@@ -48,6 +48,12 @@
                               {{ request('tab') === 'mine' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-600 hover:text-gray-900' }}">
                         My Pages
                     </a>
+                    @if(\App\Support\PageSettings::all()['messages'])
+                        @php $unreadReplies = app(\App\Services\PageMessaging::class)->unreadReplies(auth()->id()); @endphp
+                        <a href="/pages/messages" class="shrink-0 px-5 py-4 text-sm font-semibold border-b-2 border-transparent text-gray-600 hover:text-gray-900 whitespace-nowrap">
+                            Messages @if($unreadReplies)<span class="text-xs bg-blue-600 text-white rounded-full px-1.5">{{ $unreadReplies }}</span>@endif
+                        </a>
+                    @endif
                 @endauth
                 <button id="nearby-btn" onclick="findNearby()"
                     class="shrink-0 px-5 py-4 text-sm font-semibold border-b-2 transition whitespace-nowrap

@@ -29,7 +29,7 @@
     <summary class="px-5 py-3 cursor-pointer font-bold text-sm text-gray-900 dark:text-white">Page settings</summary>
     <form method="POST" action="/admin/social-pages/settings" class="px-5 pb-5 flex flex-wrap items-end gap-5 text-sm text-gray-700 dark:text-gray-300">
         @csrf
-        @foreach(['reviews' => 'Reviews', 'review_changes' => 'Members can change their review', 'country_filter' => 'Country filter on the Pages list'] as $key => $label)
+        @foreach(['messages' => 'Messages to pages', 'reviews' => 'Reviews', 'review_changes' => 'Members can change their review', 'country_filter' => 'Country filter on the Pages list'] as $key => $label)
             <label class="flex items-center gap-2"><input type="checkbox" name="{{ $key }}" value="1" @checked($pageSettings[$key]) class="w-4 h-4 rounded"> {{ $label }}</label>
         @endforeach
         <label class="block">Default order

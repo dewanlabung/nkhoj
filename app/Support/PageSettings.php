@@ -14,6 +14,7 @@ class PageSettings
         $saved = app(SiteSettingsService::class)->get()['pages_module'] ?? [];
 
         return $saved + [
+            'messages'       => true,
             'reviews'        => true,
             'review_changes' => true,
             'country_filter' => true,

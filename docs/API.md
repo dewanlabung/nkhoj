@@ -56,3 +56,16 @@ Also: `POST questions/{id}/answers` (`content`, `is_anonymous`), `PATCH|DELETE a
 commenting is blocked. `account/me` also includes `is_read_only`. There is no
 write endpoint: AI Spam Guard moderates accounts from the admin, not from a
 member's own token.
+
+## Page messages
+
+All need a signed-in token; sending needs "write" access and is limited to 20 a minute.
+
+| Request | Who | Does |
+|---|---|---|
+| `GET me/page-conversations` | member | your threads with pages, with `unread` |
+| `GET pages/{id}/conversation` | member | your thread with one page; marks it read |
+| `POST pages/{id}/messages` (`body`) | member | message a page |
+| `GET pages/{id}/inbox` | page owner or admin | the page's threads |
+| `GET page-conversations/{id}` | page owner or admin | one thread; marks it read |
+| `POST page-conversations/{id}/messages` (`body`) | page owner or admin | reply as the page |

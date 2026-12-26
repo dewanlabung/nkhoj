@@ -62,7 +62,7 @@ class PageController extends ContentController
         $page = SocialPage::create($data + [
             'uuid'    => Str::uuid(),
             'user_id' => $request->user()->id,
-            'slug'    => $this->slug('social_pages', $data['name'], 'page'),
+            'slug'    => $this->slug('social_pages', Str::slug($data['name']) === 'messages' ? 'messages page' : $data['name'], 'page'),
             'status'  => 'active',
         ]);
 

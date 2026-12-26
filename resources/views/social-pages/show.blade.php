@@ -156,7 +156,7 @@
 
         {{-- Action buttons --}}
         <div class="px-4 mb-3">
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 @if($isManager)
                     <a href="/pages/{{ $page->slug }}/dashboard"
                        class="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl transition text-sm">
@@ -194,6 +194,16 @@
                             Share
                         </button>
                     @endauth
+                @endif
+                {{-- Messages: visitors write to the page, its admins open the inbox --}}
+                @php $messaging = app(\App\Services\PageMessaging::class); @endphp
+                @if($messaging->isOpen($page))
+                    @php $unread = $isManager ? $messaging->unreadForPage($page) : 0; @endphp
+                    <a href="{{ $isManager ? "/pages/{$page->slug}/inbox" : (auth()->check() ? "/pages/{$page->slug}/messages" : '/login') }}"
+                        class="flex-shrink-0 flex items-center justify-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold py-2.5 px-3 rounded-xl transition text-sm whitespace-nowrap">
+                        ✉️ {{ $isManager ? 'Inbox' : 'Message' }}
+                        @if($unread)<span class="text-xs bg-blue-600 text-white rounded-full px-1.5">{{ $unread }}</span>@endif
+                    </a>
                 @endif
                 {{-- Action Button (e.g. Book Now, Contact Us) --}}
                 @if($page->action_button_type && $page->action_button_url)

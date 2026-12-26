@@ -28,7 +28,7 @@ class SocialPage extends Model
         'donation_url', 'donation_label',
         'allow_tagging', 'allow_recommendations', 'posts_privacy_default', 'is_archived',
         'avatar_url', 'cover_url', 'website', 'email', 'phone', 'social_links',
-        'location', 'country_code', 'lat', 'lng', 'business_hours',
+        'location', 'country_code', 'messages_enabled', 'lat', 'lng', 'business_hours',
         'last_post_at',
         'followers_count', 'rating_avg', 'reviews_count', 'views_count',
         'is_verified', 'is_active', 'status', 'disabled_reason', 'pinned_post_id',
@@ -42,6 +42,7 @@ class SocialPage extends Model
         'is_verified'          => 'boolean',
         'is_active'            => 'boolean',
         'is_archived'          => 'boolean',
+        'messages_enabled'     => 'boolean',
         'allow_tagging'        => 'boolean',
         'allow_recommendations'=> 'boolean',
         'last_post_at'         => 'datetime',
@@ -49,6 +50,11 @@ class SocialPage extends Model
         'lng'                  => 'float',
         'rating_avg'           => 'float',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleted(fn (SocialPage $page) => app(\App\Services\PageMessaging::class)->forget($page->id));
+    }
 
     public function owner(): BelongsTo
     {

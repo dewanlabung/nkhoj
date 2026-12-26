@@ -87,6 +87,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::match(['patch', 'post'], '/questions/{id}', [V1\QuestionController::class, 'update'])->whereNumber('id');
             Route::delete('/questions/{id}', [V1\QuestionController::class, 'destroy'])->whereNumber('id');
             Route::get('/me/pages', [V1\PageController::class, 'mine'])->withoutMiddleware($writer);
+            Route::get('/me/page-conversations', [V1\PageMessageController::class, 'mine'])->withoutMiddleware($writer);
+            Route::get('/pages/{id}/conversation', [V1\PageMessageController::class, 'thread'])->withoutMiddleware($writer)->whereNumber('id');
+            Route::get('/pages/{id}/inbox', [V1\PageMessageController::class, 'inbox'])->withoutMiddleware($writer)->whereNumber('id');
+            Route::get('/page-conversations/{id}', [V1\PageMessageController::class, 'conversation'])->withoutMiddleware($writer)->whereNumber('id');
+            Route::middleware(['readonly.forbid', 'throttle:20,1,page-message'])->group(function () {
+                Route::post('/pages/{id}/messages', [V1\PageMessageController::class, 'send'])->whereNumber('id');
+                Route::post('/page-conversations/{id}/messages', [V1\PageMessageController::class, 'reply'])->whereNumber('id');
+            });
             Route::get('/me/pages/{id}', [V1\PageController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
             Route::post('/pages', [V1\PageController::class, 'store']);
             Route::match(['patch', 'post'], '/pages/{id}', [V1\PageController::class, 'update'])->whereNumber('id');

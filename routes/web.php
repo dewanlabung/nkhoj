@@ -655,6 +655,17 @@ Route::put('/answers/{id}',                       [\App\Http\Controllers\Questio
 
 // Social Pages (Facebook-style pages)
 Route::get('/pages',                                [SocialPageController::class, 'index']);
+// Page messages (before /pages/{slug}, so "messages" is not read as a page)
+Route::middleware('auth')->group(function () {
+    Route::get('/pages/messages',                         [\App\Http\Controllers\PageMessageController::class, 'mine']);
+    Route::get('/pages/{slug}/messages',                  [\App\Http\Controllers\PageMessageController::class, 'thread']);
+    Route::get('/pages/{slug}/inbox',                     [\App\Http\Controllers\PageMessageController::class, 'inbox']);
+    Route::get('/pages/{slug}/inbox/{conversation}',      [\App\Http\Controllers\PageMessageController::class, 'inboxThread'])->whereNumber('conversation');
+    Route::middleware(['readonly.forbid', 'throttle:20,1,page-message'])->group(function () {
+        Route::post('/pages/{slug}/messages',             [\App\Http\Controllers\PageMessageController::class, 'send']);
+        Route::post('/pages/{slug}/inbox/{conversation}', [\App\Http\Controllers\PageMessageController::class, 'reply'])->whereNumber('conversation');
+    });
+});
 Route::get('/pages/map',                            [SocialPageController::class, 'mapView']);
 Route::get('/api/pages/map-pins',                   [SocialPageController::class, 'mapPins']);
 Route::get('/pages/start',                          [SocialPageController::class, 'intro']);

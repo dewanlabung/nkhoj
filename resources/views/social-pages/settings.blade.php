@@ -365,6 +365,21 @@
             <p class="text-xs font-bold text-gray-400 uppercase tracking-widest px-1 mb-2">Audience &amp; visibility</p>
             <div class="bg-white rounded-2xl shadow-sm overflow-hidden divide-y divide-gray-100">
 
+                {{-- Messages toggle --}}
+                <label class="px-4 py-3.5 flex items-center gap-3 cursor-pointer hover:bg-gray-50 transition">
+                    <div class="w-9 h-9 bg-blue-50 rounded-xl flex items-center justify-center flex-shrink-0">✉️</div>
+                    <div class="flex-1">
+                        <p class="text-sm font-semibold text-gray-900">Messages</p>
+                        <p class="text-xs text-gray-400">Let visitors send this page private messages</p>
+                    </div>
+                    <div class="relative flex-shrink-0">
+                        <input type="hidden" name="messages_enabled" value="0">
+                        <input type="checkbox" name="messages_enabled" value="1" class="sr-only peer" {{ ($page->messages_enabled ?? true) ? 'checked' : '' }}>
+                        <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:bg-blue-600 transition"></div>
+                        <div class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition peer-checked:translate-x-5"></div>
+                    </div>
+                </label>
+
                 {{-- Allow tagging toggle --}}
                 <label class="px-4 py-3.5 flex items-center gap-3 cursor-pointer hover:bg-gray-50 transition">
                     <div class="w-9 h-9 bg-violet-50 rounded-xl flex items-center justify-center flex-shrink-0">
@@ -375,6 +390,7 @@
                         <p class="text-xs text-gray-400">Let others tag this page in posts</p>
                     </div>
                     <div class="relative flex-shrink-0">
+                        <input type="hidden" name="allow_tagging" value="0">
                         <input type="checkbox" name="allow_tagging" value="1" class="sr-only peer" {{ $page->allow_tagging ? 'checked' : '' }}>
                         <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:bg-blue-600 transition"></div>
                         <div class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition peer-checked:translate-x-5"></div>
@@ -391,6 +407,7 @@
                         <p class="text-xs text-gray-400">Show in Discover and suggested pages</p>
                     </div>
                     <div class="relative flex-shrink-0">
+                        <input type="hidden" name="allow_recommendations" value="0">
                         <input type="checkbox" name="allow_recommendations" value="1" class="sr-only peer" {{ ($page->allow_recommendations ?? true) ? 'checked' : '' }}>
                         <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:bg-blue-600 transition"></div>
                         <div class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition peer-checked:translate-x-5"></div>

@@ -19,6 +19,7 @@ class SocialPageAdminController extends BaseAdminController
             'per_page'     => 'required|integer|min:6|max:60',
         ]);
         \App\Support\PageSettings::save($data + [
+            'messages'       => $request->boolean('messages'),
             'reviews'        => $request->boolean('reviews'),
             'review_changes' => $request->boolean('review_changes'),
             'country_filter' => $request->boolean('country_filter'),

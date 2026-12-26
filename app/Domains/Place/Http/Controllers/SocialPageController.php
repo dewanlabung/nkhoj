@@ -172,7 +172,7 @@ class SocialPageController extends Controller
         $slug = Str::slug($data['name']);
         $base = $slug ?: 'page';
         $i = 1;
-        while (SocialPage::where('slug', $slug)->exists()) {
+        while ($slug === 'messages' || SocialPage::where('slug', $slug)->exists()) {
             $slug = "{$base}-{$i}"; $i++;
         }
 
@@ -898,6 +898,7 @@ class SocialPageController extends Controller
             'action_button_url'   => 'nullable|url|max:300',
             'donation_url'        => 'nullable|url|max:300',
             'donation_label'      => 'nullable|string|max:60',
+            'messages_enabled'        => 'nullable|boolean',
             'allow_tagging'           => 'nullable|boolean',
             'allow_recommendations'   => 'nullable|boolean',
             'posts_privacy_default'   => 'nullable|in:public,followers',
@@ -954,6 +955,7 @@ class SocialPageController extends Controller
             'action_button_url'   => $data['action_button_url'] ?? null,
             'donation_url'        => $data['donation_url'] ?? null,
             'donation_label'      => $data['donation_label'] ?? null,
+            'messages_enabled'    => $request->boolean('messages_enabled', (bool) ($page->messages_enabled ?? true)),
             'allow_tagging'       => $request->boolean('allow_tagging', true),
             'social_links'        => array_filter($data['social_links'] ?? []),
             'username'            => $data['username'] ? strtolower(trim($data['username'])) : $page->username,
