@@ -226,6 +226,7 @@ class User extends Authenticatable
     {
         $steps = [
             'avatar'   => ['label' => 'Profile photo',        'done' => (bool) $this->avatar_url,          'url' => '/account/personal-info'],
+            'country'  => ['label' => 'Country',               'done' => (bool) $this->countryName(),       'url' => '/account/personal-info#country'],
             'bio'      => ['label' => 'Bio',                   'done' => (bool) $this->bio,                 'url' => '/account/personal-info'],
             'verified' => ['label' => 'Email verified',        'done' => (bool) $this->email_verified_at,   'url' => '/account/personal-info'],
             'twofa'    => ['label' => 'Two-factor auth',       'done' => (bool) $this->two_factor_enabled,  'url' => '/account/security'],

@@ -14,7 +14,7 @@
         @endif
         <div>
             <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Welcome back</p>
-            <h1 class="text-2xl font-black text-gray-900 dark:text-white">{{ $user->displayName() }}</h1>
+            <h1 class="text-2xl font-black text-gray-900 dark:text-white">{{ $user->displayName() }} <x-country-flag :user="$user" class="ml-1" /></h1>
             <p class="text-sm text-gray-400 mt-0.5">{{ $user->email }}</p>
             @if($user->bio)
             <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">{{ $user->bio }}</p>
@@ -22,6 +22,14 @@
         </div>
     </div>
 </div>
+
+{{-- Country nudge: accounts made before signup asked for it, or through social login --}}
+@unless($user->countryName())
+<div class="bg-brand-50 dark:bg-gray-800 border border-brand-100 dark:border-gray-700 rounded-2xl p-4 mb-5 flex flex-wrap items-center gap-3">
+    <p class="flex-1 text-sm text-gray-700 dark:text-gray-200"><strong>Add your country</strong> so your flag shows beside your name.</p>
+    <a href="/account/personal-info#country" class="px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-semibold">Choose country</a>
+</div>
+@endunless
 
 {{-- Profile completion nudge --}}
 @php $completion = $user->completionScore(); @endphp

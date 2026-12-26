@@ -7,7 +7,7 @@
 $box = 'bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4';
 $followed = auth()->check() ? app(\App\Services\Hashtags::class)->followedIds(auth()->id()) : [];
 @endphp
-<div class="max-w-5xl mx-auto space-y-4">
+<div class="space-y-4">
     <div class="{{ $box }} flex flex-wrap items-center gap-4">
         <span class="w-16 h-16 rounded-2xl bg-brand-500 text-white text-3xl font-black flex items-center justify-center" aria-hidden="true">#</span>
         <div class="flex-1 min-w-0">
@@ -26,8 +26,8 @@ $followed = auth()->check() ? app(\App\Services\Hashtags::class)->followedIds(au
         </div>
     </div>
     @include('badges._flash')
-    <div class="grid lg:grid-cols-3 gap-4 items-start">
-        <div class="lg:col-span-2 space-y-3 min-w-0">
+    <div class="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+        <div class="space-y-3 min-w-0">
             <div class="flex items-center gap-4 text-sm font-semibold">
                 <a href="?sort=latest{{ $format ? '&type=' . urlencode($format) : '' }}" class="{{ $sort === 'latest' ? 'text-brand-600' : 'text-gray-500' }}">Latest</a>
                 <a href="?sort=top{{ $format ? '&type=' . urlencode($format) : '' }}" class="{{ $sort === 'top' ? 'text-brand-600' : 'text-gray-500' }}">Top</a>

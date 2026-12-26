@@ -96,7 +96,7 @@ $__navTitle = match(true) {
                 </div>
                 @endif
                 <div class="min-w-0">
-                    <p class="text-xs text-gray-400 truncate">{{ auth()->user()->displayName() }}</p>
+                    <p class="text-xs text-gray-400 truncate">{{ auth()->user()->displayName() }} <x-country-flag :user="auth()->user()" class="ml-1" /></p>
                     <p class="font-semibold text-sm text-gray-900 dark:text-white">{{ $__navTitle }}</p>
                 </div>
             </div>
@@ -124,7 +124,7 @@ $__navTitle = match(true) {
                     {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                 </div>
                 @endif
-                <p class="font-bold text-gray-900 dark:text-white text-sm">{{ auth()->user()->displayName() }}</p>
+                <p class="font-bold text-gray-900 dark:text-white text-sm">{{ auth()->user()->displayName() }} <x-country-flag :user="auth()->user()" class="ml-1" /></p>
                 <p class="text-xs text-gray-400 mt-0.5 break-all">{{ auth()->user()->email }}</p>
                 <span class="inline-block mt-1.5 text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-medium">{{ auth()->user()->roleLabel() }}</span>
             </div>
@@ -195,7 +195,7 @@ $__navTitle = match(true) {
                         {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                     </div>
                     @endif
-                    <p class="font-bold text-gray-900 dark:text-white text-sm">{{ auth()->user()->displayName() }}</p>
+                    <p class="font-bold text-gray-900 dark:text-white text-sm">{{ auth()->user()->displayName() }} <x-country-flag :user="auth()->user()" class="ml-1" /></p>
                     <p class="text-xs text-gray-400 mt-0.5 break-all">{{ auth()->user()->email }}</p>
                     <span class="inline-block mt-2 text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-medium">
                         {{ auth()->user()->roleLabel() }}

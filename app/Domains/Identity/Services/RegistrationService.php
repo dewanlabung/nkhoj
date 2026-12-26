@@ -23,6 +23,7 @@ class RegistrationService
             'email'             => $data['email'],
             'password'          => Hash::make($data['password']),
             'role'              => 'author',
+            'country_code'      => $data['country_code'] ?? null,
             'email_verified_at' => $requireEmailConfirmation ? null : now(),
         ]);
 

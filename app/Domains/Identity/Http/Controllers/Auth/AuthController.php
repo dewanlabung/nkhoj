@@ -108,7 +108,8 @@ class AuthController extends Controller
             'username' => 'required|string|max:50|unique:users|alpha_dash',
             'email'    => 'required|email|unique:users',
             'password' => 'required|min:8|confirmed',
-        ]);
+            'country_code' => ['required', \Illuminate\Validation\Rule::in(array_keys(config('countries')))],
+        ], ['country_code.required' => 'Please select your country.']);
 
         $requireConfirm = $auth['require_email_confirmation'] ?? false;
         $user = $this->registration->register($data, $requireConfirm);

@@ -36,6 +36,18 @@
                     @error('email')<p class="mt-1 text-xs text-red-500">{{ $message }}</p>@enderror
                 </div>
                 <div>
+                    <label for="country" class="block text-sm font-medium text-gray-700 mb-1.5">Country</label>
+                    <select name="country_code" id="country" required autocomplete="country"
+                        class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent">
+                        <option value="">Select your country</option>
+                        @foreach(config('countries') as $code => $countryName)
+                        <option value="{{ $code }}" @selected(old('country_code') === $code)>{{ $countryName }}</option>
+                        @endforeach
+                    </select>
+                    <p class="mt-1 text-xs text-gray-400">Your flag shows beside your name on your profile.</p>
+                    @error('country_code')<p class="mt-1 text-xs text-red-500">{{ $message }}</p>@enderror
+                </div>
+                <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
                     <input type="password" name="password" required
                         class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
