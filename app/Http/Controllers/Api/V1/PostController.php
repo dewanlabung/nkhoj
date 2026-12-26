@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\Blog\Post;
 use App\Domains\Blog\Concerns\SavesPostContent;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class PostController extends ContentController
@@ -13,7 +14,9 @@ class PostController extends ContentController
 
     public function index(Request $request)
     {
-        $query = Post::published()->where(fn ($q) => $q->whereNull('visibility')->orWhere('visibility', 'public'))
+        $query = Post::published()
+            // Not every install has the column; without it every published post is public.
+            ->when(Schema::hasColumn('posts', 'visibility'), fn ($q) => $q->where(fn ($w) => $w->whereNull('visibility')->orWhere('visibility', 'public')))
             ->with('author:id,name,username')
             ->select('id', 'title', 'slug', 'excerpt', 'thumbnail_url', 'view_count', 'author_id', 'published_at');
 
