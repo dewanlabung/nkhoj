@@ -1,0 +1,23 @@
+name: Diagnose live site (temporary, read-only)
+
+on:
+  push:
+    branches:
+      - claude/determined-ritchie-4f7j75
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read public pages
+        run: |
+          B=https://dewanlabung.com.np
+          for p in / /flags/np.svg /flags/does-not-exist.svg /no-such-page-xyz /build/manifest.json /manifest.json /sw.js /login; do
+            echo "=== $p"
+            curl -sS -L -D h.txt -o b.txt -w "status=%{http_code} type=%{content_type} bytes=%{size_download} final=%{url_effective}\n" "$B$p" || continue
+            grep -iE "^(server|x-powered-by|cf-cache-status|location|last-modified):" h.txt || true
+            grep -oiE "<title>[^<]*</title>" b.txt | head -1 || true
+            f="public$p"
+            if [ -f "$f" ]; then cmp -s "$f" b.txt && echo "SAME as repo file" || echo "DIFFERENT from repo file"; fi
+          done
