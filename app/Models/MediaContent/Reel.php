@@ -12,6 +12,7 @@ class Reel extends Model
     public function user()     { return $this->belongsTo(User::class); }
     public function likes()    { return $this->hasMany(ReelLike::class); }
     public function comments() { return $this->hasMany(ReelComment::class)->latest(); }
+    public function tags()     { return $this->belongsToMany(\App\Domains\Blog\Models\Tag::class, 'reel_tag'); }
 
     public function isLikedBy(User $user): bool
     {

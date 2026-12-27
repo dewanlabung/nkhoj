@@ -25,4 +25,14 @@ class Tag extends Model
     {
         return $this->belongsToMany(\App\Models\QnA\Question::class, 'question_tag');
     }
+
+    public function events()
+    {
+        return $this->belongsToMany(\App\Domains\Events\Models\Event::class, 'event_tag');
+    }
+
+    public function reels()
+    {
+        return $this->belongsToMany(\App\Models\MediaContent\Reel::class, 'reel_tag');
+    }
 }

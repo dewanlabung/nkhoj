@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Blog\Concerns\SyncsTags;
 use App\Models\MediaContent\Reel;
 use App\Models\MediaContent\ReelLike;
 use App\Models\MediaContent\ReelComment;
@@ -12,6 +13,7 @@ use Illuminate\Support\Str;
 class ReelController extends Controller
 {
     use SavesOptimizedThumbnail;
+    use SyncsTags;
 
     public function index()
     {
@@ -34,6 +36,7 @@ class ReelController extends Controller
             'description' => 'nullable|string|max:500',
             'video'       => 'required|file|mimetypes:video/mp4,video/webm,video/quicktime|max:102400',
             'thumbnail'   => 'nullable|image|max:4096',
+            'tags'        => 'nullable|string',
         ]);
 
         $video = $request->file('video');
@@ -57,6 +60,8 @@ class ReelController extends Controller
             'thumbnail_url'=> $thumbnailUrl,
             'is_published' => true,
         ]);
+
+        $this->syncTagsOnto($reel, $data['tags'] ?? '', (string) ($data['description'] ?? ''));
 
         return redirect('/reels')->with('success', 'Reel uploaded!');
     }

@@ -4,6 +4,7 @@ namespace App\Domains\Events\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
+use App\Domains\Blog\Concerns\SyncsTags;
 use App\Domains\Events\Models\EventCategory;
 use App\Models\MediaContent\Event;
 use App\Models\MediaContent\EventAttendee;
@@ -14,6 +15,7 @@ use Illuminate\Support\Str;
 class EventController extends Controller
 {
     use SavesOptimizedThumbnail;
+    use SyncsTags;
     public function index(Request $request)
     {
         $tab      = $request->query('tab', 'upcoming');
@@ -92,6 +94,7 @@ class EventController extends Controller
             'registration_url' => 'nullable|url|max:500',
             'ticket_price'     => 'nullable|numeric|min:0',
             'thumbnail'        => 'nullable|image|max:4096',
+            'tags'             => 'nullable|string',
         ]);
 
         $slug = Str::slug($data['title']);
@@ -120,6 +123,8 @@ class EventController extends Controller
             'ticket_price'     => $data['ticket_price'] ?? null,
             'thumbnail_url'    => $thumbnailUrl,
         ]);
+
+        $this->syncTagsOnto($event, $data['tags'] ?? '', (string) $data['description']);
 
         return redirect("/events/{$event->slug}")->with('success', 'Event created!');
     }

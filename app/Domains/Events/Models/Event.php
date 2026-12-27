@@ -33,6 +33,11 @@ class Event extends Model
         return $this->hasMany(EventAttendee::class);
     }
 
+    public function tags()
+    {
+        return $this->belongsToMany(\App\Domains\Blog\Models\Tag::class, 'event_tag');
+    }
+
     public function getIsFreeAttribute(): bool
     {
         return is_null($this->ticket_price) || $this->ticket_price == 0;
