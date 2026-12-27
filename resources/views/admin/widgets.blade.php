@@ -5,8 +5,8 @@
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
     {{-- Add Widget form --}}
-    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
-        <h3 class="font-bold text-gray-900 dark:text-white mb-4">Add Widget</h3>
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5 lg:col-span-1 space-y-5">
+        <h3 class="font-bold text-gray-900 dark:text-white">Add Widget</h3>
         <form method="POST" action="/admin/widgets" class="space-y-3" x-data="{ type: '{{ old('type', array_key_first($types)) }}' }">
             @csrf
             <div>
@@ -41,6 +41,8 @@
                     class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
                 @include('partials.tinymce', ['editorId' => 'widget-html-add', 'height' => 280, 'mediaType' => 'posts'])
             </div>
+            @php $cgShowSearch = true; $cgSearchPlaceholder = 'Search topics…'; $cgTiles = []; $cgTileSource = 'manual'; $cgSortMode = 'manual'; $cgLimit = 9; @endphp
+            @include('admin.partials._category_grid_editor')
             <button class="w-full py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg transition-colors">
                 + Add Widget
             </button>

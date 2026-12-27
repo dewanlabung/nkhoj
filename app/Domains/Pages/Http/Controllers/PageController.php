@@ -4,6 +4,7 @@ namespace App\Domains\Pages\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
+use App\Models\Core\Widget;
 use App\Models\SocialPages\Page;
 use Illuminate\Http\Request;
 
@@ -105,6 +106,10 @@ class PageController extends Controller
     public function showPublic(string $slug)
     {
         $page = Page::where('slug', $slug)->where('status', 'active')->firstOrFail();
-        return view('pages.show', compact('page'));
+
+        $sidebarWidgets = Widget::forPosition('sidebar')->merge(Widget::forPosition('page_sidebar'));
+        $widgetData = Widget::dataFor($sidebarWidgets->pluck('type')->unique());
+
+        return view('pages.show', compact('page', 'sidebarWidgets', 'widgetData'));
     }
 }

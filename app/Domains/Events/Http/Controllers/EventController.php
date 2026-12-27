@@ -9,6 +9,7 @@ use App\Domains\Admin\Services\CustomFieldValues;
 use App\Domains\Blog\Concerns\SyncsTags;
 use App\Domains\Blog\Models\Category as Topic;
 use App\Domains\Events\Models\EventCategory;
+use App\Models\Core\Widget;
 use App\Models\MediaContent\Event;
 use App\Models\MediaContent\EventAttendee;
 use App\Traits\SavesOptimizedThumbnail;
@@ -77,7 +78,10 @@ class EventController extends Controller
 
         $customFields = CustomFieldValues::forDisplay($event, 'event');
 
-        return view('events.show', compact('event', 'isGoing', 'interested', 'related', 'customFields'));
+        $sidebarWidgets = Widget::forPosition('sidebar')->merge(Widget::forPosition('event_sidebar'));
+        $widgetData = Widget::dataFor($sidebarWidgets->pluck('type')->unique());
+
+        return view('events.show', compact('event', 'isGoing', 'interested', 'related', 'customFields', 'sidebarWidgets', 'widgetData'));
     }
 
     public function create()
