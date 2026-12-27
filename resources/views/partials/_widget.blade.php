@@ -385,8 +385,9 @@ $avatarAuthors = \Illuminate\Support\Facades\Cache::remember('widget_avatar_auth
 $activeLinks = $widget->resolveSocialLinks($settings);
 @endphp
 <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
+    <h3 class="font-bold text-gray-900 dark:text-white text-sm px-5 pt-4">🤝 {{ $title }}</h3>
     {{-- Header band --}}
-    <div class="bg-gradient-to-br from-brand-600 to-brand-800 px-5 pt-6 pb-8 text-center">
+    <div class="bg-gradient-to-br from-brand-600 to-brand-800 px-5 pt-4 pb-8 text-center">
         {{-- Stacked avatars, each linking to that author's profile --}}
         <div class="flex justify-center mb-3">
             <div class="flex -space-x-3">
