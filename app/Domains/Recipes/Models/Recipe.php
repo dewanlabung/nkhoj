@@ -13,6 +13,7 @@ class Recipe extends Model
         'uuid', 'user_id', 'title', 'slug', 'description', 'body', 'notes', 'category_id',
         'cuisine_type', 'meal_type', 'difficulty', 'prep_time', 'cook_time', 'servings',
         'ingredients', 'thumbnail_url', 'is_published', 'is_featured',
+        'rating_avg', 'ratings_count',
     ];
 
     protected $casts = [

@@ -36,7 +36,10 @@ class RecipeController extends Controller
         // Trending: view_count decayed by age (same gravity as site-wide hashtag trending), not a flat
         // 6-month view-count sort — a recipe racking up views fast outranks an older one with a bigger
         // raw total, and it fades out gradually instead of dropping off a hard cutoff.
-        $decayScore = 'views_count / POW(TIMESTAMPDIFF(HOUR, created_at, NOW()) + 2, ' . TrendingController::GRAVITY . ')';
+        // GREATEST(...,0) floors age at zero: a clock skew between the app's writes and the DB's own
+        // NOW() can otherwise make a brand new row look negative hours old, and POW() of a negative
+        // base to this fractional exponent is undefined -- MySQL errors instead of returning NaN.
+        $decayScore = 'views_count / POW(GREATEST(TIMESTAMPDIFF(HOUR, created_at, NOW()), 0) + 2, ' . TrendingController::GRAVITY . ')';
 
         $recipes = match ($tab) {
             'newest'    => $query->latest('created_at'),

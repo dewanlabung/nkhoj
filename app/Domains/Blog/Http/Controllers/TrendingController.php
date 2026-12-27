@@ -24,10 +24,16 @@ class TrendingController extends Controller
         return $this->getTrending();
     }
 
-    /** `score / POW(age_hours + 2, gravity)`, as a raw SQL fragment correlated to the row the caller joins it against. */
+    /**
+     * `score / POW(age_hours + 2, gravity)`, as a raw SQL fragment correlated to the row the caller
+     * joins it against. Floors age_hours at 0: a clock skew between the app's `now()` writes and the
+     * DB server's own NOW() (e.g. an app timezone that isn't UTC) can otherwise make a just-created
+     * row look negative hours old, and POW() of a negative base to a fractional exponent is undefined
+     * -- MySQL errors with "DOUBLE value is out of range" rather than returning NaN.
+     */
     private static function decay(string $score, string $createdAtColumn): string
     {
-        return "({$score}) / POW(TIMESTAMPDIFF(HOUR, {$createdAtColumn}, NOW()) + 2, " . self::GRAVITY . ")";
+        return "({$score}) / POW(GREATEST(TIMESTAMPDIFF(HOUR, {$createdAtColumn}, NOW()), 0) + 2, " . self::GRAVITY . ")";
     }
 
     /**
