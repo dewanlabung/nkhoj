@@ -214,23 +214,54 @@ class Widget extends Model
         }, $tiles);
     }
 
-    /** Pre-fetches whatever data the given widget types need, shared by every page that renders widgets. */
-    public static function dataFor(\Illuminate\Support\Collection $types): array
+    /**
+     * The widget-editable item count for a list-type widget, and its fallback when
+     * no widget instance of that type sets one (or none is configured at all).
+     */
+    public const LIST_WIDGET_DEFAULTS = [
+        'popular_posts'      => 5,
+        'popular_tags'       => 15,
+        'recommended_posts'  => 5,
+        'trending_now'       => 5,
+        'comment_highlights' => 4,
+        'related_searches'   => 12,
+    ];
+
+    /**
+     * The query limit to use for a list-type widget's shared data fetch: the
+     * largest `config.limit` set across every widget instance of that type (so one
+     * widget asking for more doesn't starve another asking for fewer), or the
+     * type's default when none set one.
+     */
+    private static function limitFor(\Illuminate\Support\Collection $widgets, string $type): int
     {
+        $default = self::LIST_WIDGET_DEFAULTS[$type];
+        $max = $widgets->where('type', $type)->map(fn ($w) => (int) ($w->config['limit'] ?? 0))->max();
+
+        return $max > 0 ? min(24, $max) : $default;
+    }
+
+    /** Pre-fetches whatever data the given widgets need, shared by every page that renders widgets. */
+    public static function dataFor(\Illuminate\Support\Collection $widgets): array
+    {
+        $types = $widgets->pluck('type')->unique();
         $data = [];
 
         if ($types->contains('popular_posts')) {
-            $data['popular_posts'] = Cache::remember('widget_popular_posts', 600, fn () =>
-                Post::withoutBody()->with(['author', 'category'])->published()->orderByDesc('view_count')->limit(5)->get());
+            $limit = self::limitFor($widgets, 'popular_posts');
+            $data['popular_posts'] = Cache::remember("widget_popular_posts_{$limit}", 600, fn () =>
+                Post::withoutBody()->with(['author', 'category'])->published()->orderByDesc('view_count')->limit($limit)->get());
         }
-        if ($types->contains('popular_tags')) {
-            $data['popular_tags'] = Cache::remember('widget_popular_tags', 900, fn () =>
+        if ($types->contains('popular_tags') || $types->contains('related_searches')) {
+            $limit = max(self::limitFor($widgets, 'popular_tags'), self::limitFor($widgets, 'related_searches'));
+            $data['popular_tags'] = Cache::remember("widget_popular_tags_{$limit}", 900, fn () =>
                 Tag::withCount(['posts' => fn ($q) => $q->published()])
-                    ->having('posts_count', '>', 0)->orderByDesc('posts_count')->limit(15)->get());
+                    ->having('posts_count', '>', 0)->orderByDesc('posts_count')->limit($limit)->get());
         }
         if ($types->contains('recommended_posts')) {
-            $data['recommended_posts'] = Cache::remember('widget_recommended_posts', 600, fn () =>
-                Post::withoutBody()->with(['author', 'category'])->published()->latest('published_at')->limit(5)->get());
+            $limit = self::limitFor($widgets, 'recommended_posts');
+            $data['recommended_posts'] = Cache::remember("widget_recommended_posts_{$limit}", 600, fn () =>
+                Post::withoutBody()->with(['author', 'category'])->published()->latest('published_at')->limit($limit)->get());
         }
         if ($types->contains('voting_poll')) {
             $data['voting_poll'] = Cache::remember('widget_voting_poll', 300, fn () =>
@@ -241,29 +272,26 @@ class Widget extends Model
             $data['settings'] = File::exists($path) ? (json_decode(File::get($path), true) ?? []) : [];
         }
         if ($types->contains('trending_now')) {
-            $data['trending_now'] = Cache::remember('widget_trending_now', 300, fn () =>
+            $limit = self::limitFor($widgets, 'trending_now');
+            $data['trending_now'] = Cache::remember("widget_trending_now_{$limit}", 300, fn () =>
                 Post::withoutBody()->with(['author', 'category'])
                     ->published()
                     ->where('published_at', '>=', now()->subHours(24))
                     ->orderByDesc('view_count')
-                    ->limit(5)
+                    ->limit($limit)
                     ->get()
-                    ->whenEmpty(fn () => Post::withoutBody()->with(['author', 'category'])->published()->orderByDesc('view_count')->limit(5)->get()));
+                    ->whenEmpty(fn () => Post::withoutBody()->with(['author', 'category'])->published()->orderByDesc('view_count')->limit($limit)->get()));
         }
         if ($types->contains('comment_highlights')) {
-            $data['comment_highlights'] = Cache::remember('widget_comment_highlights', 300, fn () =>
+            $limit = self::limitFor($widgets, 'comment_highlights');
+            $data['comment_highlights'] = Cache::remember("widget_comment_highlights_{$limit}", 300, fn () =>
                 Comment::with(['post:id,slug,title', 'author:id,name,username'])
                     ->approved()
                     ->whereNotNull('body')
                     ->where('body', '!=', '')
                     ->latest()
-                    ->limit(4)
+                    ->limit($limit)
                     ->get());
-        }
-        if ($types->contains('related_searches') && !isset($data['popular_tags'])) {
-            $data['popular_tags'] = Cache::remember('widget_related_tags', 900, fn () =>
-                Tag::withCount(['posts' => fn ($q) => $q->published()])
-                    ->having('posts_count', '>', 0)->orderByDesc('posts_count')->limit(12)->get());
         }
 
         return $data;

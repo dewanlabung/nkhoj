@@ -332,7 +332,9 @@ class SettingsController extends BaseAdminController
 
     private function normalizeWidgetConfig(array $data): array
     {
-        if (($data['type'] ?? null) === 'category_grid') {
+        $type = $data['type'] ?? null;
+
+        if ($type === 'category_grid') {
             $data['config']['show_search'] = isset($data['config']['show_search']) ? (bool) $data['config']['show_search'] : false;
             $data['config']['tile_source'] = $data['config']['tile_source'] ?? 'manual';
             $data['config']['sort_mode'] = $data['config']['sort_mode'] ?? 'manual';
@@ -341,7 +343,10 @@ class SettingsController extends BaseAdminController
                 ->filter(fn ($c) => !empty($c['label']))
                 ->map(fn ($c) => $c + ['pinned' => !empty($c['pinned'])])
                 ->values()->all();
+        } elseif (isset(Widget::LIST_WIDGET_DEFAULTS[$type])) {
+            $data['config']['limit'] = max(1, min(24, (int) ($data['config']['limit'] ?? Widget::LIST_WIDGET_DEFAULTS[$type])));
         }
+
         return $data;
     }
 

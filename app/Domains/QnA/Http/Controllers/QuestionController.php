@@ -172,7 +172,7 @@ class QuestionController extends Controller
         $customFields = CustomFieldValues::forDisplay($question, 'question');
 
         $sidebarWidgets = Widget::forPosition('sidebar')->merge(Widget::forPosition('question_sidebar'));
-        $widgetData = Widget::dataFor($sidebarWidgets->pluck('type')->unique());
+        $widgetData = Widget::dataFor($sidebarWidgets);
 
         return view('questions.show', array_merge(
             compact('question', 'relatedQuestions', 'userQuestionVote', 'userAnswerVotes',

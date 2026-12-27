@@ -52,7 +52,7 @@ class BlogController extends Controller
                 ->orderByDesc('week_total')->limit(12)->get()->where('week_total', '>', 0)->values());
 
         $sidebarWidgets = Widget::forPosition('sidebar');
-        $widgetData = Widget::dataFor($sidebarWidgets->pluck('type')->unique());
+        $widgetData = Widget::dataFor($sidebarWidgets);
 
         return view('blog.index', compact(
             'topics', 'activeTopic', 'topStories', 'picks', 'latest',

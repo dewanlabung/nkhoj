@@ -85,7 +85,7 @@ class RecipeController extends Controller
         $customFields = CustomFieldValues::forDisplay($recipe, 'recipe');
 
         $sidebarWidgets = Widget::forPosition('sidebar')->merge(Widget::forPosition('recipe_sidebar'));
-        $widgetData = Widget::dataFor($sidebarWidgets->pluck('type')->unique());
+        $widgetData = Widget::dataFor($sidebarWidgets);
 
         return view('recipes.show', compact('recipe', 'isLiked', 'myRating', 'ratings', 'related', 'customFields', 'sidebarWidgets', 'widgetData'));
     }

@@ -46,11 +46,20 @@ class HomepageController extends Controller
         foreach ($incoming as $item) {
             $key = $item['key'] ?? null;
             if (!$key) continue;
-            $sections[] = [
+            $section = [
                 'key'     => $key,
                 'label'   => $item['label'] ?? $key,
                 'enabled' => isset($item['enabled']) && $item['enabled'] === '1',
             ];
+
+            if (isset(HomeController::COUNTABLE_SECTIONS[$key]) && isset($item['count'])) {
+                $section['count'] = HomeController::sectionCount([['key' => $key, 'count' => $item['count']]], $key);
+            }
+            if ($key === 'category_tabs') {
+                $section['sort_mode'] = ($item['sort_mode'] ?? 'manual') === 'trending' ? 'trending' : 'manual';
+            }
+
+            $sections[] = $section;
         }
 
         if (empty($sections)) {
@@ -61,8 +70,11 @@ class HomepageController extends Controller
         $s['homepage_sections'] = $sections;
         $this->settings->save($s);
 
-        // Bust all homepage caches so changes are reflected immediately
-        foreach (['home_hero_strip', 'home_editors_pick', 'home_trending', 'home_categories',
+        // Bust homepage caches so changes are reflected immediately. Hero/Editor's
+        // Pick and the per-type widget list caches are keyed by their configured
+        // count, so a count change already reads under a fresh key on the next
+        // request — nothing to forget there.
+        foreach (['home_trending', 'home_categories',
                   'widgets_sidebar', 'widgets_home_top', 'widgets_home_bottom'] as $key) {
             Cache::forget($key);
         }

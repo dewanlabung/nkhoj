@@ -1,3 +1,8 @@
+@php
+$_catTabsCfg = collect($sections ?? [])->firstWhere('key', 'category_tabs') ?? [];
+$_catTabsLimit = (int) ($_catTabsCfg['count'] ?? 8);
+$_catTabsSort = $_catTabsCfg['sort_mode'] ?? 'manual';
+@endphp
 <div x-data="{
         activeTab: '/',
         loading: false,
@@ -26,7 +31,7 @@
             class="whitespace-nowrap px-4 py-1.5 text-sm font-semibold rounded-full transition-colors">
             सम्पूर्ण
         </button>
-        @foreach(\App\Models\Blog\Category::topicBar(auth()->user()) as $cat)
+        @foreach(\App\Models\Blog\Category::topicBar(auth()->user(), $_catTabsLimit, $_catTabsSort) as $cat)
         <button @click="switchTab('/topics/{{ $cat->slug }}', $el)"
             :class="activeTab === '/topics/{{ $cat->slug }}' ? 'bg-brand-500 text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'"
             class="whitespace-nowrap px-4 py-1.5 text-sm font-medium rounded-full transition-colors font-nepali">
