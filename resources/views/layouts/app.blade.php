@@ -36,7 +36,7 @@
         $__desc      = strip_tags(trim(View::yieldContent('description', $siteDesc)));
         $__ogImage   = trim(View::yieldContent('og_image', $__s['og_default_image'] ?? ''));
         $__canonical = trim(View::yieldContent('canonical', url()->current()));
-        $__keywords  = $__s['site_keywords'] ?? '';
+        $__keywords  = trim(View::yieldContent('keywords', $__s['site_keywords'] ?? ''));
         $__siteUrl   = $__s['site_url'] ?? url('/');
         $__twitterHandle = ltrim($__s['social_twitter'] ?? '', 'https://x.com/https://twitter.com/@');
         $__jsonLd    = $__s['enable_jsonld'] ?? true;

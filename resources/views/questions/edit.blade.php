@@ -71,7 +71,7 @@
                     Replace Image <span class="font-normal text-gray-400">(optional)</span>
                 </label>
                 @if($question->featured_image)
-                <img src="{{ asset('storage/'.$question->featured_image) }}" class="w-32 h-20 object-cover rounded-lg mb-2">
+                <img src="{{ $question->featured_image }}" class="w-32 h-20 object-cover rounded-lg mb-2">
                 @endif
                 <input type="file" name="featured_image" accept="image/*"
                     class="w-full text-sm text-gray-500 border border-gray-200 dark:border-gray-600 rounded-xl px-4 py-2.5 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-600 hover:file:bg-brand-100">
