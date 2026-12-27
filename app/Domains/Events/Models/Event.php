@@ -9,7 +9,7 @@ class Event extends Model
 {
     protected $fillable = [
         'uuid', 'user_id', 'title', 'slug', 'description',
-        'category', 'event_type', 'starts_at', 'ends_at',
+        'category', 'category_id', 'event_type', 'starts_at', 'ends_at',
         'venue', 'location', 'organizer',
         'registration_url', 'ticket_price', 'thumbnail_url',
         'is_published', 'is_featured',
@@ -31,6 +31,20 @@ class Event extends Model
     public function attendees()
     {
         return $this->hasMany(EventAttendee::class);
+    }
+
+    public function tags()
+    {
+        return $this->belongsToMany(\App\Domains\Blog\Models\Tag::class, 'event_tag');
+    }
+
+    /**
+     * The site-wide Topic this event is filed under (distinct from the "category" string
+     * column above, which is the Event Categories taxonomy — a kind of event, not a Topic).
+     */
+    public function topic()
+    {
+        return $this->belongsTo(\App\Domains\Blog\Models\Category::class, 'category_id');
     }
 
     public function getIsFreeAttribute(): bool

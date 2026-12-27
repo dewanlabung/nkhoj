@@ -26,7 +26,7 @@
         'Modules' => [
             ['Posts', 'file', [['All posts', '/admin/posts'], ['Pending', '/admin/posts?status=draft'], ['Scheduled', '/admin/posts?status=scheduled'], ['Archived', '/admin/posts?status=archived']]],
             ['Events', 'calendar', [['All events', '/admin/events'], ['Categories', '/admin/event-categories']]],
-            ['Recipes', 'bowl', [['All recipes', '/admin/posts?post_format=recipe'], ['Categories', '/admin/recipe-categories']]],
+            ['Recipes', 'bowl', [['All recipes', '/admin/recipes'], ['Categories', '/admin/recipe-categories']]],
             ['Questions', 'help', '/admin/questions'],
             ['Topics', 'list', [['All topics', '/admin/topics'], ['No topic', '/admin/topics/no-topic'], ['Rules', '/admin/topics/rules'], ['Activity', '/admin/topics/activity'], ['Settings', '/admin/topics/settings'], ['How it works', '/admin/topics/how-it-works']]],
             ['Tags', 'tag', '/admin/tags'],

@@ -4,10 +4,7 @@ namespace App\Domains\Blog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
-use App\Domains\Admin\Models\CustomField;
-use App\Domains\Admin\Services\CustomFieldValues;
 use App\Domains\Blog\Models\TopicActivityLog;
-use App\Domains\Blog\Models\RecipeCategory;
 use App\Jobs\CreateNotification;
 use App\Models\Blog\Category;
 use App\Models\Blog\Comment;
@@ -19,7 +16,6 @@ use App\Services\SpamGuard\SpamGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use App\Traits\SavesOptimizedThumbnail;
 
 class DashboardController extends Controller
@@ -101,14 +97,9 @@ class DashboardController extends Controller
         $allTags     = Tag::orderBy('name_en')->get();
         $topicRequirement = $this->topics->settings()['timeline_requirement'];
         $postFormat  = request('format', 'article');
-        $validFormats = ['article','sorted_list','table_of_contents','trivia_quiz','personality_quiz','poll','recipe'];
+        $validFormats = ['article','sorted_list','table_of_contents','trivia_quiz','personality_quiz','poll'];
         if (!in_array($postFormat, $validFormats)) $postFormat = 'article';
 
-        if ($postFormat === 'recipe') {
-            $recipeCategories = RecipeCategory::active()->get();
-            $customFields = CustomField::activeFor('recipe')->where('show_in_registration', true)->values();
-            return view('dashboard.create-recipe', compact('categories', 'allTags', 'recipeCategories', 'customFields'));
-        }
         if ($postFormat === 'poll') {
             return view('dashboard.create-poll', compact('categories', 'allTags'));
         }
@@ -117,8 +108,6 @@ class DashboardController extends Controller
 
     public function store(Request $request)
     {
-        $isRecipe = $request->input('post_format') === 'recipe';
-
         $rules = [
             'title'         => 'required|string|max:300',
             'excerpt'       => 'nullable|string|max:1000',
@@ -138,21 +127,6 @@ class DashboardController extends Controller
             'article_faq_q'   => 'nullable|array',
             'article_faq_a'   => 'nullable|array',
         ];
-
-        if ($isRecipe) {
-            $rules = array_merge($rules, [
-                'recipe_difficulty'        => 'nullable|in:easy,medium,hard',
-                'recipe_cuisine_type'      => 'nullable|string|max:100',
-                'recipe_meal_type'         => 'nullable|in:breakfast,lunch,dinner,snack,dessert,beverage',
-                'recipe_prep_time'         => 'nullable|string|max:50',
-                'recipe_cook_time'         => 'nullable|string|max:50',
-                'recipe_servings'          => 'nullable|string|max:50',
-                'recipe_ingredients'       => 'nullable|array|max:100',
-                'recipe_ingredients.*.amount' => 'nullable|string|max:100',
-                'recipe_ingredients.*.item'   => 'nullable|string|max:300',
-                'recipe_notes'             => 'nullable|string|max:2000',
-            ]);
-        }
 
         $data = $request->validate($rules);
 
@@ -201,41 +175,7 @@ class DashboardController extends Controller
             'article_faq'   => $articleFaq ?: null,
         ];
 
-        if ($isRecipe) {
-            $ingredients = array_values(array_filter(
-                $data['recipe_ingredients'] ?? [],
-                fn ($ing) => !empty($ing['amount']) || !empty($ing['item'])
-            ));
-
-            $postData = array_merge($postData, [
-                'recipe_difficulty'   => $data['recipe_difficulty'] ?? null,
-                'recipe_cuisine_type' => $data['recipe_cuisine_type'] ?? null,
-                'recipe_meal_type'    => $data['recipe_meal_type'] ?? null,
-                'recipe_prep_time'    => $data['recipe_prep_time'] ?? null,
-                'recipe_cook_time'    => $data['recipe_cook_time'] ?? null,
-                'recipe_servings'     => $data['recipe_servings'] ?? null,
-                'recipe_ingredients'  => $ingredients ?: null,
-                'recipe_notes'        => $data['recipe_notes'] ?? null,
-            ]);
-        }
-
-        // For a recipe, custom fields are checked before the post is created, so a bad
-        // value never leaves a half-created recipe behind.
-        $customFieldInput = $isRecipe ? $request->input('custom_fields', []) : [];
-        if ($isRecipe) {
-            $customFieldErrors = CustomFieldValues::validationErrors('recipe', $customFieldInput);
-            if ($customFieldErrors) {
-                throw ValidationException::withMessages($customFieldErrors);
-            }
-        }
-
-        $post = DB::transaction(function () use ($postData, $isRecipe, $customFieldInput) {
-            $post = Post::create($postData);
-            if ($isRecipe) {
-                CustomFieldValues::apply($post, 'recipe', $customFieldInput);
-            }
-            return $post;
-        });
+        $post = Post::create($postData);
         $this->syncTags($post, $data['tags'] ?? '');
 
         if ($post->category_id) {
@@ -261,8 +201,7 @@ class DashboardController extends Controller
             ]);
         }
 
-        $label = $isRecipe ? 'Recipe' : 'Article';
-        return redirect('/posts/mine')->with('success', "{$label} saved!");
+        return redirect('/posts/mine')->with('success', 'Article saved!');
     }
 
     /** Owners manage their own posts; admins may manage any post. */
@@ -289,18 +228,6 @@ class DashboardController extends Controller
             : ($post->body ?? '');
 
         $currentTags = $post->tags->pluck('name_en')->implode(', ');
-
-        if ($post->post_format === 'recipe') {
-            $recipeCategories = RecipeCategory::active()->get();
-
-            $saved = $post->customFieldValueMap();
-            $customFields = CustomField::activeFor('recipe')->map(function (CustomField $f) use ($saved) {
-                $f->value = $saved[$f->id] ?? null;
-                return $f;
-            });
-
-            return view('dashboard.edit-recipe', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags', 'recipeCategories', 'customFields'));
-        }
 
         return view('dashboard.edit', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags', 'canChangeTopic', 'topicRequirement'));
     }
@@ -334,16 +261,6 @@ class DashboardController extends Controller
             'sources'          => 'nullable|array',
             'sources.*.label'  => 'nullable|string|max:200',
             'sources.*.url'    => 'nullable|string|max:500',
-            'recipe_difficulty'        => 'nullable|in:easy,medium,hard',
-            'recipe_cuisine_type'      => 'nullable|string|max:100',
-            'recipe_meal_type'         => 'nullable|in:breakfast,lunch,dinner,snack,dessert,beverage',
-            'recipe_prep_time'         => 'nullable|string|max:50',
-            'recipe_cook_time'         => 'nullable|string|max:50',
-            'recipe_servings'          => 'nullable|string|max:50',
-            'recipe_ingredients'       => 'nullable|array|max:100',
-            'recipe_ingredients.*.amount' => 'nullable|string|max:100',
-            'recipe_ingredients.*.item'   => 'nullable|string|max:300',
-            'recipe_notes'             => 'nullable|string|max:2000',
         ]);
 
         $previousTopicId = $post->category_id;
@@ -401,23 +318,7 @@ class DashboardController extends Controller
             'article_faq'    => $articleFaq ?: null,
             'sources'        => $sources ?: null,
             'published_at'   => ($data['status'] === 'published' && !$post->published_at) ? now() : $post->published_at,
-        ] + ($post->post_format === 'recipe' ? [
-            'recipe_difficulty'   => $data['recipe_difficulty'] ?? null,
-            'recipe_cuisine_type' => $data['recipe_cuisine_type'] ?? null,
-            'recipe_meal_type'    => $data['recipe_meal_type'] ?? null,
-            'recipe_prep_time'    => $data['recipe_prep_time'] ?? null,
-            'recipe_cook_time'    => $data['recipe_cook_time'] ?? null,
-            'recipe_servings'     => $data['recipe_servings'] ?? null,
-            'recipe_ingredients'  => array_values(array_filter(
-                $data['recipe_ingredients'] ?? [],
-                fn ($ing) => !empty($ing['amount']) || !empty($ing['item'])
-            )) ?: null,
-            'recipe_notes'        => $data['recipe_notes'] ?? null,
-        ] : []));
-
-        if ($post->post_format === 'recipe') {
-            CustomFieldValues::save($post, 'recipe', $request->input('custom_fields', []));
-        }
+        ]);
 
         $this->syncTags($post, $data['tags'] ?? '');
 

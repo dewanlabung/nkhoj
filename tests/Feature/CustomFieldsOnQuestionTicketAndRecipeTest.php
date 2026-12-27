@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domains\Admin\Models\CustomField;
 use App\Domains\QnA\Models\Question as RealQuestion;
+use App\Domains\Recipes\Models\Recipe;
 use App\Domains\Support\Models\SupportTicket as RealSupportTicket;
 use App\Models\Blog\Category;
 use App\Models\Blog\Post;
@@ -115,7 +116,7 @@ class CustomFieldsOnQuestionTicketAndRecipeTest extends TestCase
         $this->assertSame(0, RealSupportTicket::where('subject', 'No order number given')->count());
     }
 
-    // ── Recipe (a Post with post_format=recipe) ──────────────────────────────
+    // ── Recipe (its own module, App\Domains\Recipes\Models\Recipe) ───────────
 
     public function test_recipe_creation_shows_and_saves_registration_custom_fields(): void
     {
@@ -123,21 +124,19 @@ class CustomFieldsOnQuestionTicketAndRecipeTest extends TestCase
             'field_for' => 'recipe', 'label' => 'Spice level', 'type' => 'text', 'length' => 30,
             'show_in_registration' => true, 'show_in_profile' => true, 'is_active' => true,
         ]);
-        $category = Category::create(['slug' => 'recipe-test', 'name_en' => 'Recipe test', 'is_active' => true]);
         $this->actingAs($this->user());
 
-        $this->get('/posts/create?format=recipe')->assertOk()->assertSee('Spice level');
+        $this->get('/recipe/create')->assertOk()->assertSee('Spice level');
 
-        $this->post('/posts', [
-            'title' => 'Spicy Momo', 'category_id' => $category->id, 'post_format' => 'recipe',
-            'status' => 'published',
+        $this->post('/recipe', [
+            'title' => 'Spicy Momo', 'body' => '1. Cook it hot.',
             'custom_fields' => [$field->id => 'Hot'],
         ])->assertRedirect();
 
-        $post = Post::where('title', 'Spicy Momo')->firstOrFail();
-        $this->assertSame('Hot', $post->customFieldValueMap()[$field->id]);
+        $recipe = Recipe::where('title', 'Spicy Momo')->firstOrFail();
+        $this->assertSame('Hot', $recipe->customFieldValueMap()[$field->id]);
 
-        $this->get("/posts/{$post->slug}")->assertOk()->assertSee('Hot');
+        $this->get("/recipe/{$recipe->slug}")->assertOk()->assertSee('Hot');
     }
 
     public function test_recipe_creation_rolls_back_when_a_mandatory_custom_field_is_missing(): void
@@ -146,15 +145,13 @@ class CustomFieldsOnQuestionTicketAndRecipeTest extends TestCase
             'field_for' => 'recipe', 'label' => 'Spice level', 'type' => 'text', 'length' => 30,
             'show_in_registration' => true, 'is_mandatory' => true, 'is_active' => true,
         ]);
-        $category = Category::create(['slug' => 'recipe-test-2', 'name_en' => 'Recipe test 2', 'is_active' => true]);
         $this->actingAs($this->user());
 
-        $this->post('/posts', [
-            'title' => 'No Spice Level Given', 'category_id' => $category->id, 'post_format' => 'recipe',
-            'status' => 'published',
+        $this->post('/recipe', [
+            'title' => 'No Spice Level Given', 'body' => '1. Cook it.',
         ])->assertSessionHasErrors("custom_fields.{$field->id}");
 
-        $this->assertSame(0, Post::where('title', 'No Spice Level Given')->count());
+        $this->assertSame(0, Recipe::where('title', 'No Spice Level Given')->count());
     }
 
     public function test_an_ordinary_article_post_is_unaffected_by_recipe_custom_fields(): void

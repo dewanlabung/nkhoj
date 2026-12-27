@@ -60,6 +60,15 @@
             <a href="?tab=questions" class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg transition-colors {{ $activeTab === 'questions' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
                 Questions ({{ $questions->total() }})
             </a>
+            <a href="?tab=events" class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg transition-colors {{ $activeTab === 'events' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
+                Events ({{ $events->total() }})
+            </a>
+            <a href="?tab=reels" class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg transition-colors {{ $activeTab === 'reels' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
+                Reels ({{ $reels->total() }})
+            </a>
+            <a href="?tab=recipes" class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg transition-colors {{ $activeTab === 'recipes' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
+                Recipes ({{ $recipes->total() }})
+            </a>
         </div>
 
         @if($activeTab === 'posts')
@@ -145,6 +154,67 @@
             @endforelse
         </div>
         <div class="mt-6">{{ $questions->appends(['tab' => 'questions'])->links() }}</div>
+        @endif
+
+        @if($activeTab === 'events')
+        <div class="space-y-4">
+            @forelse($events as $event)
+            <a href="/events/{{ $event->slug }}" class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow p-5 flex gap-4">
+                <div class="w-24 h-20 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden">
+                    @if($event->thumbnail_url)<img src="{{ $event->thumbnail_url }}" alt="" class="w-full h-full object-cover">@else📅@endif
+                </div>
+                <div class="flex-1 min-w-0">
+                    <h3 class="font-semibold text-gray-900 dark:text-white line-clamp-1 mb-1">{{ $event->title }}</h3>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 mb-2">{{ $event->description }}</p>
+                    <div class="flex items-center gap-2 text-xs text-gray-400">
+                        <span>{{ $event->starts_at?->format('M j, Y') }}</span>
+                        @if($event->going_count || $event->interested_count)<span>·</span><span>{{ $event->going_count + $event->interested_count }} interested</span>@endif
+                    </div>
+                </div>
+            </a>
+            @empty
+            <div class="text-center py-16 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700">
+                <p class="text-gray-400">No events in this topic yet.</p>
+            </div>
+            @endforelse
+        </div>
+        <div class="mt-6">{{ $events->appends(['tab' => 'events'])->links() }}</div>
+        @endif
+
+        @if($activeTab === 'reels')
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            @forelse($reels as $reel)
+            <a href="/reels#{{ $reel->id }}" class="block">
+                <div class="aspect-[9/16] rounded-xl bg-gray-900 flex items-center justify-center text-3xl overflow-hidden">
+                    @if($reel->thumbnail_url)<img src="{{ $reel->thumbnail_url }}" alt="" class="w-full h-full object-cover">@else🎬@endif
+                </div>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1.5 truncate">{{ $reel->title ?: $reel->description }}</p>
+            </a>
+            @empty
+            <div class="col-span-full text-center py-16 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700">
+                <p class="text-gray-400">No reels in this topic yet.</p>
+            </div>
+            @endforelse
+        </div>
+        <div class="mt-6">{{ $reels->appends(['tab' => 'reels'])->links() }}</div>
+        @endif
+
+        @if($activeTab === 'recipes')
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            @forelse($recipes as $recipe)
+            <a href="/recipe/{{ $recipe->slug }}" class="block">
+                <div class="aspect-square rounded-xl bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-2xl overflow-hidden">
+                    @if($recipe->thumbnail_url)<img src="{{ $recipe->thumbnail_url }}" alt="" class="w-full h-full object-cover">@else🍽️@endif
+                </div>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1.5 truncate">{{ $recipe->title }}</p>
+            </a>
+            @empty
+            <div class="col-span-full text-center py-16 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700">
+                <p class="text-gray-400">No recipes in this topic yet.</p>
+            </div>
+            @endforelse
+        </div>
+        <div class="mt-6">{{ $recipes->appends(['tab' => 'recipes'])->links() }}</div>
         @endif
     </div>
 

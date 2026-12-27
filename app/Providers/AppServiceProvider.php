@@ -55,6 +55,7 @@ class AppServiceProvider extends ServiceProvider
             'App\Models\Tag'               => \App\Models\Blog\Tag::class,
             'App\Models\Post'              => \App\Models\Blog\Post::class,
             'App\Models\Comment'           => \App\Models\Blog\Comment::class,
+            'App\Models\Recipe'            => \App\Domains\Recipes\Models\Recipe::class,
         ]);
 
         View::addNamespace('mail', resource_path('views/emails'));

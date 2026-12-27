@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Domains\Blog\Models;
+namespace App\Domains\Recipes\Models;
 
 use Illuminate\Database\Eloquent\Model;
 

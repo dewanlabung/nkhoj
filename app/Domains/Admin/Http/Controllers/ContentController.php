@@ -12,7 +12,8 @@ use App\Models\MediaContent\Poll;
 use App\Models\Blog\Post;
 use App\Models\QnA\Question;
 use App\Models\Blog\Tag;
-use App\Domains\Blog\Models\RecipeCategory;
+use App\Domains\Recipes\Models\Recipe;
+use App\Domains\Recipes\Models\RecipeCategory;
 use App\Domains\Events\Models\Event;
 use App\Domains\Events\Models\EventCategory;
 use Illuminate\Http\Request;
@@ -245,6 +246,41 @@ class ContentController extends BaseAdminController
         $this->requireAdmin();
         RecipeCategory::findOrFail($id)->delete();
         return back()->with('success', 'Recipe category deleted.');
+    }
+
+    // ── Recipes ────────────────────────────────────────────────
+
+    public function recipes(Request $request)
+    {
+        $this->requireAdmin();
+        $query = Recipe::with('user');
+        if ($request->filled('q')) $query->where('title', 'like', '%' . $request->q . '%');
+        return view('admin.recipes', [
+            'recipes' => $query->latest()->paginate(20)->withQueryString(),
+        ]);
+    }
+
+    public function toggleRecipePublished(int $id)
+    {
+        $this->requireAdmin();
+        $recipe = Recipe::findOrFail($id);
+        $recipe->update(['is_published' => !$recipe->is_published]);
+        return back()->with('success', $recipe->is_published ? 'Recipe published.' : 'Recipe unpublished.');
+    }
+
+    public function toggleRecipeFeatured(int $id)
+    {
+        $this->requireAdmin();
+        $recipe = Recipe::findOrFail($id);
+        $recipe->update(['is_featured' => !$recipe->is_featured]);
+        return back()->with('success', $recipe->is_featured ? 'Recipe featured.' : 'Recipe unfeatured.');
+    }
+
+    public function deleteRecipe(int $id)
+    {
+        $this->requireAdmin();
+        Recipe::findOrFail($id)->delete();
+        return back()->with('success', 'Recipe deleted.');
     }
 
     // ── Event Categories ─────────────────────────────────────────

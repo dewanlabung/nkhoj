@@ -42,7 +42,7 @@ class AdminSidebarModulesTest extends TestCase
     {
         $this->actingAs($this->admin());
 
-        foreach (['/admin/events', '/admin/posts?post_format=recipe', '/admin/questions', '/admin/recipe-categories', '/admin/event-categories'] as $url) {
+        foreach (['/admin/events', '/admin/recipes', '/admin/questions', '/admin/recipe-categories', '/admin/event-categories'] as $url) {
             $this->get($url)->assertOk();
         }
     }

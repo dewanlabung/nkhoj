@@ -41,30 +41,33 @@
         $__twitterHandle = ltrim($__s['social_twitter'] ?? '', 'https://x.com/https://twitter.com/@');
         $__jsonLd    = $__s['enable_jsonld'] ?? true;
     @endphp
-    <title>{{ $__fullTitle }}</title>
-    <link rel="canonical" href="{{ $__canonical }}">
-    <meta name="description" content="{{ $__desc }}">
+    {{-- $__fullTitle/$__pageTitle/$__desc/$__canonical/$__ogImage come from View::yieldContent(), which
+         already ran them through e() once (either from @section('name', $value)'s own escaping, or from
+         yieldContent's default-value escaping) -- a second {{ }} here would double-escape "&", "'", etc. --}}
+    <title>{!! $__fullTitle !!}</title>
+    <link rel="canonical" href="{!! $__canonical !!}">
+    <meta name="description" content="{!! $__desc !!}">
     @if($__keywords)
     <meta name="keywords" content="{{ $__keywords }}">
     @endif
     {{-- Open Graph --}}
     <meta property="og:site_name" content="{{ $siteName }}">
-    <meta property="og:title" content="{{ $__pageTitle }}">
-    <meta property="og:description" content="{{ $__desc }}">
-    <meta property="og:url" content="{{ $__canonical }}">
+    <meta property="og:title" content="{!! $__pageTitle !!}">
+    <meta property="og:description" content="{!! $__desc !!}">
+    <meta property="og:url" content="{!! $__canonical !!}">
     <meta property="og:type" content="@yield('og_type', 'website')">
     @if($__ogImage)
-    <meta property="og:image" content="{{ $__ogImage }}">
+    <meta property="og:image" content="{!! $__ogImage !!}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     @endif
     <meta property="og:locale" content="ne_NP">
     {{-- Twitter Card --}}
     <meta name="twitter:card" content="{{ $__ogImage ? 'summary_large_image' : 'summary' }}">
-    <meta name="twitter:title" content="{{ $__pageTitle }}">
-    <meta name="twitter:description" content="{{ $__desc }}">
+    <meta name="twitter:title" content="{!! $__pageTitle !!}">
+    <meta name="twitter:description" content="{!! $__desc !!}">
     @if($__ogImage)
-    <meta name="twitter:image" content="{{ $__ogImage }}">
+    <meta name="twitter:image" content="{!! $__ogImage !!}">
     @endif
     @if($__twitterHandle)
     <meta name="twitter:site" content="@{{ $__twitterHandle }}">

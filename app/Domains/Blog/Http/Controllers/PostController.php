@@ -4,7 +4,6 @@ namespace App\Domains\Blog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
-use App\Domains\Admin\Services\CustomFieldValues;
 use App\Domains\Blog\Models\ReactionType;
 use App\Models\Blog\Bookmark;
 use App\Models\Blog\Comment;
@@ -19,6 +18,11 @@ class PostController extends Controller
     public function show(string $slug)
     {
         $post = Post::with(['author', 'category', 'tags', 'series'])->published()->where('slug', $slug)->firstOrFail();
+
+        // Recipes moved to their own module; an old post-backed recipe now lives at /recipe/{slug}.
+        if ($post->post_format === 'recipe' && \App\Domains\Recipes\Models\Recipe::where('slug', $slug)->where('is_published', true)->exists()) {
+            return redirect("/recipe/{$slug}", 301);
+        }
 
         $post->increment('view_count');
         request()->attributes->set('page_cache_view', ['posts', $post->id]);
@@ -57,7 +61,7 @@ class PostController extends Controller
 
         $reactionCounts = $post->reactionCounts();
         $reactionTypes  = ReactionType::options();
-        $customFields   = $post->post_format === 'recipe' ? CustomFieldValues::forDisplay($post, 'recipe') : collect();
+        $customFields   = collect();
 
         $userReaction = null;
         $isBookmarked = false;

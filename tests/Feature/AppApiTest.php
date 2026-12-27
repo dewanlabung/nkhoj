@@ -166,7 +166,7 @@ class AppApiTest extends TestCase
 
         $this->postJson('/api/v1/recipes', ['title' => 'No Spice Level', 'difficulty' => 'easy'])
             ->assertStatus(422)->assertJsonValidationErrors("custom_fields.{$field->id}");
-        $this->assertSame(0, DB::table('posts')->where('title', 'No Spice Level')->count());
+        $this->assertSame(0, DB::table('recipes')->where('title', 'No Spice Level')->count());
     }
 
     public function test_support_ticket_api_create_list_show_and_reply(): void

@@ -9,8 +9,19 @@
         <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Share your event with the community</p>
     </div>
 
-    <form method="POST" action="/events" enctype="multipart/form-data" class="space-y-4">
+    <form method="POST" action="/events" enctype="multipart/form-data" class="space-y-4"
+          x-data="{
+              tags: [],
+              addTag(v) { v = v.trim(); if (v && !this.tags.includes(v)) this.tags.push(v); },
+              removeTag(v) { this.tags = this.tags.filter(t => t !== v); },
+              init() {
+                  const oldTags = @json(old('tags', '[]'));
+                  try { this.tags = JSON.parse(oldTags); } catch {}
+              }
+          }"
+          @submit="$refs.tagsHidden.value = tags.join(', ')">
         @csrf
+        <input type="hidden" name="tags" x-ref="tagsHidden" :value="tags.join(', ')">
 
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6 space-y-4">
             <div>
@@ -26,6 +37,24 @@
                 <textarea name="description" rows="4" maxlength="5000"
                           class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
                           placeholder="Tell people what your event is about…">{{ old('description') }}</textarea>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Tags</label>
+                <div class="flex flex-wrap gap-1.5 min-h-[42px] px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 cursor-text" @click="$refs.tagInput.focus()">
+                    <template x-for="tag in tags" :key="tag">
+                        <span class="flex items-center gap-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-700 rounded-full px-2.5 py-0.5 text-xs font-medium">
+                            <span x-text="tag"></span>
+                            <button type="button" @click="removeTag(tag)" class="hover:text-red-400 leading-none">×</button>
+                        </span>
+                    </template>
+                    <input x-ref="tagInput" type="text" placeholder="Add tag…"
+                        class="flex-1 min-w-[80px] text-sm outline-none bg-transparent dark:text-white placeholder-gray-400"
+                        @keydown.enter.prevent="addTag($event.target.value); $event.target.value = ''"
+                        @keydown.comma.prevent="addTag($event.target.value); $event.target.value = ''"
+                        @keydown.backspace="if (!$event.target.value) removeTag(tags[tags.length-1])">
+                </div>
+                <p class="text-xs text-gray-400 mt-1">Press Enter or comma to add.</p>
             </div>
 
             <div class="grid grid-cols-2 gap-4">
@@ -46,6 +75,20 @@
                         <option value="hybrid" {{ old('event_type') === 'hybrid' ? 'selected' : '' }}>Hybrid</option>
                     </select>
                 </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Topic <span class="text-xs font-normal text-gray-400">(optional — file this under a site-wide topic people follow)</span></label>
+                <select name="category_id" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                    <option value="">— No Topic —</option>
+                    @foreach($topics as $t)
+                    <option value="{{ $t->id }}" {{ old('category_id') == $t->id ? 'selected' : '' }}>{{ $t->icon }} {{ $t->name_en }}</option>
+                    @foreach($t->children as $sub)
+                    <option value="{{ $sub->id }}" {{ old('category_id') == $sub->id ? 'selected' : '' }}>&nbsp;&nbsp;↳ {{ $sub->icon }} {{ $sub->name_en }}</option>
+                    @endforeach
+                    @endforeach
+                </select>
+                @error('category_id')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
             </div>
 
             <div class="grid grid-cols-2 gap-4">

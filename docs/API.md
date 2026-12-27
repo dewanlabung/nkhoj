@@ -109,8 +109,8 @@ public index or show — only your own.
 `support_ticket` is the `field_for` value for custom fields on tickets. A bad or missing
 mandatory custom field value is rejected and the ticket is never created.
 
-Recipes have been stored as a `post` with `post_format=recipe` since 2026-12-26
-(the dedicated Recipe module was retired); the `/recipes*` JSON fields above are unchanged.
+Recipes are their own module again as of 2026-12-30 (they were briefly stored as a `post`
+with `post_format=recipe`); the `/recipes*` JSON fields above are unchanged either way.
 
 ## AI Spam Guard
 `GET spam-guard/status` (signed in) returns the caller's own moderation status —

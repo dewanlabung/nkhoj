@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 
 use App\Domains\Admin\Models\CustomField;
 use App\Domains\Admin\Services\CustomFieldValues;
+use App\Domains\Blog\Concerns\SyncsTags;
+use App\Domains\Blog\Models\Category as Topic;
 use App\Domains\Events\Models\EventCategory;
 use App\Models\MediaContent\Event;
 use App\Models\MediaContent\EventAttendee;
@@ -18,6 +20,7 @@ use Illuminate\Validation\ValidationException;
 class EventController extends Controller
 {
     use SavesOptimizedThumbnail;
+    use SyncsTags;
     public function index(Request $request)
     {
         $tab      = $request->query('tab', 'upcoming');
@@ -63,7 +66,7 @@ class EventController extends Controller
 
     public function show(string $slug)
     {
-        $event     = Event::where('slug', $slug)->where('is_published', true)->with('organizer')->firstOrFail();
+        $event     = Event::where('slug', $slug)->where('is_published', true)->with(['organizer', 'topic'])->firstOrFail();
         $isGoing   = auth()->check() && $event->isAttendingBy(auth()->user(), 'going');
         $interested = auth()->check() && $event->isAttendingBy(auth()->user(), 'interested');
         $related   = Event::where('is_published', true)
@@ -81,7 +84,24 @@ class EventController extends Controller
     {
         $categories = EventCategory::active()->get();
         $customFields = CustomField::activeFor('event')->where('show_in_registration', true)->values();
-        return view('events.create', compact('categories', 'customFields'));
+        $topics = Topic::roots()->enabled()->orderBy('sort_order')->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get()
+            ->filter(fn (Topic $t) => $t->canBePostedToBy(auth()->user()));
+        return view('events.create', compact('categories', 'customFields', 'topics'));
+    }
+
+    /** @throws ValidationException */
+    private function guardTopicChoice(int $topicId): void
+    {
+        $topic = Topic::find($topicId);
+        if (!$topic || !$topic->is_active) {
+            throw ValidationException::withMessages(['category_id' => 'Pick a topic that is open to new posts.']);
+        }
+        if (!$topic->canBePostedToBy(auth()->user())) {
+            throw ValidationException::withMessages(['category_id' => 'Only ' . lcfirst($topic->whoCanPostLabel()) . ' can post in ' . $topic->name_en . '.']);
+        }
+        if (!$topic->allowsPostType('event')) {
+            throw ValidationException::withMessages(['category_id' => $topic->name_en . ' doesn\'t accept events.']);
+        }
     }
 
     public function store(Request $request)
@@ -90,6 +110,7 @@ class EventController extends Controller
             'title'            => 'required|string|max:200',
             'description'      => 'nullable|string|max:5000',
             'category'         => 'nullable|string|max:100',
+            'category_id'      => 'nullable|exists:categories,id',
             'event_type'       => 'required|in:in-person,online,hybrid',
             'starts_at'        => 'required|date',
             'ends_at'          => 'nullable|date|after:starts_at',
@@ -99,7 +120,12 @@ class EventController extends Controller
             'registration_url' => 'nullable|url|max:500',
             'ticket_price'     => 'nullable|numeric|min:0',
             'thumbnail'        => 'nullable|image|max:4096',
+            'tags'             => 'nullable|string',
         ]);
+
+        if (!empty($data['category_id'])) {
+            $this->guardTopicChoice((int) $data['category_id']);
+        }
 
         // Custom fields are checked before the event is created, so a bad value never
         // leaves a half-created event behind.
@@ -126,6 +152,7 @@ class EventController extends Controller
                 'slug'             => $slug,
                 'description'      => $data['description'] ?? null,
                 'category'         => $data['category'] ?? null,
+                'category_id'      => $data['category_id'] ?? null,
                 'event_type'       => $data['event_type'],
                 'starts_at'        => $data['starts_at'],
                 'ends_at'          => $data['ends_at'] ?? null,
@@ -141,6 +168,8 @@ class EventController extends Controller
 
             return $event;
         });
+
+        $this->syncTagsOnto($event, $data['tags'] ?? '', (string) ($data['description'] ?? ''));
 
         return redirect("/events/{$event->slug}")->with('success', 'Event created!');
     }

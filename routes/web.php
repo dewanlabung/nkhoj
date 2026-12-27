@@ -291,6 +291,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/events/{id}/toggle-featured', [AdminContent::class, 'toggleEventFeatured']);
     Route::delete('/events/{id}',               [AdminContent::class, 'deleteEvent']);
 
+    // Recipes
+    Route::get('/recipes',                       [AdminContent::class, 'recipes']);
+    Route::post('/recipes/{id}/toggle-published',[AdminContent::class, 'toggleRecipePublished']);
+    Route::post('/recipes/{id}/toggle-featured', [AdminContent::class, 'toggleRecipeFeatured']);
+    Route::delete('/recipes/{id}',               [AdminContent::class, 'deleteRecipe']);
+
     // Comments
     Route::get('/comments',                  [AdminContent::class, 'comments']);
     Route::post('/comments/{id}/approve',    [AdminContent::class, 'approveComment']);
@@ -825,11 +831,16 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
 // Content reporting
 Route::middleware('auth')->post('/report', [\App\Http\Controllers\ContentReportController::class, 'store'])->middleware('throttle:10,1');
 
-// Recipes — Post rows with post_format=recipe; /recipe is just the discovery hub.
-Route::get('/recipe',             [\App\Http\Controllers\RecipeController::class, 'index']);
-Route::get('/recipe/create',      [\App\Http\Controllers\RecipeController::class, 'create'])->middleware('auth');
-Route::get('/recipe/{slug}',      [\App\Http\Controllers\RecipeController::class, 'show']);
-Route::post('/recipe/{id}/rate',  [\App\Http\Controllers\RecipeController::class, 'rate'])->whereNumber('id')->middleware('throttle:5,1')->middleware('auth');
+// Recipes community
+Route::get('/recipe',                  [\App\Domains\Recipes\Http\Controllers\RecipeController::class, 'index']);
+Route::get('/recipe/create',           [\App\Domains\Recipes\Http\Controllers\RecipeController::class, 'create'])->middleware('auth');
+Route::post('/recipe',                 [\App\Domains\Recipes\Http\Controllers\RecipeController::class, 'store'])->middleware('auth');
+Route::get('/recipe/{slug}',           [\App\Domains\Recipes\Http\Controllers\RecipeController::class, 'show']);
+Route::get('/recipe/{recipe}/edit',    [\App\Domains\Recipes\Http\Controllers\RecipeController::class, 'edit'])->whereNumber('recipe')->middleware('auth');
+Route::put('/recipe/{recipe}',         [\App\Domains\Recipes\Http\Controllers\RecipeController::class, 'update'])->whereNumber('recipe')->middleware('auth');
+Route::delete('/recipe/{recipe}',      [\App\Domains\Recipes\Http\Controllers\RecipeController::class, 'destroy'])->whereNumber('recipe')->middleware('auth');
+Route::post('/recipe/{recipe}/like',   [\App\Domains\Recipes\Http\Controllers\RecipeController::class, 'like'])->whereNumber('recipe')->middleware('throttle:30,1')->middleware('auth');
+Route::post('/recipe/{recipe}/rate',   [\App\Domains\Recipes\Http\Controllers\RecipeController::class, 'rate'])->whereNumber('recipe')->middleware('throttle:5,1')->middleware('auth');
 
 // Events community
 Route::get('/events',                    [\App\Http\Controllers\EventController::class, 'index']);

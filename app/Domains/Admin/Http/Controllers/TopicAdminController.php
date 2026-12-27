@@ -17,14 +17,15 @@ class TopicAdminController extends BaseAdminController
     use SavesOptimizedThumbnail;
 
     public const POST_TYPES = [
-        'article'            => 'Text',
-        'sorted_list'         => 'Links',
+        'article'            => 'Articles',
+        'sorted_list'        => 'Sorted Lists',
         'poll'               => 'Polls',
-        'recipe'             => 'Photos',
-        'event'              => 'Videos',
-        'trivia_quiz'        => 'Reels',
-        'personality_quiz'   => 'Audio',
-        'table_of_contents'  => 'Rich Text',
+        'recipe'             => 'Recipes',
+        'trivia_quiz'        => 'Trivia Quizzes',
+        'personality_quiz'   => 'Personality Quizzes',
+        'table_of_contents'  => 'Table of Contents',
+        'event'              => 'Events',
+        'reel'               => 'Reels',
     ];
 
     public function __construct(private TopicsService $topics) {}
