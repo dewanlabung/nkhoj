@@ -17,6 +17,8 @@ use App\Domains\Admin\Http\Controllers\DashboardController as AdminDashboard;
 use App\Domains\Admin\Http\Controllers\UserController as AdminUser;
 use App\Domains\Admin\Http\Controllers\ContentController as AdminContent;
 use App\Domains\Admin\Http\Controllers\SettingsController as AdminSettings;
+use App\Domains\Admin\Http\Controllers\ReactionAdminController;
+use App\Domains\Admin\Http\Controllers\CustomFieldAdminController;
 use App\Domains\Admin\Http\Controllers\MembershipAdminController as AdminMembership;
 use App\Domains\Admin\Http\Controllers\SupportController as AdminSupport;
 use App\Domains\Admin\Http\Controllers\LogsController as AdminLogs;
@@ -311,6 +313,20 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/recipe-categories/{id}/toggle',    [AdminContent::class, 'toggleRecipeCategory']);
     Route::delete('/recipe-categories/{id}',         [AdminContent::class, 'deleteRecipeCategory']);
 
+    // Reactions (Customization)
+    Route::get('/reactions',                 [ReactionAdminController::class, 'index']);
+    Route::post('/reactions',                [ReactionAdminController::class, 'store']);
+    Route::patch('/reactions/{id}',          [ReactionAdminController::class, 'update'])->whereNumber('id');
+    Route::post('/reactions/{id}/toggle',    [ReactionAdminController::class, 'toggle'])->whereNumber('id');
+    Route::delete('/reactions/{id}',         [ReactionAdminController::class, 'destroy'])->whereNumber('id');
+
+    // Custom Fields (Customization)
+    Route::get('/custom-fields',                 [CustomFieldAdminController::class, 'index']);
+    Route::post('/custom-fields',                [CustomFieldAdminController::class, 'store']);
+    Route::patch('/custom-fields/{id}',          [CustomFieldAdminController::class, 'update'])->whereNumber('id');
+    Route::post('/custom-fields/{id}/toggle',    [CustomFieldAdminController::class, 'toggle'])->whereNumber('id');
+    Route::delete('/custom-fields/{id}',         [CustomFieldAdminController::class, 'destroy'])->whereNumber('id');
+
     // Event Categories
     Route::get('/event-categories',                  [AdminContent::class, 'eventCategories']);
     Route::post('/event-categories',                 [AdminContent::class, 'storeEventCategory']);
@@ -594,6 +610,7 @@ Route::domain('account.' . parse_url(config('app.url'), PHP_URL_HOST))->middlewa
     Route::get('/',                  [AccountController::class, 'home']);
     Route::get('/personal-info',     [AccountController::class, 'personalInfo']);
     Route::patch('/personal-info',   [AccountController::class, 'updatePersonalInfo']);
+    Route::patch('/custom-fields',   [AccountController::class, 'updateCustomFields']);
     Route::post('/avatar',           [AccountController::class, 'updateAvatar']);
     Route::get('/security',          [AccountController::class, 'security']);
     Route::patch('/security/password', [AccountController::class, 'changePassword']);
@@ -607,6 +624,7 @@ Route::middleware(['auth'])->prefix('account')->group(function () {
     Route::get('/',                    [AccountController::class, 'home']);
     Route::get('/personal-info',       [AccountController::class, 'personalInfo']);
     Route::patch('/personal-info',     [AccountController::class, 'updatePersonalInfo']);
+    Route::patch('/custom-fields',     [AccountController::class, 'updateCustomFields']);
     Route::post('/avatar',             [AccountController::class, 'updateAvatar']);
     Route::get('/security',            [AccountController::class, 'security']);
     Route::patch('/security/password', [AccountController::class, 'changePassword']);

@@ -84,6 +84,55 @@
         </form>
     </div>
 
+    {{-- Custom fields (Admin > Customization > Custom Fields) --}}
+    @if($customFields->isNotEmpty())
+    <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
+        <h2 class="font-bold text-gray-900 dark:text-white mb-5">More About You</h2>
+        <form method="POST" action="/account/custom-fields" class="space-y-4">
+            @csrf @method('PATCH')
+            @foreach($customFields as $field)
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
+                    {{ $field->label }}@if($field->is_mandatory) <span class="text-red-500">*</span>@endif
+                </label>
+                @if($field->type === 'textarea')
+                <textarea name="custom_fields[{{ $field->id }}]" rows="3" maxlength="{{ $field->length }}" placeholder="{{ $field->label }}"
+                    @if($field->is_mandatory) required @endif
+                    class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none">{{ old("custom_fields.{$field->id}", $field->value) }}</textarea>
+                @elseif($field->type === 'select')
+                <select name="custom_fields[{{ $field->id }}]" @if($field->is_mandatory) required @endif
+                    class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="">— Not set —</option>
+                    @foreach($field->optionList() as $opt)
+                    <option value="{{ $opt }}" @selected(old("custom_fields.{$field->id}", $field->value) === $opt)>{{ $opt }}</option>
+                    @endforeach
+                </select>
+                @elseif($field->type === 'checkbox')
+                <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                    <input type="hidden" name="custom_fields[{{ $field->id }}]" value="">
+                    <input type="checkbox" name="custom_fields[{{ $field->id }}]" value="1" @checked(old("custom_fields.{$field->id}", $field->value)) class="rounded text-brand-500 focus:ring-brand-400">
+                    {{ $field->description ?: 'Yes' }}
+                </label>
+                @elseif($field->type === 'date')
+                <input type="date" name="custom_fields[{{ $field->id }}]" value="{{ old("custom_fields.{$field->id}", $field->value) }}" @if($field->is_mandatory) required @endif
+                    class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                @else
+                <input type="{{ $field->type === 'url' ? 'url' : 'text' }}" name="custom_fields[{{ $field->id }}]" value="{{ old("custom_fields.{$field->id}", $field->value) }}"
+                    maxlength="{{ $field->length }}" placeholder="{{ $field->label }}" @if($field->is_mandatory) required @endif
+                    class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                @endif
+                @if($field->description && $field->type !== 'checkbox')
+                <p class="text-xs text-gray-400 mt-1">{{ $field->description }}</p>
+                @endif
+            </div>
+            @endforeach
+            <div class="pt-2">
+                <button type="submit" class="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-xl">Save Changes</button>
+            </div>
+        </form>
+    </div>
+    @endif
+
     {{-- Email (read-only) --}}
     <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
         <h2 class="font-bold text-gray-900 dark:text-white mb-2">Email Address</h2>

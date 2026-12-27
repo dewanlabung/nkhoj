@@ -167,6 +167,17 @@ class User extends Authenticatable
             ->exists();
     }
 
+    public function customFieldValues()
+    {
+        return $this->morphMany(\App\Domains\Admin\Models\CustomFieldValue::class, 'valuable');
+    }
+
+    /** This user's saved custom field values, keyed by custom_field_id. */
+    public function customFieldValueMap(): array
+    {
+        return $this->customFieldValues()->pluck('value', 'custom_field_id')->all();
+    }
+
     public function nkhojNotifications()
     {
         return $this->hasMany(\App\Models\Notifications\Notification::class)->latest();

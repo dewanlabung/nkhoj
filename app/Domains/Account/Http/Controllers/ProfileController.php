@@ -3,6 +3,7 @@
 namespace App\Domains\Account\Http\Controllers;
 
 use App\Domains\Account\Services\FollowService;
+use App\Domains\Admin\Services\CustomFieldValues;
 use App\Http\Controllers\Controller;
 use App\Models\MediaContent\Story;
 use App\Models\MediaContent\StoryHighlight;
@@ -50,10 +51,12 @@ class ProfileController extends Controller
             ->sortByDesc('count')
             ->values();
 
+        $customFields = CustomFieldValues::forDisplay($user, 'user');
+
         return view('profile.show', compact(
             'user', 'posts', 'followerCount', 'followingCount', 'totalViews',
             'isFollowing', 'followerUsers', 'followingUsers', 'categoryBreakdown',
-            'activeStories', 'highlights'
+            'activeStories', 'highlights', 'customFields'
         ));
     }
 

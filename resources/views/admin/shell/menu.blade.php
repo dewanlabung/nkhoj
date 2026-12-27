@@ -19,6 +19,10 @@
             ['Roles & Permissions', 'key', '/admin/roles'],
             ['Badges', 'badge', [['All badges', '/admin/badges'], ['Requests', '/admin/badges/requests'], ['Members', '/admin/badges/members'], ['History', '/admin/badges/history'], ['Settings', '/admin/badges/settings']]],
         ],
+        'Customization' => [
+            ['Reactions', 'smile', '/admin/reactions'],
+            ['Custom Fields', 'puzzle', '/admin/custom-fields'],
+        ],
         'Modules' => [
             ['Posts', 'file', [['All posts', '/admin/posts'], ['Pending', '/admin/posts?status=draft'], ['Scheduled', '/admin/posts?status=scheduled'], ['Archived', '/admin/posts?status=archived'], ['Events', '/admin/events'], ['Event categories', '/admin/event-categories'], ['Recipes', '/admin/posts?post_format=recipe'], ['Recipe categories', '/admin/recipe-categories'], ['Questions', '/admin/questions']]],
             ['Topics', 'list', [['All topics', '/admin/topics'], ['No topic', '/admin/topics/no-topic'], ['Rules', '/admin/topics/rules'], ['Activity', '/admin/topics/activity'], ['Settings', '/admin/topics/settings'], ['How it works', '/admin/topics/how-it-works']]],
@@ -88,6 +92,8 @@
         'upload' => 'M12 16V4m0 0L8 8m4-4l4 4M4 17v3h16v-3',
         'clock' => 'M12 21a9 9 0 100-18 9 9 0 000 18zm0-14v5l3 2',
         'bug' => 'M9 9V7a3 3 0 016 0v2M8 9h8v6a4 4 0 01-8 0zM4 12h4m8 0h4M5 19l3-2m11 2l-3-2M5 6l3 3m11-3l-3 3',
+        'smile' => 'M12 21a9 9 0 100-18 9 9 0 000 18zM8 14s1.500 2 4 2 4-2 4-2M9 9h.01M15 9h.01',
+        'puzzle' => 'M12 3v3a2 2 0 002 2h1a2 2 0 012 2v2h-3a2 2 0 100 4h3v2a2 2 0 01-2 2h-2v-3a2 2 0 10-4 0v3H7a2 2 0 01-2-2v-2a2 2 0 100-4H3v-2a2 2 0 012-2h2V7a2 2 0 002-2h3z',
     ];
 
     // The one entry that best matches the current address is highlighted.

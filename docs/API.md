@@ -18,12 +18,33 @@ confirmation is required, `auth/register` returns `verification_required` and no
 ## Public reading
 `posts`, `posts/{slug}`, `categories`, `events`, `events/{slug}`, `recipes`, `recipes/{slug}`,
 `questions`, `questions/{slug}`, `pages`, `pages/{slug}`, `pages/{slug}/posts`,
-`stories`, `stories/{id}`, `hashtags`, `hashtags/{slug}`, `search`, `users/{username}`, `blog`
+`stories`, `stories/{id}`, `hashtags`, `hashtags/{slug}`, `search`, `users/{username}`, `blog`,
+`reaction-types`, `custom-fields`
 
 `GET blog` (optional `?topic={slug}`) is the Hamropatro-style blog hub shown at `/blog`
 on the website: one call returns `data.topics` (the tab bar), `data.active_topic`,
 `data.top_authors`, `data.popular_pages`, `data.trending_tags`, `data.top_stories`,
 `data.picks` and `data.latest` (paginated, same `meta` shape as other lists).
+
+## Reactions
+
+`GET reaction-types` lists the admin-managed reaction package (Admin > Customization >
+Reactions) people can leave on a post or a comment — `{key, label_en, label_ne, emoji}`,
+in display order, enabled ones only. Send the `key` as `emoji` to `POST react/{postId}`
+or `POST comments/{comment}/react` (unauthenticated web endpoints, not under `/api/v1`).
+
+## Custom Fields
+
+`GET custom-fields?for=user` (default `user`; also `page`, `event`) lists the admin-defined
+extra fields (Admin > Customization > Custom Fields) for that kind of thing — id, label,
+description, type (`text`, `textarea`, `select`, `multiselect`, `checkbox`, `date`, `url`),
+`options` (for select/multiselect), place, length, mandatory, and whether it belongs on a
+registration form or in search, so the app can build the right input.
+
+For your own user fields: `GET me/custom-fields` returns the same, each with your saved
+`value`. `PUT me/custom-fields` (`fields`: `{field_id: value}`) saves them — needs a
+"write" token, limited to 20 a minute; a mandatory field left empty, or a value over its
+length or not one of its options, is rejected with the usual `{message, errors}` shape.
 
 ## Your own content (signed in)
 For `posts`, `events`, `recipes`, `questions`, `pages`, `stories`:

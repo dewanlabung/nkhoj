@@ -4,6 +4,7 @@ namespace App\Domains\Blog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
+use App\Domains\Blog\Models\ReactionType;
 use App\Models\Blog\Bookmark;
 use App\Models\Blog\Comment;
 use App\Models\LoggingAnalytics\DailyAnalytic;
@@ -54,6 +55,7 @@ class PostController extends Controller
             ->get();
 
         $reactionCounts = $post->reactionCounts();
+        $reactionTypes  = ReactionType::options();
 
         $userReaction = null;
         $isBookmarked = false;
@@ -97,7 +99,7 @@ class PostController extends Controller
             $widgetData['settings'] = File::exists($path) ? (json_decode(File::get($path), true) ?? []) : [];
         }
 
-        return view('posts.show', compact('post', 'related', 'tagRecommended', 'comments', 'reactionCounts', 'userReaction', 'isBookmarked', 'sidebarWidgets', 'widgetData'));
+        return view('posts.show', compact('post', 'related', 'tagRecommended', 'comments', 'reactionCounts', 'reactionTypes', 'userReaction', 'isBookmarked', 'sidebarWidgets', 'widgetData'));
     }
 
     public function share(string $slug)

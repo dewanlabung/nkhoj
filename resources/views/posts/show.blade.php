@@ -313,14 +313,8 @@
                         reactions: {{ json_encode($reactionCounts) }},
                         active: '{{ $userReaction ?? '' }}',
                         loading: false,
-                        emojis: [
-                            { key: 'heart',    icon: '❤️',  label: 'मन पर्यो' },
-                            { key: 'laugh',    icon: '😄',  label: 'हाँसो' },
-                            { key: 'wow',      icon: '😮',  label: 'अचम्म' },
-                            { key: 'sad',      icon: '😢',  label: 'दुःख' },
-                            { key: 'angry',    icon: '😡',  label: 'रिस' },
-                            { key: 'amazing',  icon: '🤩',  label: 'उत्कृष्ट' },
-                        ],
+                        {{-- The reaction package is admin-managed: Admin > Customization > Reactions --}}
+                        emojis: {{ json_encode($reactionTypes->map(fn ($r) => ['key' => $r->key, 'icon' => $r->emoji, 'label' => $r->label_ne ?: $r->label_en]), JSON_UNESCAPED_UNICODE) }},
                         react(key) {
                             if (this.loading) return;
                             this.loading = true;
@@ -517,17 +511,18 @@
                         {{-- Emoji reactions + reply button --}}
                         <div class="mt-1 flex items-center gap-1 px-2 flex-wrap"
                              x-data="{ counts: {{ json_encode($comment->reactionCounts()) }}, open: false }">
-                            @foreach(['👍','❤️','😂','😮','😢','😡'] as $emoji)
+                            {{-- The reaction package is admin-managed: Admin > Customization > Reactions --}}
+                            @foreach($reactionTypes as $rt)
                             <button @click="
                                 fetch('/comments/{{ $comment->id }}/react', {
                                     method: 'POST',
                                     headers: {'Content-Type':'application/json','X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content},
-                                    body: JSON.stringify({emoji: '{{ $emoji }}'})
+                                    body: JSON.stringify({emoji: '{{ $rt->key }}'})
                                 }).then(r=>r.json()).then(d=>{ counts = d.counts; })
                             " class="inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-full hover:bg-gray-100 transition-colors"
-                            :class="counts['{{ $emoji }}'] ? 'bg-gray-100' : ''">
-                                <span>{{ $emoji }}</span>
-                                <span x-show="counts['{{ $emoji }}']" x-text="counts['{{ $emoji }}']" class="text-gray-500 font-medium"></span>
+                            :class="counts['{{ $rt->key }}'] ? 'bg-gray-100' : ''" title="{{ $rt->label_en }}">
+                                <span>{{ $rt->emoji }}</span>
+                                <span x-show="counts['{{ $rt->key }}']" x-text="counts['{{ $rt->key }}']" class="text-gray-500 font-medium"></span>
                             </button>
                             @endforeach
                             <span class="mx-1 text-gray-200">|</span>

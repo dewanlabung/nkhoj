@@ -4,6 +4,7 @@ namespace App\Domains\Blog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
+use App\Domains\Blog\Models\ReactionType;
 use App\Models\Blog\Post;
 use App\Models\Blog\Reaction;
 use Illuminate\Http\Request;
@@ -12,9 +13,9 @@ class ReactionController extends Controller
 {
     public function store(Request $request, int $postId)
     {
-        $post  = Post::published()->findOrFail($postId);
-        $emoji = in_array($request->emoji, ['heart','laugh','wow','sad','angry','amazing'])
-               ? $request->emoji : 'heart';
+        $post = Post::published()->findOrFail($postId);
+        $keys = ReactionType::activeKeys();
+        $emoji = in_array($request->emoji, $keys, true) ? $request->emoji : ($keys[0] ?? 'heart');
 
         if (auth()->check()) {
             $existing = Reaction::where('post_id', $postId)->where('user_id', auth()->id())->first();
