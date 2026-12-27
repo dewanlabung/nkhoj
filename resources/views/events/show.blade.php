@@ -117,6 +117,18 @@
             </div>
             @endif
 
+            {{-- Custom fields (Admin > Customization > Custom Fields) --}}
+            @if($customFields->isNotEmpty())
+            <div class="grid grid-cols-2 gap-3 text-sm mb-6">
+                @foreach($customFields as $field)
+                <div class="bg-gray-50 dark:bg-gray-700/40 rounded-xl p-3">
+                    <p class="text-xs font-semibold text-gray-400 mb-1">{{ $field->label }}</p>
+                    <p class="font-bold text-gray-900 dark:text-white text-sm">{{ $field->type === 'multiselect' ? str_replace(',', ', ', $field->value) : $field->value }}</p>
+                </div>
+                @endforeach
+            </div>
+            @endif
+
             {{-- Organizer + external link --}}
             <div class="flex items-center justify-between flex-wrap gap-4 pt-6 border-t border-gray-100 dark:border-gray-700">
                 <div class="flex items-center gap-3">

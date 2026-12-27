@@ -99,6 +99,17 @@
             </div>
         </div>
 
+        @if($customFields->isNotEmpty())
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6 space-y-4">
+            @foreach($customFields as $field)
+            @include('partials.custom-field-input', [
+                'field' => $field,
+                'inputClass' => 'w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400',
+            ])
+            @endforeach
+        </div>
+        @endif
+
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
             <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Event Banner / Thumbnail</label>
             <input type="file" name="thumbnail" accept="image/*"

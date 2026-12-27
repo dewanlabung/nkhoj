@@ -61,6 +61,13 @@
                         class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
                         placeholder="Repeat password">
                 </div>
+                @foreach($customFields as $field)
+                @include('partials.custom-field-input', [
+                    'field' => $field,
+                    'inputClass' => 'w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent',
+                ])
+                @error("custom_fields.{$field->id}")<p class="mt-1 text-xs text-red-500">{{ $message }}</p>@enderror
+                @endforeach
                 <button type="submit" class="w-full py-3 bg-brand-500 hover:bg-brand-600 text-white font-semibold rounded-xl transition-colors mt-2">
                     Create Account
                 </button>

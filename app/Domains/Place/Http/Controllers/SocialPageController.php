@@ -2,6 +2,8 @@
 
 namespace App\Domains\Place\Http\Controllers;
 
+use App\Domains\Admin\Models\CustomField;
+use App\Domains\Admin\Services\CustomFieldValues;
 use App\Support\PageSettings;
 use App\Http\Controllers\Controller;
 
@@ -292,11 +294,13 @@ class SocialPageController extends Controller
         // Is user blocked?
         $isBlocked = $user ? PageBlock::where('social_page_id', $page->id)->where('blocked_user_id', $user->id)->exists() : false;
 
+        $customFields = CustomFieldValues::forDisplay($page, 'page');
+
         return view('social-pages.show', compact(
             'page', 'isOwner', 'isManager', 'userRole', 'isFollowing', 'isSaved',
             'posts', 'reviews', 'userReview', 'events', 'isOpen', 'pinnedPost',
             'photos', 'qnaItems', 'products', 'userVoteMap',
-            'activeStories', 'notifPrefs', 'isBlocked'
+            'activeStories', 'notifPrefs', 'isBlocked', 'customFields'
         ));
     }
 
@@ -870,7 +874,14 @@ class SocialPageController extends Controller
         $isOwner = $page->isOwnedBy(auth()->user());
         $userRole = $page->roleFor(auth()->user());
         $categories = PageCategory::active()->pluck('name')->toArray() ?: SocialPage::CATEGORIES;
-        return view('social-pages.settings', compact('page', 'categories', 'isOwner', 'userRole'));
+
+        $saved = $page->customFieldValueMap();
+        $customFields = CustomField::activeFor('page')->map(function (CustomField $f) use ($saved) {
+            $f->value = $saved[$f->id] ?? null;
+            return $f;
+        });
+
+        return view('social-pages.settings', compact('page', 'categories', 'isOwner', 'userRole', 'customFields'));
     }
 
     public function updateSettings(Request $request, string $slug)
@@ -958,7 +969,7 @@ class SocialPageController extends Controller
             'messages_enabled'    => $request->boolean('messages_enabled', (bool) ($page->messages_enabled ?? true)),
             'allow_tagging'       => $request->boolean('allow_tagging', true),
             'social_links'        => array_filter($data['social_links'] ?? []),
-            'username'            => $data['username'] ? strtolower(trim($data['username'])) : $page->username,
+            'username'            => ($data['username'] ?? null) ? strtolower(trim($data['username'])) : $page->username,
         ];
         if (\Illuminate\Support\Facades\Schema::hasColumn('social_pages', 'allow_recommendations')) {
             $updateData['allow_recommendations'] = $request->boolean('allow_recommendations', true);
@@ -967,6 +978,8 @@ class SocialPageController extends Controller
             $updateData['posts_privacy_default'] = $data['posts_privacy_default'] ?? 'public';
         }
         $page->update($updateData);
+        CustomFieldValues::save($page, 'page', $request->input('custom_fields', []));
+
         PageActivityLog::record($page->id, 'update_settings', 'Page settings updated.');
 
         return back()->with('success', 'Page settings updated!');

@@ -46,6 +46,12 @@ For your own user fields: `GET me/custom-fields` returns the same, each with you
 "write" token, limited to 20 a minute; a mandatory field left empty, or a value over its
 length or not one of its options, is rejected with the usual `{message, errors}` shape.
 
+Page and event custom fields are saved on the website (page settings, event creation,
+and the registration form all show fields marked "Show in Registration"/"Show on Profile"
+the same way the account page does for users), but a page's or event's own *saved* values
+aren't in the app API yet — only the field definitions (`GET custom-fields?for=page|event`)
+are. `GET pages/{slug}` / `GET events/{slug}` don't include them today.
+
 ## Your own content (signed in)
 For `posts`, `events`, `recipes`, `questions`, `pages`, `stories`:
 

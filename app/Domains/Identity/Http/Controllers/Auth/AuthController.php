@@ -2,6 +2,8 @@
 
 namespace App\Domains\Identity\Http\Controllers\Auth;
 
+use App\Domains\Admin\Models\CustomField;
+use App\Domains\Admin\Services\CustomFieldValues;
 use App\Domains\Identity\Services\RegistrationService;
 use App\Domains\Identity\Services\SignInRecorder;
 use App\Domains\Identity\Services\SignInRules;
@@ -11,6 +13,8 @@ use App\Models\UserEngagement\User;
 use App\Services\SiteSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
@@ -85,7 +89,8 @@ class AuthController extends Controller
         if ($this->authSettings()['disable_registration'] ?? false) {
             abort(403, 'Registration is currently disabled.');
         }
-        return view('auth.register');
+        $customFields = CustomField::activeFor('user')->where('show_in_registration', true)->values();
+        return view('auth.register', compact('customFields'));
     }
 
     public function register(Request $request)
@@ -107,8 +112,17 @@ class AuthController extends Controller
             'country_code' => ['required', \Illuminate\Validation\Rule::in(array_keys(config('countries')))],
         ], ['country_code.required' => 'Please select your country.']);
 
+        // Custom fields are checked before the account is created, so a bad value
+        // never leaves a half-registered account (or a sent verification email) behind.
+        $customFieldInput = $request->input('custom_fields', []);
+        $customFieldErrors = CustomFieldValues::validationErrors('user', $customFieldInput);
+        if ($customFieldErrors) {
+            throw ValidationException::withMessages($customFieldErrors);
+        }
+
         $requireConfirm = $auth['require_email_confirmation'] ?? false;
         $user = $this->registration->register($data, $requireConfirm);
+        CustomFieldValues::apply($user, 'user', $customFieldInput);
 
         if ($requireConfirm) {
             session(['pending_verification_user_id' => $user->id]);
