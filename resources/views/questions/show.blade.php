@@ -159,7 +159,7 @@
 
                     @if($question->featured_image)
                     <div class="mb-4 rounded-xl overflow-hidden">
-                        <img src="{{ asset('storage/'.$question->featured_image) }}" alt="{{ $question->title }}" class="w-full max-h-72 object-cover">
+                        <img src="{{ $question->featured_image }}" alt="{{ $question->title }}" class="w-full max-h-72 object-cover">
                     </div>
                     @endif
 
