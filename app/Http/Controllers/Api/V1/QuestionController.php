@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domains\Admin\Models\CustomField;
+use App\Domains\Admin\Services\CustomFieldValues;
 use App\Models\QnA\Answer;
 use App\Models\QnA\Question;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class QuestionController extends ContentController
 {
@@ -30,6 +33,7 @@ class QuestionController extends ContentController
                 'author' => $a->is_anonymous ? null : $a->user?->name,
                 'created_at' => $a->created_at,
             ]),
+            'custom_fields' => $this->customFieldsFor($question, false),
         ]);
     }
 
@@ -43,7 +47,7 @@ class QuestionController extends ContentController
         $question = Question::findOrFail($id);
         $this->own($question);
 
-        return $this->one($question);
+        return $this->one($question->toArray() + ['custom_fields' => $this->customFieldsFor($question, true)]);
     }
 
     public function store(Request $request)
@@ -51,11 +55,22 @@ class QuestionController extends ContentController
         $data = $this->check($request, true);
         $user = $request->user();
 
-        $question = Question::create($data + [
-            'user_id' => $user->id,
-            'slug'    => $this->slug('questions', $data['title'], 'question'),
-            'status'  => 'open',
-        ]);
+        $customFieldInput = $request->input('custom_fields', []);
+        $errors = CustomFieldValues::validationErrors('question', $customFieldInput);
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $question = DB::transaction(function () use ($data, $user, $customFieldInput) {
+            $question = Question::create($data + [
+                'user_id' => $user->id,
+                'slug'    => $this->slug('questions', $data['title'], 'question'),
+                'status'  => 'open',
+            ]);
+            CustomFieldValues::apply($question, 'question', $customFieldInput);
+
+            return $question;
+        });
         DB::table('question_follows')->insertOrIgnore(['question_id' => $question->id, 'user_id' => $user->id, 'created_at' => now()]);
         $user->increment('reputation', 2);
 
@@ -74,6 +89,10 @@ class QuestionController extends ContentController
             'created_at' => now(),
         ]);
         $question->update($data + ['edited_at' => now()]);
+
+        if ($request->has('custom_fields')) {
+            CustomFieldValues::save($question, 'question', $request->input('custom_fields', []));
+        }
 
         return $this->one($question->only('id', 'slug'));
     }
@@ -141,6 +160,26 @@ class QuestionController extends ContentController
             'author' => $q->is_anonymous ? null : $q->user?->name,
             'answers_count' => (int) $q->answers_count, 'created_at' => $q->created_at,
         ];
+    }
+
+    /**
+     * $editable true returns every active field with its definition, for an edit screen;
+     * false returns only the ones marked "Show on Profile" that have a value, for display.
+     */
+    private function customFieldsFor(Question $question, bool $editable): array
+    {
+        if (!$editable) {
+            return CustomFieldValues::forDisplay($question, 'question')
+                ->map(fn (CustomField $f) => ['id' => $f->id, 'label' => $f->label, 'value' => $f->value])
+                ->all();
+        }
+
+        $saved = $question->customFieldValueMap();
+
+        return CustomField::activeFor('question')->map(fn (CustomField $f) => [
+            'id' => $f->id, 'label' => $f->label, 'type' => $f->type, 'options' => $f->optionList(),
+            'is_mandatory' => $f->is_mandatory, 'value' => $saved[$f->id] ?? null,
+        ])->all();
     }
 
     private function check(Request $request, bool $new): array

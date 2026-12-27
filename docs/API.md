@@ -35,16 +35,23 @@ or `POST comments/{comment}/react` (unauthenticated web endpoints, not under `/a
 
 ## Custom Fields
 
-`GET custom-fields?for=user` (default `user`; also `page`, `event`) lists the admin-defined
-extra fields (Admin > Customization > Custom Fields) for that kind of thing — id, label,
-description, type (`text`, `textarea`, `select`, `multiselect`, `checkbox`, `date`, `url`),
-`options` (for select/multiselect), place, length, mandatory, and whether it belongs on a
-registration form or in search, so the app can build the right input.
+`GET custom-fields?for=user` (default `user`; also `page`, `event`, `question`, `recipe`,
+`support_ticket`) lists the admin-defined extra fields (Admin > Customization > Custom
+Fields) for that kind of thing — id, label, description, type (`text`, `textarea`,
+`select`, `multiselect`, `checkbox`, `date`, `url`), `options` (for select/multiselect),
+place, length, mandatory, and whether it belongs on a registration form or in search, so
+the app can build the right input.
 
 For your own user fields: `GET me/custom-fields` returns the same, each with your saved
 `value`. `PUT me/custom-fields` (`fields`: `{field_id: value}`) saves them — needs a
 "write" token, limited to 20 a minute; a mandatory field left empty, or a value over its
 length or not one of its options, is rejected with the usual `{message, errors}` shape.
+
+Questions, recipes and support tickets carry their own saved custom field values too, sent
+and accepted as `custom_fields` (`{field_id: value}`) wherever that type is created, updated,
+or read — see "Your own content" and "Support tickets" below. A bad value (a mandatory
+field left empty, too long, or not one of a select's options) is rejected the same way as
+`PUT me/custom-fields`, and for creation the item is never saved at all when that happens.
 
 Page and event custom fields are saved on the website (page settings, event creation,
 and the registration form all show fields marked "Show in Registration"/"Show on Profile"
@@ -77,9 +84,30 @@ To upload a new photo while editing, send the same fields as multipart `POST {ty
 `GET pages` also takes `sort` (`popular`, `newest`, `rating`, `name`) and `country` (two-letter code).
 | stories | media (file) or post_id | caption (the only field that can be edited) |
 
+`recipes` and `questions` also take `custom_fields` (`{field_id: value}`) on create and
+update, and `GET questions/{slug}`, `GET recipes/{slug}`, `GET me/questions/{id}` and
+`GET me/recipes/{id}` include a `custom_fields` array — `{id, label, value}` on the public
+`show` (only fields marked "Show on Profile" with a value), `{id, label, type, options,
+is_mandatory, value}` on `me/.../{id}` (every active field, for an edit screen).
+
 Also: `POST questions/{id}/answers` (`content`, `is_anonymous`), `PATCH|DELETE answers/{id}`,
 `POST pages/{id}/posts` (`body`, `image`, `video_url`), `DELETE page-posts/{id}`,
 `GET hashtags-feed`, `POST hashtags/{id}/follow`.
+
+## Support tickets
+
+Tickets are private to their requester (and to staff on the website), so there is no
+public index or show — only your own.
+
+| Call | Does |
+|---|---|
+| `GET me/tickets` (`?status=`) | your tickets, newest first |
+| `GET me/tickets/{id}` | one ticket, its replies, and its `custom_fields` (every active field, for an edit screen) |
+| `POST tickets` (`subject`, `body`, `priority?`, `custom_fields?`) | open a ticket — limited to 10 a minute |
+| `POST tickets/{id}/replies` (`body`) | add your own reply — limited to 20 a minute |
+
+`support_ticket` is the `field_for` value for custom fields on tickets. A bad or missing
+mandatory custom field value is rejected and the ticket is never created.
 
 Recipes have been stored as a `post` with `post_format=recipe` since 2026-12-26
 (the dedicated Recipe module was retired); the `/recipes*` JSON fields above are unchanged.

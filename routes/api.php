@@ -94,6 +94,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::put('/me/newsletter', [V1\NewsletterController::class, 'update'])->withoutMiddleware($writer)->middleware('throttle:20,1,newsletter-pref');
             Route::get('/me/custom-fields', [V1\CustomFieldController::class, 'mine'])->withoutMiddleware($writer);
             Route::put('/me/custom-fields', [V1\CustomFieldController::class, 'updateMine'])->middleware('throttle:20,1,custom-fields');
+            Route::get('/me/tickets', [V1\SupportTicketController::class, 'mine'])->withoutMiddleware($writer);
+            Route::get('/me/tickets/{id}', [V1\SupportTicketController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
+            Route::post('/tickets', [V1\SupportTicketController::class, 'store'])->middleware('throttle:10,1,ticket');
+            Route::post('/tickets/{id}/replies', [V1\SupportTicketController::class, 'reply'])->whereNumber('id')->middleware('throttle:20,1,ticket-reply');
             Route::get('/me/pages', [V1\PageController::class, 'mine'])->withoutMiddleware($writer);
             Route::get('/me/page-conversations', [V1\PageMessageController::class, 'mine'])->withoutMiddleware($writer);
             Route::get('/pages/{id}/conversation', [V1\PageMessageController::class, 'thread'])->withoutMiddleware($writer)->whereNumber('id');
