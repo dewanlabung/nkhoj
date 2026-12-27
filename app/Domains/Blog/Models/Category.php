@@ -86,6 +86,16 @@ class Category extends Model
         return $this->hasMany(\App\Models\QnA\Question::class);
     }
 
+    public function events()
+    {
+        return $this->hasMany(\App\Domains\Events\Models\Event::class);
+    }
+
+    public function reels()
+    {
+        return $this->hasMany(\App\Models\MediaContent\Reel::class);
+    }
+
     public function parent()
     {
         return $this->belongsTo(Category::class, 'parent_id');

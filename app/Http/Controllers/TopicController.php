@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Domains\Blog\Models\Category as Topic;
 use App\Domains\Blog\Models\Post;
+use App\Domains\Events\Models\Event;
+use App\Models\MediaContent\Reel;
 use App\Services\Topics as TopicsService;
 use Illuminate\Http\Request;
 
@@ -57,6 +59,12 @@ class TopicController extends Controller
             ->with('user')->where('status', '!=', 'pending')->withCount('answers')
             ->latest()->paginate(10, ['*'], 'qpage');
 
+        $events = Event::whereIn('category_id', $ids)->where('is_published', true)
+            ->orderByDesc('starts_at')->paginate(10, ['*'], 'epage');
+
+        $reels = Reel::whereIn('category_id', $ids)->where('is_published', true)
+            ->latest()->paginate(10, ['*'], 'rpage');
+
         $members = $base()->selectRaw('author_id, count(*) as total')->groupBy('author_id')
             ->orderByDesc('total')->limit(5)->with('author')->get();
 
@@ -73,7 +81,7 @@ class TopicController extends Controller
         }
 
         return view('topics.show', [
-            'topic' => $topic, 'posts' => $posts, 'questions' => $questions,
+            'topic' => $topic, 'posts' => $posts, 'questions' => $questions, 'events' => $events, 'reels' => $reels,
             'sort' => $sort, 'format' => $format, 'members' => $members, 'related' => $related,
             'following' => $topic->isFollowedBy($userId), 'isMuted' => $topic->isMutedBy($userId),
             'canPost' => auth()->check() && $topic->canBePostedToBy(auth()->user()),

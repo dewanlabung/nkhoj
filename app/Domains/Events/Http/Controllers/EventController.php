@@ -5,12 +5,14 @@ namespace App\Domains\Events\Http\Controllers;
 use App\Http\Controllers\Controller;
 
 use App\Domains\Blog\Concerns\SyncsTags;
+use App\Domains\Blog\Models\Category as Topic;
 use App\Domains\Events\Models\EventCategory;
 use App\Models\MediaContent\Event;
 use App\Models\MediaContent\EventAttendee;
 use App\Traits\SavesOptimizedThumbnail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class EventController extends Controller
 {
@@ -61,7 +63,7 @@ class EventController extends Controller
 
     public function show(string $slug)
     {
-        $event     = Event::where('slug', $slug)->where('is_published', true)->with('organizer')->firstOrFail();
+        $event     = Event::where('slug', $slug)->where('is_published', true)->with(['organizer', 'topic'])->firstOrFail();
         $isGoing   = auth()->check() && $event->isAttendingBy(auth()->user(), 'going');
         $interested = auth()->check() && $event->isAttendingBy(auth()->user(), 'interested');
         $related   = Event::where('is_published', true)
@@ -76,7 +78,24 @@ class EventController extends Controller
     public function create()
     {
         $categories = EventCategory::active()->get();
-        return view('events.create', compact('categories'));
+        $topics = Topic::roots()->enabled()->orderBy('sort_order')->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get()
+            ->filter(fn (Topic $t) => $t->canBePostedToBy(auth()->user()));
+        return view('events.create', compact('categories', 'topics'));
+    }
+
+    /** @throws ValidationException */
+    private function guardTopicChoice(int $topicId): void
+    {
+        $topic = Topic::find($topicId);
+        if (!$topic || !$topic->is_active) {
+            throw ValidationException::withMessages(['category_id' => 'Pick a topic that is open to new posts.']);
+        }
+        if (!$topic->canBePostedToBy(auth()->user())) {
+            throw ValidationException::withMessages(['category_id' => 'Only ' . lcfirst($topic->whoCanPostLabel()) . ' can post in ' . $topic->name_en . '.']);
+        }
+        if (!$topic->allowsPostType('event')) {
+            throw ValidationException::withMessages(['category_id' => $topic->name_en . ' doesn\'t accept events.']);
+        }
     }
 
     public function store(Request $request)
@@ -85,6 +104,7 @@ class EventController extends Controller
             'title'            => 'required|string|max:200',
             'description'      => 'nullable|string|max:5000',
             'category'         => 'nullable|string|max:100',
+            'category_id'      => 'nullable|exists:categories,id',
             'event_type'       => 'required|in:in-person,online,hybrid',
             'starts_at'        => 'required|date',
             'ends_at'          => 'nullable|date|after:starts_at',
@@ -96,6 +116,10 @@ class EventController extends Controller
             'thumbnail'        => 'nullable|image|max:4096',
             'tags'             => 'nullable|string',
         ]);
+
+        if (!empty($data['category_id'])) {
+            $this->guardTopicChoice((int) $data['category_id']);
+        }
 
         $slug = Str::slug($data['title']);
         $base = $slug ?: 'event'; $i = 1;
@@ -113,6 +137,7 @@ class EventController extends Controller
             'slug'             => $slug,
             'description'      => $data['description'],
             'category'         => $data['category'],
+            'category_id'      => $data['category_id'] ?? null,
             'event_type'       => $data['event_type'],
             'starts_at'        => $data['starts_at'],
             'ends_at'          => $data['ends_at'] ?? null,

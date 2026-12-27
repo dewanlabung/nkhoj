@@ -66,6 +66,7 @@
             <div class="flex flex-wrap gap-2 mb-4">
                 <span class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 capitalize">{{ str_replace('-', ' ', $event->event_type) }}</span>
                 @if($event->category)<span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400">{{ $event->category }}</span>@endif
+                @if($event->topic)<a href="/topics/{{ $event->topic->slug }}" class="px-3 py-1 rounded-full text-xs font-bold bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400">{{ $event->topic->icon }} {{ $event->topic->displayName() }}</a>@endif
                 @if($event->is_free)<span class="px-3 py-1 rounded-full text-xs font-bold bg-green-50 text-green-600">Free</span>
                 @else<span class="px-3 py-1 rounded-full text-xs font-bold bg-yellow-50 text-yellow-700">Rs {{ number_format($event->ticket_price, 0) }}</span>@endif
             </div>

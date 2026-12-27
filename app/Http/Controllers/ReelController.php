@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Blog\Concerns\SyncsTags;
+use App\Domains\Blog\Models\Category as Topic;
 use App\Models\MediaContent\Reel;
 use App\Models\MediaContent\ReelLike;
 use App\Models\MediaContent\ReelComment;
 use App\Traits\SavesOptimizedThumbnail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class ReelController extends Controller
 {
@@ -26,7 +28,24 @@ class ReelController extends Controller
 
     public function create()
     {
-        return view('reels.create');
+        $topics = Topic::roots()->enabled()->orderBy('sort_order')->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get()
+            ->filter(fn (Topic $t) => $t->canBePostedToBy(auth()->user()));
+        return view('reels.create', compact('topics'));
+    }
+
+    /** @throws ValidationException */
+    private function guardTopicChoice(int $topicId): void
+    {
+        $topic = Topic::find($topicId);
+        if (!$topic || !$topic->is_active) {
+            throw ValidationException::withMessages(['category_id' => 'Pick a topic that is open to new posts.']);
+        }
+        if (!$topic->canBePostedToBy(auth()->user())) {
+            throw ValidationException::withMessages(['category_id' => 'Only ' . lcfirst($topic->whoCanPostLabel()) . ' can post in ' . $topic->name_en . '.']);
+        }
+        if (!$topic->allowsPostType('reel')) {
+            throw ValidationException::withMessages(['category_id' => $topic->name_en . ' doesn\'t accept reels.']);
+        }
     }
 
     public function store(Request $request)
@@ -34,10 +53,15 @@ class ReelController extends Controller
         $data = $request->validate([
             'title'       => 'nullable|string|max:200',
             'description' => 'nullable|string|max:500',
+            'category_id' => 'nullable|exists:categories,id',
             'video'       => 'required|file|mimetypes:video/mp4,video/webm,video/quicktime|max:102400',
             'thumbnail'   => 'nullable|image|max:4096',
             'tags'        => 'nullable|string',
         ]);
+
+        if (!empty($data['category_id'])) {
+            $this->guardTopicChoice((int) $data['category_id']);
+        }
 
         $video = $request->file('video');
         $videoName = time() . '_' . Str::random(8) . '.' . $video->getClientOriginalExtension();
@@ -56,6 +80,7 @@ class ReelController extends Controller
             'user_id'      => auth()->id(),
             'title'        => $data['title'] ?? null,
             'description'  => $data['description'] ?? null,
+            'category_id'  => $data['category_id'] ?? null,
             'video_url'    => $videoUrl,
             'thumbnail_url'=> $thumbnailUrl,
             'is_published' => true,

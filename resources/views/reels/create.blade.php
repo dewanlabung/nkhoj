@@ -71,6 +71,20 @@
                 <p class="text-xs text-gray-400 mt-1">Press Enter or comma to add.</p>
             </div>
 
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Topic <span class="text-xs font-normal text-gray-400">(optional)</span></label>
+                <select name="category_id" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-400">
+                    <option value="">— No Topic —</option>
+                    @foreach($topics as $t)
+                    <option value="{{ $t->id }}" {{ old('category_id') == $t->id ? 'selected' : '' }}>{{ $t->icon }} {{ $t->name_en }}</option>
+                    @foreach($t->children as $sub)
+                    <option value="{{ $sub->id }}" {{ old('category_id') == $sub->id ? 'selected' : '' }}>&nbsp;&nbsp;↳ {{ $sub->icon }} {{ $sub->name_en }}</option>
+                    @endforeach
+                    @endforeach
+                </select>
+                @error('category_id')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
+            </div>
+
             <button type="submit" class="w-full py-3 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl transition-colors">
                 Post Reel
             </button>
