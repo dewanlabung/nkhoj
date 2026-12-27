@@ -24,11 +24,16 @@ class RecipeController extends Controller
 
         $query = $base()->withCount(['reactions as likes_count']);
 
+        // Trending: view_count decayed by age (same gravity as site-wide hashtag trending), not a flat
+        // 30-day view-count sort — a recipe racking up views fast outranks an older one with a bigger
+        // raw total, and it fades out gradually instead of dropping off a hard cutoff.
+        $decayScore = 'view_count / POW(TIMESTAMPDIFF(HOUR, published_at, NOW()) + 2, ' . TrendingController::GRAVITY . ')';
+
         $recipes = match ($tab) {
             'newest'    => $query->latest('published_at'),
             'popular'   => $query->orderByDesc('view_count'),
             'favourite' => $query->orderByDesc('recipe_rating_avg'),
-            default     => $query->where('published_at', '>=', now()->subDays(30))->orderByDesc('view_count'),
+            default     => $query->where('published_at', '>=', now()->subMonths(6))->orderByRaw("{$decayScore} DESC"),
         };
         $recipes = $recipes->paginate(18)->withQueryString();
 
