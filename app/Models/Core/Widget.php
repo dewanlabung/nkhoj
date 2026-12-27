@@ -3,6 +3,8 @@
 namespace App\Models\Core;
 
 use App\Domains\Blog\Models\Category;
+use App\Domains\QnA\Models\Question;
+use App\Domains\Recipes\Models\Recipe;
 use App\Models\Blog\Comment;
 use App\Models\Blog\Post;
 use App\Models\Blog\Tag;
@@ -217,12 +219,13 @@ class Widget extends Model
     /**
      * The widget-editable item count for a list-type widget, and its fallback when
      * no widget instance of that type sets one (or none is configured at all).
+     * trending_now isn't here — its own editor controls post_types/window_hours/
+     * limit together, resolved per-instance by resolveTrendingNow() below.
      */
     public const LIST_WIDGET_DEFAULTS = [
         'popular_posts'      => 5,
         'popular_tags'       => 15,
         'recommended_posts'  => 5,
-        'trending_now'       => 5,
         'comment_highlights' => 4,
         'related_searches'   => 12,
     ];
@@ -239,6 +242,131 @@ class Widget extends Model
         $max = $widgets->where('type', $type)->map(fn ($w) => (int) ($w->config['limit'] ?? 0))->max();
 
         return $max > 0 ? min(24, $max) : $default;
+    }
+
+    /**
+     * Resolves this widget's trending_now items: ranked by views across whichever
+     * content types the admin picked (post/recipe/question — events carry no view
+     * count, so they're not an option here), within a configurable time window,
+     * falling back to all-time if nothing was published in that window.
+     */
+    /**
+     * $forceTypes overrides the widget's own saved post_types — used by pages
+     * (e.g. the Blog hub) that must only ever show Posts regardless of how
+     * this widget instance is configured elsewhere.
+     */
+    public function resolveTrendingNow(?array $forceTypes = null): \Illuminate\Support\Collection
+    {
+        $cfg = $this->config ?? [];
+        $types = $forceTypes ?? array_values(array_intersect($cfg['post_types'] ?? ['post'], ['post', 'recipe', 'question']));
+        if (empty($types)) {
+            $types = ['post'];
+        }
+        $windowHours = max(1, (int) ($cfg['window_hours'] ?? 24));
+        $limit = max(1, (int) ($cfg['limit'] ?? 5));
+
+        $cacheKey = "widget_trending_now_{$this->id}_" . implode('-', $types);
+
+        return Cache::remember($cacheKey, 300, function () use ($types, $windowHours, $limit) {
+            $items = self::trendingItemsSince($types, now()->subHours($windowHours), $limit);
+            if ($items->isEmpty()) {
+                $items = self::trendingItemsSince($types, null, $limit);
+            }
+
+            return $items->sortByDesc('views')->take($limit)->values();
+        });
+    }
+
+    private static function trendingItemsSince(array $types, $since, int $limit): \Illuminate\Support\Collection
+    {
+        $items = collect();
+
+        if (in_array('post', $types)) {
+            $q = Post::withoutBody()->published();
+            if ($since) {
+                $q->where('published_at', '>=', $since);
+            }
+            $items = $items->merge($q->orderByDesc('view_count')->limit($limit)->get()->map(fn ($p) => [
+                'type' => 'post', 'title' => $p->title, 'url' => '/posts/' . $p->slug,
+                'views' => (int) $p->view_count, 'at' => $p->published_at,
+            ]));
+        }
+
+        if (in_array('recipe', $types)) {
+            $q = Recipe::published();
+            if ($since) {
+                $q->where('created_at', '>=', $since);
+            }
+            $items = $items->merge($q->orderByDesc('views_count')->limit($limit)->get()->map(fn ($r) => [
+                'type' => 'recipe', 'title' => $r->title, 'url' => '/recipe/' . $r->slug,
+                'views' => (int) $r->views_count, 'at' => $r->created_at,
+            ]));
+        }
+
+        if (in_array('question', $types)) {
+            $q = Question::where('status', '!=', 'pending');
+            if ($since) {
+                $q->where('created_at', '>=', $since);
+            }
+            $items = $items->merge($q->orderByDesc('views_count')->limit($limit)->get()->map(fn ($qq) => [
+                'type' => 'question', 'title' => $qq->title, 'url' => '/questions/' . $qq->slug,
+                'views' => (int) $qq->views_count, 'at' => $qq->created_at,
+            ]));
+        }
+
+        return $items;
+    }
+
+    /** Known social platforms for the social_proof widget: label, brand color, and an icon path. */
+    public static function socialPlatformPresets(): array
+    {
+        return [
+            'facebook'   => ['label' => 'Facebook',   'color' => '#1877F2', 'icon' => 'M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z'],
+            'twitter'    => ['label' => 'Twitter/X',  'color' => '#000000', 'icon' => 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L2.25 2.25H9.08l4.261 5.634 4.903-5.634zm-1.161 17.52h1.833L7.084 4.126H5.117z'],
+            'instagram'  => ['label' => 'Instagram',  'color' => '#E1306C', 'icon' => 'M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z'],
+            'youtube'    => ['label' => 'YouTube',    'color' => '#FF0000', 'icon' => 'M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z'],
+            'tiktok'     => ['label' => 'TikTok',     'color' => '#010101', 'icon' => 'M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.28 8.28 0 004.84 1.55V6.79a4.85 4.85 0 01-1.07-.1z'],
+            'linkedin'   => ['label' => 'LinkedIn',   'color' => '#0A66C2', 'icon' => 'M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z M4 6a2 2 0 100-4 2 2 0 000 4z'],
+            'newsletter' => ['label' => 'Newsletter', 'color' => '#6B7280', 'icon' => 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'],
+        ];
+    }
+
+    private const GENERIC_LINK_ICON = 'M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1';
+
+    /**
+     * Resolves this widget's social links: new widgets store {platform,url,followers}
+     * rows directly in config.social_links; a widget saved before that existed falls
+     * back to the flat social_* keys in site_settings.json (urls only, no follower
+     * counts, exactly what it rendered before).
+     */
+    public function resolveSocialLinks(array $legacySettings = []): array
+    {
+        $cfg = $this->config ?? [];
+        $links = $cfg['social_links'] ?? null;
+
+        if ($links === null) {
+            $links = collect(self::socialPlatformPresets())->keys()
+                ->map(fn ($key) => ['platform' => $key, 'url' => $legacySettings['social_' . $key] ?? null, 'followers' => null])
+                ->filter(fn ($l) => !empty($l['url']))
+                ->values()->all();
+        }
+
+        $presets = self::socialPlatformPresets();
+
+        return collect($links)
+            ->filter(fn ($l) => !empty($l['url']))
+            ->map(function ($l) use ($presets) {
+                $preset = $presets[$l['platform']] ?? null;
+
+                return [
+                    'url'       => $l['url'],
+                    'followers' => $l['followers'] ?? null,
+                    'label'     => $preset['label'] ?? ($l['platform'] ? ucfirst($l['platform']) : 'Link'),
+                    'color'     => $preset['color'] ?? '#6B7280',
+                    'icon'      => $preset['icon'] ?? self::GENERIC_LINK_ICON,
+                ];
+            })
+            ->values()->all();
     }
 
     /** Pre-fetches whatever data the given widgets need, shared by every page that renders widgets. */
@@ -270,17 +398,6 @@ class Widget extends Model
         if ($types->contains('follow_us') || $types->contains('about_us') || $types->contains('social_proof')) {
             $path = storage_path('app/site_settings.json');
             $data['settings'] = File::exists($path) ? (json_decode(File::get($path), true) ?? []) : [];
-        }
-        if ($types->contains('trending_now')) {
-            $limit = self::limitFor($widgets, 'trending_now');
-            $data['trending_now'] = Cache::remember("widget_trending_now_{$limit}", 300, fn () =>
-                Post::withoutBody()->with(['author', 'category'])
-                    ->published()
-                    ->where('published_at', '>=', now()->subHours(24))
-                    ->orderByDesc('view_count')
-                    ->limit($limit)
-                    ->get()
-                    ->whenEmpty(fn () => Post::withoutBody()->with(['author', 'category'])->published()->orderByDesc('view_count')->limit($limit)->get()));
         }
         if ($types->contains('comment_highlights')) {
             $limit = self::limitFor($widgets, 'comment_highlights');

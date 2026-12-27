@@ -93,7 +93,7 @@
             $listLimit = old('config.limit', $widget->config['limit'] ?? \App\Models\Core\Widget::LIST_WIDGET_DEFAULTS[$widget->type] ?? 5);
         @endphp
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5"
-             x-show="['popular_posts','popular_tags','recommended_posts','trending_now','comment_highlights','related_searches'].includes(type)" x-cloak>
+             x-show="['popular_posts','popular_tags','recommended_posts','comment_highlights','related_searches'].includes(type)" x-cloak>
             <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-4">Items to show</h3>
             <div>
                 <label class="text-sm font-semibold text-gray-700 dark:text-gray-200 block mb-1.5">How many</label>
@@ -112,6 +112,20 @@
             $cgLimit = old('config.limit', $widget->config['limit'] ?? 9);
         @endphp
         @include('admin.partials._category_grid_editor')
+
+        @php
+            $tnPostTypes = old('config.post_types', $widget->config['post_types'] ?? ['post']);
+            $tnWindowHours = old('config.window_hours', $widget->config['window_hours'] ?? 24);
+            $tnLimit = old('config.limit', $widget->config['limit'] ?? 5);
+        @endphp
+        @include('admin.partials._trending_now_editor')
+
+        @php
+            $spReaderCount = old('config.reader_count', $widget->config['reader_count'] ?? '12,400+');
+            $spReaderLabel = old('config.reader_label', $widget->config['reader_label'] ?? 'Get fresh content from नखोज');
+            $spLinks = old('config.social_links', $widget->config['social_links'] ?? []);
+        @endphp
+        @include('admin.partials._social_proof_editor')
 
         <div class="flex justify-end">
             <button class="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg transition-colors">

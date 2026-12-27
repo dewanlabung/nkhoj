@@ -2,6 +2,8 @@
   Render a single widget block.
   $widget   - Widget model instance
   $data     - $widgetData array (pre-fetched in HomeController)
+  $context  - optional string, e.g. 'blog', to let a branch restrict itself
+              to that page's rules (trending_now forces Posts-only for 'blog')
 --}}
 @php $title = $widget->title; $type = $widget->type; @endphp
 
@@ -254,20 +256,28 @@ $bio = $cfg['bio'] ?? $spotlightUser?->bio ?? 'नेपाली पत्र�
 @endif
 
 @elseif($type === 'trending_now')
-@php $trendingNow = ($data['trending_now'] ?? collect())->take($widget->config['limit'] ?? \App\Models\Core\Widget::LIST_WIDGET_DEFAULTS['trending_now']); @endphp
+@php
+// The Blog hub only ever shows Posts, whatever this widget instance is configured for elsewhere.
+$trendingNow = ($context ?? null) === 'blog' ? $widget->resolveTrendingNow(['post']) : $widget->resolveTrendingNow();
+$windowHours = (int) ($widget->config['window_hours'] ?? 24);
+$windowLabel = $windowHours >= 24 ? (intdiv($windowHours, 24) . 'd') : "{$windowHours}h";
+$typeBadges = ['post' => '📝', 'recipe' => '🍳', 'question' => '❓'];
+@endphp
 @if($trendingNow->isNotEmpty())
 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
     <h3 class="font-bold text-gray-900 dark:text-white mb-3 text-sm flex items-center gap-1.5">
         <span class="text-orange-500">📈</span> {{ $title }}
-        <span class="ml-auto text-[10px] font-normal text-gray-400">last 24h</span>
+        <span class="ml-auto text-[10px] font-normal text-gray-400">last {{ $windowLabel }}</span>
     </h3>
     <ol class="space-y-2.5">
-        @foreach($trendingNow as $i => $post)
+        @foreach($trendingNow as $i => $item)
         <li class="flex gap-2.5 items-start">
             <span class="text-lg font-black leading-none mt-0.5 min-w-[18px] {{ $i < 3 ? 'text-orange-500' : 'text-gray-200 dark:text-gray-600' }}">{{ $i+1 }}</span>
             <div class="flex-1 min-w-0">
-                <a href="/posts/{{ $post->slug }}" class="text-xs font-medium text-gray-800 dark:text-gray-200 hover:text-brand-600 dark:hover:text-brand-400 line-clamp-2 font-nepali leading-snug">{{ $post->title }}</a>
-                <p class="text-xs text-gray-400 mt-0.5">{{ number_format($post->view_count) }} views · {{ $post->published_at?->diffForHumans() }}</p>
+                <a href="{{ $item['url'] }}" class="text-xs font-medium text-gray-800 dark:text-gray-200 hover:text-brand-600 dark:hover:text-brand-400 line-clamp-2 font-nepali leading-snug">
+                    {{ $typeBadges[$item['type']] ?? '' }} {{ $item['title'] }}
+                </a>
+                <p class="text-xs text-gray-400 mt-0.5">{{ number_format($item['views']) }} views · {{ $item['at']?->diffForHumans() }}</p>
             </div>
         </li>
         @endforeach
@@ -367,38 +377,30 @@ $relatedTags = !empty($topics)
 @php
 $cfg      = $widget->config ?? [];
 $settings = $data['settings'] ?? [];
-$readerCount = $settings['reader_count'] ?? $cfg['reader_count'] ?? '12,400+';
-$readerLabel = $settings['reader_label'] ?? $cfg['reader_label'] ?? 'Get fresh content from नखोज';
-$siteName = $settings['site_name'] ?? config('app.name', 'नखोज');
+$readerCount = $cfg['reader_count'] ?? $settings['reader_count'] ?? '12,400+';
+$readerLabel = $cfg['reader_label'] ?? $settings['reader_label'] ?? 'Get fresh content from नखोज';
 
 // Top authors for stacked avatars
 $avatarAuthors = \Illuminate\Support\Facades\Cache::remember('widget_avatar_authors', 600, fn() =>
     \App\Models\UserEngagement\User::withCount('posts')->orderByDesc('posts_count')->limit(4)->get()
 );
 
-// Social platform config: [key in settings => [label, color, svg icon path]]
-$socialLinks = [
-    'social_facebook'  => ['Facebook',  '#1877F2', 'M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z'],
-    'social_twitter'   => ['Twitter/X', '#000000', 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L2.25 2.25H9.08l4.261 5.634 4.903-5.634zm-1.161 17.52h1.833L7.084 4.126H5.117z'],
-    'social_instagram' => ['Instagram', '#E1306C', 'M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z'],
-    'social_youtube'   => ['YouTube',   '#FF0000', 'M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z'],
-    'social_tiktok'    => ['TikTok',    '#010101', 'M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.28 8.28 0 004.84 1.55V6.79a4.85 4.85 0 01-1.07-.1z'],
-    'social_linkedin'  => ['LinkedIn',  '#0A66C2', 'M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z M4 6a2 2 0 100-4 2 2 0 000 4z'],
-    'social_newsletter'=> ['Newsletter','#6B7280', 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'],
-];
-$activeLinks = collect($socialLinks)->filter(fn($v, $k) => !empty($settings[$k]));
+$activeLinks = $widget->resolveSocialLinks($settings);
 @endphp
 <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
+    <h3 class="font-bold text-gray-900 dark:text-white text-sm px-5 pt-4">🤝 {{ $title }}</h3>
     {{-- Header band --}}
-    <div class="bg-gradient-to-br from-brand-600 to-brand-800 px-5 pt-6 pb-8 text-center">
-        {{-- Stacked avatars --}}
+    <div class="bg-gradient-to-br from-brand-600 to-brand-800 px-5 pt-4 pb-8 text-center">
+        {{-- Stacked avatars, each linking to that author's profile --}}
         <div class="flex justify-center mb-3">
             <div class="flex -space-x-3">
                 @foreach($avatarAuthors as $au)
-                <img src="{{ $au->avatar_url ?? 'https://ui-avatars.com/api/?name='.urlencode($au->name).'&size=40&background=random' }}"
-                     alt="{{ $au->name }}"
-                     class="w-10 h-10 rounded-full border-2 border-white object-cover"
-                     onerror="this.src='https://ui-avatars.com/api/?name={{ urlencode($au->name) }}&size=40&background=6366f1&color=fff'">
+                <a href="/profile/{{ $au->username }}" title="{{ $au->name }}">
+                    <img src="{{ $au->avatar_url ?? 'https://ui-avatars.com/api/?name='.urlencode($au->name).'&size=40&background=random' }}"
+                         alt="{{ $au->name }}"
+                         class="w-10 h-10 rounded-full border-2 border-white object-cover hover:scale-110 transition-transform"
+                         onerror="this.src='https://ui-avatars.com/api/?name={{ urlencode($au->name) }}&size=40&background=6366f1&color=fff'">
+                </a>
                 @endforeach
                 @if($avatarAuthors->isEmpty())
                 @foreach(['A','B','C','D'] as $l)
@@ -412,25 +414,29 @@ $activeLinks = collect($socialLinks)->filter(fn($v, $k) => !empty($settings[$k])
         <p class="text-sm text-brand-100 mt-1">{{ $readerLabel }}</p>
     </div>
 
-    {{-- Social icon buttons --}}
-    @if($activeLinks->isNotEmpty())
-    <div class="px-5 py-4 flex flex-wrap justify-center gap-2">
-        @foreach($activeLinks as $key => $meta)
-        @php [$label, $color, $iconPath] = $meta; $url = $settings[$key]; @endphp
-        <a href="{{ $url }}" target="_blank" rel="noopener noreferrer"
-           title="{{ $label }}"
-           class="w-10 h-10 rounded-full flex items-center justify-center text-white shadow-sm hover:scale-110 transition-transform"
-           style="background-color: {{ $color }}">
-            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="{{ $iconPath }}"/>
-            </svg>
+    {{-- Social icon buttons, each clickable and showing its follower count --}}
+    @if(!empty($activeLinks))
+    <div class="px-5 py-4 flex flex-wrap justify-center gap-3">
+        @foreach($activeLinks as $link)
+        <a href="{{ $link['url'] }}" target="_blank" rel="noopener noreferrer"
+           title="{{ $link['label'] }}"
+           class="flex flex-col items-center gap-1 hover:scale-105 transition-transform">
+            <span class="w-10 h-10 rounded-full flex items-center justify-center text-white shadow-sm"
+                  style="background-color: {{ $link['color'] }}">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="{{ $link['icon'] }}"/>
+                </svg>
+            </span>
+            @if(!empty($link['followers']))
+            <span class="text-[10px] font-semibold text-gray-500 dark:text-gray-400">{{ $link['followers'] }}</span>
+            @endif
         </a>
         @endforeach
     </div>
     @else
     {{-- Fallback when no social links configured --}}
     <div class="px-5 py-4 text-center text-xs text-gray-400 dark:text-gray-500">
-        Configure social links in Admin → Settings
+        Configure social links in this widget's editor in Admin → Widgets
     </div>
     @endif
 </div>

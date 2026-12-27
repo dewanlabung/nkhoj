@@ -303,11 +303,12 @@ class SettingsController extends BaseAdminController
         $this->requireAdmin();
         $widgets = Widget::orderBy('where_to_display')->orderBy('display_order')->get();
         return view('admin.widgets', [
-            'widgets'   => $widgets,
-            'types'     => Widget::types(),
-            'positions' => Widget::positions(),
-            'presets'   => Widget::colorPresets(),
-            'topics'    => \App\Domains\Blog\Models\Category::orderBy('name_en')->get(['id', 'name_en', 'slug', 'icon', 'color']),
+            'widgets'     => $widgets,
+            'types'       => Widget::types(),
+            'positions'   => Widget::positions(),
+            'presets'     => Widget::colorPresets(),
+            'spPresets'   => Widget::socialPlatformPresets(),
+            'topics'      => \App\Domains\Blog\Models\Category::orderBy('name_en')->get(['id', 'name_en', 'slug', 'icon', 'color']),
         ]);
     }
 
@@ -327,24 +328,58 @@ class SettingsController extends BaseAdminController
             'config.categories.*.link'          => 'nullable|string|max:300',
             'config.categories.*.color_key'     => 'nullable|string|in:' . implode(',', array_keys(Widget::colorPresets())),
             'config.categories.*.pinned'        => 'nullable|boolean',
+            'config.post_types'                  => 'nullable|array',
+            'config.post_types.*'                => 'nullable|string|in:post,recipe,question',
+            'config.window_hours'                => 'nullable|integer|min:1|max:8760',
+            'config.reader_count'                => 'nullable|string|max:30',
+            'config.reader_label'                => 'nullable|string|max:150',
+            'config.social_links'                => 'nullable|array',
+            'config.social_links.*.platform'     => 'nullable|string|max:30',
+            'config.social_links.*.url'          => 'nullable|url|max:300',
+            'config.social_links.*.followers'    => 'nullable|string|max:20',
         ];
     }
 
+    /**
+     * Widget forms post every editor's fields in one request (each hidden except
+     * the one matching the selected type), so this scopes config down to just the
+     * fields that widget type actually uses instead of letting them all pile up.
+     * A type with no case here (e.g. custom_html) keeps whatever was posted, as
+     * before — it has no structured editor of its own yet.
+     */
     private function normalizeWidgetConfig(array $data): array
     {
+        $posted = $data['config'] ?? [];
         $type = $data['type'] ?? null;
 
         if ($type === 'category_grid') {
-            $data['config']['show_search'] = isset($data['config']['show_search']) ? (bool) $data['config']['show_search'] : false;
-            $data['config']['tile_source'] = $data['config']['tile_source'] ?? 'manual';
-            $data['config']['sort_mode'] = $data['config']['sort_mode'] ?? 'manual';
-            $data['config']['limit'] = (int) ($data['config']['limit'] ?? 9);
-            $data['config']['categories'] = collect($data['config']['categories'] ?? [])
-                ->filter(fn ($c) => !empty($c['label']))
-                ->map(fn ($c) => $c + ['pinned' => !empty($c['pinned'])])
-                ->values()->all();
+            $data['config'] = [
+                'show_search'        => isset($posted['show_search']) ? (bool) $posted['show_search'] : false,
+                'search_placeholder' => $posted['search_placeholder'] ?? 'Search topics…',
+                'tile_source'        => $posted['tile_source'] ?? 'manual',
+                'sort_mode'          => $posted['sort_mode'] ?? 'manual',
+                'limit'              => (int) ($posted['limit'] ?? 9),
+                'categories'         => collect($posted['categories'] ?? [])
+                    ->filter(fn ($c) => !empty($c['label']))
+                    ->map(fn ($c) => $c + ['pinned' => !empty($c['pinned'])])
+                    ->values()->all(),
+            ];
+        } elseif ($type === 'trending_now') {
+            $data['config'] = [
+                'post_types'   => array_values(array_intersect($posted['post_types'] ?? ['post'], ['post', 'recipe', 'question'])) ?: ['post'],
+                'window_hours' => (int) ($posted['window_hours'] ?? 24),
+                'limit'        => (int) ($posted['limit'] ?? 5),
+            ];
+        } elseif ($type === 'social_proof') {
+            $data['config'] = [
+                'reader_count' => $posted['reader_count'] ?? null,
+                'reader_label' => $posted['reader_label'] ?? null,
+                'social_links' => collect($posted['social_links'] ?? [])
+                    ->filter(fn ($l) => !empty($l['url']))
+                    ->values()->all(),
+            ];
         } elseif (isset(Widget::LIST_WIDGET_DEFAULTS[$type])) {
-            $data['config']['limit'] = max(1, min(24, (int) ($data['config']['limit'] ?? Widget::LIST_WIDGET_DEFAULTS[$type])));
+            $data['config']['limit'] = max(1, min(24, (int) ($posted['limit'] ?? Widget::LIST_WIDGET_DEFAULTS[$type])));
         }
 
         return $data;
@@ -369,11 +404,12 @@ class SettingsController extends BaseAdminController
     {
         $this->requireAdmin();
         return view('admin.widget-edit', [
-            'widget'    => Widget::findOrFail($id),
-            'types'     => Widget::types(),
-            'positions' => Widget::positions(),
-            'presets'   => Widget::colorPresets(),
-            'topics'    => \App\Domains\Blog\Models\Category::orderBy('name_en')->get(['id', 'name_en', 'slug', 'icon', 'color']),
+            'widget'      => Widget::findOrFail($id),
+            'types'       => Widget::types(),
+            'positions'   => Widget::positions(),
+            'presets'     => Widget::colorPresets(),
+            'spPresets'   => Widget::socialPlatformPresets(),
+            'topics'      => \App\Domains\Blog\Models\Category::orderBy('name_en')->get(['id', 'name_en', 'slug', 'icon', 'color']),
         ]);
     }
 

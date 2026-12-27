@@ -170,4 +170,29 @@ class HomepageLayoutConfigTest extends TestCase
         $this->assertSame(3, substr_count($smallHtml, 'href="/posts/popular-post-'));
         $this->assertSame(9, substr_count($bigHtml, 'href="/posts/popular-post-'));
     }
+
+    /**
+     * Regression test for the concurrent-session merge that landed the Blog hub's
+     * configurable layout alongside this session's configurable item counts: both
+     * touched Widget::dataFor() and the sidebar widget partial, so this exercises
+     * the merged trending_now (per-instance resolveTrendingNow) and social_proof
+     * widget types together with the generic per-type limit path on the same page.
+     */
+    public function test_blog_hub_renders_with_trending_now_and_social_proof_widgets_in_the_sidebar(): void
+    {
+        $author = $this->admin();
+        $category = Category::create(['slug' => 'blogtopic', 'name_en' => 'BlogTopic', 'sort_order' => 1, 'is_active' => true]);
+        foreach (range(1, 3) as $i) {
+            $this->publishedPost($author, $category, "Blog hub post {$i}");
+        }
+
+        Widget::create(['type' => 'trending_now', 'title' => 'Trending', 'where_to_display' => 'sidebar', 'is_active' => true, 'config' => ['post_types' => ['post'], 'window_hours' => 24, 'limit' => 5]]);
+        Widget::create(['type' => 'social_proof', 'title' => 'Get Connected', 'where_to_display' => 'sidebar', 'is_active' => true, 'config' => ['reader_count' => '1,000+', 'reader_label' => 'Join us', 'social_links' => [['platform' => 'facebook', 'url' => 'https://facebook.com/example', 'followers' => '1K']]]]);
+        Widget::create(['type' => 'popular_posts', 'title' => 'Popular', 'where_to_display' => 'sidebar', 'is_active' => true, 'config' => ['limit' => 3]]);
+
+        $response = $this->get('/blog');
+        $response->assertOk();
+        $response->assertSee('Get Connected');
+        $response->assertSee('facebook.com/example', false);
+    }
 }

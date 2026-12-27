@@ -508,6 +508,10 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/homepage',  [\App\Http\Controllers\Admin\HomepageController::class, 'index']);
     Route::post('/homepage', [\App\Http\Controllers\Admin\HomepageController::class, 'update']);
 
+    // Blog hub section configurator
+    Route::get('/blog-layout',  [\App\Http\Controllers\Admin\BlogLayoutController::class, 'index']);
+    Route::post('/blog-layout', [\App\Http\Controllers\Admin\BlogLayoutController::class, 'update']);
+
     // Themes
     Route::get('/themes',                    [\App\Http\Controllers\ThemeController::class, 'index']);
     Route::post('/themes/{theme}/activate',  [\App\Http\Controllers\ThemeController::class, 'activate']);

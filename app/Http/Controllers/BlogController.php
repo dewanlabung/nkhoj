@@ -8,12 +8,29 @@ use App\Models\Blog\Post;
 use App\Models\Core\Widget;
 use App\Models\UserEngagement\User;
 use App\Services\Hashtags;
+use App\Services\SiteSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
 /** The Hamropatro-style blog hub: topic tabs, popular authors/pages/tags, then the post feed. */
 class BlogController extends Controller
 {
+    private static array $defaultSections = [
+        ['key' => 'topic_tabs',     'label' => 'Topic Tabs',      'enabled' => true],
+        ['key' => 'sources_strip',  'label' => 'Sources Strip',   'enabled' => true],
+        ['key' => 'top_stories',    'label' => 'Top Stories',     'enabled' => true],
+        ['key' => 'picks_for_you',  'label' => 'Picks For You',   'enabled' => true],
+        ['key' => 'trending_tags',  'label' => 'Trending Tags',   'enabled' => true],
+        ['key' => 'your_topics',    'label' => 'Your Topics',     'enabled' => true],
+        ['key' => 'latest_feed',    'label' => 'Latest Feed',     'enabled' => true],
+        ['key' => 'extra_widgets',  'label' => 'Extra Widgets',   'enabled' => true],
+    ];
+
+    public static function getDefaultSections(): array
+    {
+        return self::$defaultSections;
+    }
+
     public function index(Request $request)
     {
         $topics = Cache::remember('blog_topics_bar', 600, fn () =>
@@ -47,17 +64,50 @@ class BlogController extends Controller
         $popularPages = Cache::remember('blog_popular_pages', 900, fn () =>
             SocialPage::where('is_active', true)->orderByDesc('followers_count')->limit(12)->get());
 
+        // One combined strip of "sources" (authors + pages), Hamropatro-style.
+        $sources = $topAuthors->map(fn ($a) => [
+                'href' => '/profile/' . $a->username, 'name' => $a->name, 'avatar' => $a->avatar_url,
+            ])
+            ->concat($popularPages->map(fn ($p) => [
+                'href' => '/pages/' . $p->slug, 'name' => $p->name, 'avatar' => $p->avatar_url,
+            ]));
+
         $trendingTags = Cache::remember('blog_trending_tags', 600, fn () =>
             app(Hashtags::class)->withNumbers()->where('is_blocked', false)
                 ->orderByDesc('week_total')->limit(12)->get()->where('week_total', '>', 0)->values());
 
+        // Grouped mini-feeds per trending topic — Posts only, same as everything else on this hub.
+        // Only shown on the unfiltered "All" view; a single topic's own feed is already the point of that page.
+        $yourTopics = collect();
+        if (!$activeTopic) {
+            $yourTopics = Cache::remember('blog_your_topics', 600, function () use ($topics) {
+                $scores = Widget::topicTrendingScores();
+                $ranked = $topics->sortByDesc(fn ($t) => $scores[$t->id] ?? 0)
+                    ->filter(fn ($t) => ($scores[$t->id] ?? 0) > 0)
+                    ->take(4);
+
+                return $ranked->map(fn ($topic) => [
+                    'topic' => $topic,
+                    'posts' => Post::withoutBody()->with('author')->published()
+                        ->where('category_id', $topic->id)
+                        ->latest('published_at')->limit(3)->get(),
+                ])->filter(fn ($group) => $group['posts']->isNotEmpty())->values();
+            });
+        }
+
         $sidebarWidgets = Widget::forPosition('sidebar');
         $widgetData = Widget::dataFor($sidebarWidgets);
 
+        // Load blog section order and visibility from settings
+        $settings = app(SiteSettingsService::class)->get();
+        $blogSections = !empty($settings['blog_sections'])
+            ? $settings['blog_sections']
+            : self::$defaultSections;
+
         return view('blog.index', compact(
             'topics', 'activeTopic', 'topStories', 'picks', 'latest',
-            'topAuthors', 'popularPages', 'trendingTags',
-            'sidebarWidgets', 'widgetData'
+            'sources', 'trendingTags', 'yourTopics',
+            'sidebarWidgets', 'widgetData', 'blogSections'
         ));
     }
 }

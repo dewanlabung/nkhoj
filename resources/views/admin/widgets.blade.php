@@ -41,13 +41,17 @@
                     class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
                 @include('partials.tinymce', ['editorId' => 'widget-html-add', 'height' => 280, 'mediaType' => 'posts'])
             </div>
-            <div x-show="['popular_posts','popular_tags','recommended_posts','trending_now','comment_highlights','related_searches'].includes(type)" x-cloak>
+            <div x-show="['popular_posts','popular_tags','recommended_posts','comment_highlights','related_searches'].includes(type)" x-cloak>
                 <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Items to show</label>
                 <input type="number" name="config[limit]" value="5" min="1" max="24"
                     class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
             </div>
             @php $cgShowSearch = true; $cgSearchPlaceholder = 'Search topics…'; $cgTiles = []; $cgTileSource = 'manual'; $cgSortMode = 'manual'; $cgLimit = 9; @endphp
             @include('admin.partials._category_grid_editor')
+            @php $tnPostTypes = ['post']; $tnWindowHours = 24; $tnLimit = 5; @endphp
+            @include('admin.partials._trending_now_editor')
+            @php $spReaderCount = '12,400+'; $spReaderLabel = 'Get fresh content from नखोज'; $spLinks = []; @endphp
+            @include('admin.partials._social_proof_editor')
             <button class="w-full py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg transition-colors">
                 + Add Widget
             </button>
