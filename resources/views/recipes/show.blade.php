@@ -1,6 +1,13 @@
 @extends('layouts.app')
 @section('shell', 'left')
 @section('title', $recipe->title . ' – Nkhoj Recipes')
+@section('description', Str::limit(strip_tags($recipe->description ?? ''), 155))
+@php
+    $__recipeKeywords = collect([$recipe->topic?->name_en, $recipe->cuisine_type, $recipe->meal_type])
+        ->merge($recipe->tags->pluck('name'))
+        ->filter()->unique()->implode(', ');
+@endphp
+@section('keywords', $__recipeKeywords)
 
 @push('head')
 <meta property="og:title" content="{{ $recipe->title }}">
@@ -23,6 +30,7 @@
     @if($recipe->prep_time)"prepTime": "{{ addslashes($recipe->prep_time) }}",@endif
     @if($recipe->cook_time)"cookTime": "{{ addslashes($recipe->cook_time) }}",@endif
     @if($recipe->servings)"recipeYield": "{{ addslashes($recipe->servings) }}",@endif
+    @if($__recipeKeywords)"keywords": "{{ addslashes($__recipeKeywords) }}",@endif
     "author": { "@type": "Person", "name": "{{ addslashes($recipe->user->name) }}" },
     "datePublished": "{{ $recipe->created_at->toIso8601String() }}",
     "url": "{{ url('/recipe/' . $recipe->slug) }}"

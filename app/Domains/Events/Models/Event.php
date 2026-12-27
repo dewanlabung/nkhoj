@@ -3,10 +3,17 @@
 namespace App\Domains\Events\Models;
 
 use App\Models\UserEngagement\User;
+use App\Traits\GetsAutoThumbnail;
 use Illuminate\Database\Eloquent\Model;
 
 class Event extends Model
 {
+    use GetsAutoThumbnail;
+
+    public function autoThumbnailField(): string { return 'thumbnail_url'; }
+    public function autoThumbnailTopicName(): ?string { return $this->topic?->name_en; }
+    public function autoThumbnailAccentColor(): ?string { return $this->topic?->color; }
+
     protected $fillable = [
         'uuid', 'user_id', 'title', 'slug', 'description',
         'category', 'category_id', 'event_type', 'starts_at', 'ends_at',

@@ -5,10 +5,17 @@ namespace App\Domains\Recipes\Models;
 use App\Domains\Blog\Models\Bookmark;
 use App\Domains\Blog\Models\Category;
 use App\Models\UserEngagement\User;
+use App\Traits\GetsAutoThumbnail;
 use Illuminate\Database\Eloquent\Model;
 
 class Recipe extends Model
 {
+    use GetsAutoThumbnail;
+
+    public function autoThumbnailField(): string { return 'thumbnail_url'; }
+    public function autoThumbnailTopicName(): ?string { return $this->topic?->name_en; }
+    public function autoThumbnailAccentColor(): ?string { return $this->topic?->color; }
+
     protected $fillable = [
         'uuid', 'user_id', 'title', 'slug', 'description', 'body', 'notes', 'category_id',
         'cuisine_type', 'meal_type', 'difficulty', 'prep_time', 'cook_time', 'servings',

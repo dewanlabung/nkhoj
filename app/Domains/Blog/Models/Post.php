@@ -3,6 +3,7 @@
 namespace App\Domains\Blog\Models;
 
 use App\Models\UserEngagement\User;
+use App\Traits\GetsAutoThumbnail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,7 +13,11 @@ use Illuminate\Support\Facades\Schema;
 
 class Post extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, GetsAutoThumbnail;
+
+    public function autoThumbnailField(): string { return 'thumbnail_url'; }
+    public function autoThumbnailTopicName(): ?string { return $this->category?->name_en; }
+    public function autoThumbnailAccentColor(): ?string { return $this->category?->color; }
 
     protected $fillable = [
         'uuid', 'author_id', 'category_id', 'slug',
