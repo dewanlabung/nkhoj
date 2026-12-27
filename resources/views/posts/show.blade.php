@@ -228,6 +228,18 @@
                     </div>
                     @endif
 
+                    {{-- Custom fields (Admin > Customization > Custom Fields) --}}
+                    @if($customFields->isNotEmpty())
+                    <div class="grid grid-cols-2 gap-3 text-sm mb-5">
+                        @foreach($customFields as $field)
+                        <div class="bg-gray-50 rounded-xl p-3">
+                            <p class="text-xs font-semibold text-gray-400 mb-1">{{ $field->label }}</p>
+                            <p class="font-bold text-gray-900 text-sm">{{ $field->type === 'multiselect' ? str_replace(',', ', ', $field->value) : $field->value }}</p>
+                        </div>
+                        @endforeach
+                    </div>
+                    @endif
+
                     @auth
                     <div class="bg-gray-50 rounded-xl p-4" x-data="{
                         rating: {{ optional(auth()->user()->recipeRatings()->where('post_id', $post->id)->first())->rating ?? 0 }},

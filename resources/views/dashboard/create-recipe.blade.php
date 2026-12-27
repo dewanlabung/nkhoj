@@ -167,6 +167,18 @@
                         class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none">{{ old('recipe_notes') }}</textarea>
                 </div>
 
+                @if($customFields->isNotEmpty())
+                {{-- Custom fields (Admin > Customization > Custom Fields) --}}
+                <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm px-6 py-5 space-y-4">
+                    @foreach($customFields as $field)
+                    @include('partials.custom-field-input', [
+                        'field' => $field,
+                        'inputClass' => 'w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500',
+                    ])
+                    @endforeach
+                </div>
+                @endif
+
                 {{-- Tags --}}
                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm px-6 py-4">
                     <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Tags</label>

@@ -15,7 +15,7 @@
 @php
     $typeOptions = \App\Domains\Admin\Models\CustomField::TYPE_OPTIONS;
     $forOptions  = \App\Domains\Admin\Models\CustomField::FOR_OPTIONS;
-    $forLabels   = ['user' => 'User', 'page' => 'Page', 'event' => 'Event'];
+    $forLabels   = ['user' => 'User', 'page' => 'Page', 'event' => 'Event', 'question' => 'Question', 'recipe' => 'Recipe', 'support_ticket' => 'Ticket'];
     $toField = fn ($f) => $f->only([
         'id', 'field_for', 'label', 'description', 'type', 'select_options', 'place', 'length', 'sort_order',
         'is_mandatory', 'show_in_registration', 'show_in_profile', 'show_in_search',

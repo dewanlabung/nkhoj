@@ -6,7 +6,11 @@ use App\Http\Controllers\Controller;
 
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportReply;
+use App\Domains\Admin\Models\CustomField;
+use App\Domains\Admin\Services\CustomFieldValues;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SupportController extends Controller
 {
@@ -36,7 +40,8 @@ class SupportController extends Controller
 
     public function create()
     {
-        return view('support.create');
+        $customFields = CustomField::activeFor('support_ticket')->where('show_in_registration', true)->values();
+        return view('support.create', compact('customFields'));
     }
 
     public function store(Request $request)
@@ -47,13 +52,27 @@ class SupportController extends Controller
             'priority'=> 'in:low,normal,high,urgent',
         ]);
 
-        $ticket = SupportTicket::create([
-            'requester_id' => auth()->id(),
-            'subject'      => $request->subject,
-            'body'         => $request->body,
-            'priority'     => $request->input('priority', 'normal'),
-            'status'       => 'open',
-        ]);
+        // Custom fields are checked before the ticket is created, so a bad value never
+        // leaves a half-created ticket behind.
+        $customFieldInput = $request->input('custom_fields', []);
+        $customFieldErrors = CustomFieldValues::validationErrors('support_ticket', $customFieldInput);
+        if ($customFieldErrors) {
+            throw ValidationException::withMessages($customFieldErrors);
+        }
+
+        $ticket = DB::transaction(function () use ($request, $customFieldInput) {
+            $ticket = SupportTicket::create([
+                'requester_id' => auth()->id(),
+                'subject'      => $request->subject,
+                'body'         => $request->body,
+                'priority'     => $request->input('priority', 'normal'),
+                'status'       => 'open',
+            ]);
+
+            CustomFieldValues::apply($ticket, 'support_ticket', $customFieldInput);
+
+            return $ticket;
+        });
 
         return redirect("/support/{$ticket->id}")->with('success', 'Ticket submitted successfully.');
     }
@@ -65,8 +84,9 @@ class SupportController extends Controller
         }
 
         $ticket->load(['requester', 'agent', 'replies.user']);
+        $customFields = CustomFieldValues::forDisplay($ticket, 'support_ticket');
 
-        return view('support.show', compact('ticket'));
+        return view('support.show', compact('ticket', 'customFields'));
     }
 
     public function reply(Request $request, SupportTicket $ticket)

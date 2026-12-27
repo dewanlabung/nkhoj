@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
  */
 class CustomField extends Model
 {
-    public const FOR_OPTIONS  = ['user', 'page', 'event'];
+    public const FOR_OPTIONS  = ['user', 'page', 'event', 'question', 'recipe', 'support_ticket'];
     public const TYPE_OPTIONS = ['text', 'textarea', 'select', 'multiselect', 'checkbox', 'date', 'url'];
 
     protected $fillable = [

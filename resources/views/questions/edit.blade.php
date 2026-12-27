@@ -83,6 +83,18 @@
                 <span class="text-sm text-gray-700 dark:text-gray-300">Post anonymously</span>
             </label>
 
+            @if($customFields->isNotEmpty())
+            {{-- Custom fields (Admin > Customization > Custom Fields) --}}
+            <div class="space-y-4">
+                @foreach($customFields as $field)
+                @include('partials.custom-field-input', [
+                    'field' => $field,
+                    'inputClass' => 'w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500',
+                ])
+                @endforeach
+            </div>
+            @endif
+
             <div class="flex gap-3 pt-2">
                 <a href="/questions/{{ $question->slug }}"
                     class="px-5 py-2.5 border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">Cancel</a>

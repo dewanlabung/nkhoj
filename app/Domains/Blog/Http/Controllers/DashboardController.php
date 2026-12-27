@@ -4,6 +4,8 @@ namespace App\Domains\Blog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
+use App\Domains\Admin\Models\CustomField;
+use App\Domains\Admin\Services\CustomFieldValues;
 use App\Domains\Blog\Models\TopicActivityLog;
 use App\Domains\Blog\Models\RecipeCategory;
 use App\Jobs\CreateNotification;
@@ -17,6 +19,7 @@ use App\Services\SpamGuard\SpamGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use App\Traits\SavesOptimizedThumbnail;
 
 class DashboardController extends Controller
@@ -103,7 +106,8 @@ class DashboardController extends Controller
 
         if ($postFormat === 'recipe') {
             $recipeCategories = RecipeCategory::active()->get();
-            return view('dashboard.create-recipe', compact('categories', 'allTags', 'recipeCategories'));
+            $customFields = CustomField::activeFor('recipe')->where('show_in_registration', true)->values();
+            return view('dashboard.create-recipe', compact('categories', 'allTags', 'recipeCategories', 'customFields'));
         }
         if ($postFormat === 'poll') {
             return view('dashboard.create-poll', compact('categories', 'allTags'));
@@ -215,7 +219,23 @@ class DashboardController extends Controller
             ]);
         }
 
-        $post = Post::create($postData);
+        // For a recipe, custom fields are checked before the post is created, so a bad
+        // value never leaves a half-created recipe behind.
+        $customFieldInput = $isRecipe ? $request->input('custom_fields', []) : [];
+        if ($isRecipe) {
+            $customFieldErrors = CustomFieldValues::validationErrors('recipe', $customFieldInput);
+            if ($customFieldErrors) {
+                throw ValidationException::withMessages($customFieldErrors);
+            }
+        }
+
+        $post = DB::transaction(function () use ($postData, $isRecipe, $customFieldInput) {
+            $post = Post::create($postData);
+            if ($isRecipe) {
+                CustomFieldValues::apply($post, 'recipe', $customFieldInput);
+            }
+            return $post;
+        });
         $this->syncTags($post, $data['tags'] ?? '');
 
         if ($post->category_id) {
@@ -272,7 +292,14 @@ class DashboardController extends Controller
 
         if ($post->post_format === 'recipe') {
             $recipeCategories = RecipeCategory::active()->get();
-            return view('dashboard.edit-recipe', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags', 'recipeCategories'));
+
+            $saved = $post->customFieldValueMap();
+            $customFields = CustomField::activeFor('recipe')->map(function (CustomField $f) use ($saved) {
+                $f->value = $saved[$f->id] ?? null;
+                return $f;
+            });
+
+            return view('dashboard.edit-recipe', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags', 'recipeCategories', 'customFields'));
         }
 
         return view('dashboard.edit', compact('post', 'categories', 'bodyText', 'allTags', 'currentTags', 'canChangeTopic', 'topicRequirement'));
@@ -387,6 +414,10 @@ class DashboardController extends Controller
             )) ?: null,
             'recipe_notes'        => $data['recipe_notes'] ?? null,
         ] : []));
+
+        if ($post->post_format === 'recipe') {
+            CustomFieldValues::save($post, 'recipe', $request->input('custom_fields', []));
+        }
 
         $this->syncTags($post, $data['tags'] ?? '');
 

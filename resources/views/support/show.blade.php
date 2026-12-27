@@ -62,6 +62,17 @@
                         <span class="text-xs text-gray-400">{{ $ticket->created_at->diffForHumans() }}</span>
                     </div>
                     <div class="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line">{{ $ticket->body }}</div>
+                    {{-- Custom fields (Admin > Customization > Custom Fields) --}}
+                    @if($customFields->isNotEmpty())
+                    <div class="flex flex-wrap gap-2 mt-3">
+                        @foreach($customFields as $field)
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs rounded-full">
+                            <span class="text-gray-400">{{ $field->label }}:</span>
+                            {{ $field->type === 'multiselect' ? str_replace(',', ', ', $field->value) : $field->value }}
+                        </span>
+                        @endforeach
+                    </div>
+                    @endif
                 </div>
             </div>
         </div>
