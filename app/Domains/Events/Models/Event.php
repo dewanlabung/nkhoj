@@ -57,4 +57,25 @@ class Event extends Model
         if (!$user) return false;
         return $this->attendees()->where('user_id', $user->id)->where('status', $status)->exists();
     }
+
+    public function customFieldValues()
+    {
+        return $this->morphMany(\App\Domains\Admin\Models\CustomFieldValue::class, 'valuable');
+    }
+
+    /**
+     * Some controllers still type-hint the deprecated App\Models\MediaContent\Event proxy.
+     * Without this, a value saved through a proxy-typed instance and one read through this
+     * class would get different morph type strings and never find each other.
+     */
+    public function getMorphClass(): string
+    {
+        return self::class;
+    }
+
+    /** This event's saved custom field values, keyed by custom_field_id. */
+    public function customFieldValueMap(): array
+    {
+        return $this->customFieldValues()->pluck('value', 'custom_field_id')->all();
+    }
 }

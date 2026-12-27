@@ -2,6 +2,8 @@
 
 namespace App\Domains\Recipes\Http\Controllers;
 
+use App\Domains\Admin\Models\CustomField;
+use App\Domains\Admin\Services\CustomFieldValues;
 use App\Domains\Blog\Concerns\SyncsTags;
 use App\Domains\Blog\Http\Controllers\TrendingController;
 use App\Domains\Blog\Models\Category as Topic;
@@ -11,6 +13,7 @@ use App\Domains\Recipes\Models\RecipeRating;
 use App\Http\Controllers\Controller;
 use App\Traits\SavesOptimizedThumbnail;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -78,7 +81,9 @@ class RecipeController extends Controller
             ->where(fn ($q) => $q->where('cuisine_type', $recipe->cuisine_type)->orWhere('meal_type', $recipe->meal_type))
             ->latest()->limit(4)->get();
 
-        return view('recipes.show', compact('recipe', 'isLiked', 'myRating', 'ratings', 'related'));
+        $customFields = CustomFieldValues::forDisplay($recipe, 'recipe');
+
+        return view('recipes.show', compact('recipe', 'isLiked', 'myRating', 'ratings', 'related', 'customFields'));
     }
 
     public function create()
@@ -86,7 +91,8 @@ class RecipeController extends Controller
         $recipeCategories = RecipeCategory::active()->get();
         $topics = Topic::roots()->enabled()->orderBy('sort_order')->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get()
             ->filter(fn (Topic $t) => $t->canBePostedToBy(auth()->user()));
-        return view('recipes.create', compact('recipeCategories', 'topics'));
+        $customFields = CustomField::activeFor('recipe')->where('show_in_registration', true)->values();
+        return view('recipes.create', compact('recipeCategories', 'topics', 'customFields'));
     }
 
     /** @throws ValidationException */
@@ -146,25 +152,39 @@ class RecipeController extends Controller
 
         $ingredients = array_values(array_filter($data['ingredients'] ?? [], fn ($i) => trim($i['item'] ?? '') !== ''));
 
-        $recipe = Recipe::create([
-            'uuid'          => (string) Str::uuid(),
-            'user_id'       => auth()->id(),
-            'title'         => $data['title'],
-            'slug'          => $slug,
-            'description'   => $data['description'] ?? null,
-            'body'          => $data['body'],
-            'notes'         => $data['notes'] ?? null,
-            'category_id'   => $data['category_id'] ?? null,
-            'cuisine_type'  => $data['cuisine_type'] ?? null,
-            'meal_type'     => $data['meal_type'] ?? null,
-            'difficulty'    => $data['difficulty'] ?? 'easy',
-            'prep_time'     => $data['prep_time'] ?? null,
-            'cook_time'     => $data['cook_time'] ?? null,
-            'servings'      => $data['servings'] ?? null,
-            'ingredients'   => $ingredients,
-            'thumbnail_url' => $thumbnailUrl,
-            'is_published'  => true,
-        ]);
+        // Custom fields are checked before the recipe is created, so a bad value never
+        // leaves a half-created recipe behind.
+        $customFieldInput = $request->input('custom_fields', []);
+        $customFieldErrors = CustomFieldValues::validationErrors('recipe', $customFieldInput);
+        if ($customFieldErrors) {
+            throw ValidationException::withMessages($customFieldErrors);
+        }
+
+        $recipe = DB::transaction(function () use ($data, $slug, $thumbnailUrl, $ingredients, $customFieldInput) {
+            $recipe = Recipe::create([
+                'uuid'          => (string) Str::uuid(),
+                'user_id'       => auth()->id(),
+                'title'         => $data['title'],
+                'slug'          => $slug,
+                'description'   => $data['description'] ?? null,
+                'body'          => $data['body'],
+                'notes'         => $data['notes'] ?? null,
+                'category_id'   => $data['category_id'] ?? null,
+                'cuisine_type'  => $data['cuisine_type'] ?? null,
+                'meal_type'     => $data['meal_type'] ?? null,
+                'difficulty'    => $data['difficulty'] ?? 'easy',
+                'prep_time'     => $data['prep_time'] ?? null,
+                'cook_time'     => $data['cook_time'] ?? null,
+                'servings'      => $data['servings'] ?? null,
+                'ingredients'   => $ingredients,
+                'thumbnail_url' => $thumbnailUrl,
+                'is_published'  => true,
+            ]);
+
+            CustomFieldValues::apply($recipe, 'recipe', $customFieldInput);
+
+            return $recipe;
+        });
 
         $this->syncTagsOnto($recipe, $data['tags'] ?? '', $data['title'] . "\n" . ($data['description'] ?? ''));
 
@@ -180,7 +200,13 @@ class RecipeController extends Controller
             ->filter(fn (Topic $t) => $t->canBePostedToBy(auth()->user()));
         $currentTags = $recipe->tags->pluck('name_en')->implode(', ');
 
-        return view('recipes.edit', compact('recipe', 'recipeCategories', 'topics', 'currentTags'));
+        $saved = $recipe->customFieldValueMap();
+        $customFields = CustomField::activeFor('recipe')->map(function (CustomField $f) use ($saved) {
+            $f->value = $saved[$f->id] ?? null;
+            return $f;
+        });
+
+        return view('recipes.edit', compact('recipe', 'recipeCategories', 'topics', 'currentTags', 'customFields'));
     }
 
     public function update(Request $request, Recipe $recipe)
@@ -215,6 +241,8 @@ class RecipeController extends Controller
             'ingredients'   => $ingredients,
             'thumbnail_url' => $thumbnailUrl,
         ]);
+
+        CustomFieldValues::save($recipe, 'recipe', $request->input('custom_fields', []));
 
         $this->syncTagsOnto($recipe, $data['tags'] ?? '', $data['title'] . "\n" . ($data['description'] ?? ''));
 

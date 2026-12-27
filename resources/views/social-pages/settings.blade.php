@@ -527,6 +527,21 @@
             </div>
         </div>
 
+        {{-- GROUP 4.5: Custom fields (Admin > Customization > Custom Fields) --}}
+        @if($customFields->isNotEmpty())
+        <div>
+            <p class="text-xs font-bold text-gray-400 uppercase tracking-widest px-1 mb-2">More fields</p>
+            <div class="bg-white rounded-2xl shadow-sm overflow-hidden p-4 space-y-4">
+                @foreach($customFields as $field)
+                @include('partials.custom-field-input', [
+                    'field' => $field,
+                    'inputClass' => 'w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500',
+                ])
+                @endforeach
+            </div>
+        </div>
+        @endif
+
         <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl transition mt-2">
             Save changes
         </button>

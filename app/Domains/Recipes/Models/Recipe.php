@@ -58,6 +58,17 @@ class Recipe extends Model
         return $user && $this->likes()->where('user_id', $user->id)->exists();
     }
 
+    public function customFieldValues()
+    {
+        return $this->morphMany(\App\Domains\Admin\Models\CustomFieldValue::class, 'valuable');
+    }
+
+    /** This recipe's saved custom field values, keyed by custom_field_id. */
+    public function customFieldValueMap(): array
+    {
+        return $this->customFieldValues()->pluck('value', 'custom_field_id')->all();
+    }
+
     public function scopePublished($query)
     {
         return $query->where('is_published', true);

@@ -15,8 +15,11 @@ use App\Models\Blog\Category;
 use App\Models\Blog\Tag;
 use App\Models\UserEngagement\User;
 use App\Models\Blog\Bookmark;
+use App\Domains\Admin\Models\CustomField;
+use App\Domains\Admin\Services\CustomFieldValues;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class QuestionController extends Controller
 {
@@ -165,9 +168,11 @@ class QuestionController extends Controller
         $hasFlagged = $userId && DB::table('question_flags')
             ->where('question_id', $question->id)->where('user_id', $userId)->exists();
 
+        $customFields = CustomFieldValues::forDisplay($question, 'question');
+
         return view('questions.show', array_merge(
             compact('question', 'relatedQuestions', 'userQuestionVote', 'userAnswerVotes',
-                    'isFollowing', 'isBookmarked', 'hasFlagged'),
+                    'isFollowing', 'isBookmarked', 'hasFlagged', 'customFields'),
             $this->sidebarData()
         ));
     }
@@ -176,7 +181,8 @@ class QuestionController extends Controller
     {
         $categories = Category::where('is_active', true)->orderBy('sort_order')->get();
         $tags       = Tag::orderBy('name_en')->get();
-        return view('questions.ask', array_merge(compact('categories', 'tags'), $this->sidebarData()));
+        $customFields = CustomField::activeFor('question')->where('show_in_registration', true)->values();
+        return view('questions.ask', array_merge(compact('categories', 'tags', 'customFields'), $this->sidebarData()));
     }
 
     public function store(Request $request)
@@ -193,6 +199,14 @@ class QuestionController extends Controller
             return redirect()->route('login')->with('error', 'Please login to ask a question.');
         }
 
+        // Custom fields are checked before the question is created, so a bad value never
+        // leaves a half-created question behind.
+        $customFieldInput = $request->input('custom_fields', []);
+        $customFieldErrors = CustomFieldValues::validationErrors('question', $customFieldInput);
+        if ($customFieldErrors) {
+            throw ValidationException::withMessages($customFieldErrors);
+        }
+
         $slug = Str::slug($request->title);
         $base = $slug; $i = 1;
         while (Question::where('slug', $slug)->exists()) {
@@ -204,19 +218,25 @@ class QuestionController extends Controller
             $imagePath = $this->saveOptimizedThumbnail($request->file('featured_image'), 'questions');
         }
 
-        $question = Question::create([
-            'user_id'        => auth()->id(),
-            'title'          => $request->title,
-            'slug'           => $slug,
-            'content'        => $request->content,
-            'category_id'    => $request->category_id ?: null,
-            'featured_image' => $imagePath,
-            'is_poll'        => $request->boolean('is_poll'),
-            'is_anonymous'   => $request->boolean('is_anonymous'),
-            'is_private'     => $request->boolean('is_private'),
-            'notify_email'   => $request->boolean('notify_email', true),
-            'status'         => 'open',
-        ]);
+        $question = DB::transaction(function () use ($request, $slug, $imagePath, $customFieldInput) {
+            $question = Question::create([
+                'user_id'        => auth()->id(),
+                'title'          => $request->title,
+                'slug'           => $slug,
+                'content'        => $request->content,
+                'category_id'    => $request->category_id ?: null,
+                'featured_image' => $imagePath,
+                'is_poll'        => $request->boolean('is_poll'),
+                'is_anonymous'   => $request->boolean('is_anonymous'),
+                'is_private'     => $request->boolean('is_private'),
+                'notify_email'   => $request->boolean('notify_email', true),
+                'status'         => 'open',
+            ]);
+
+            CustomFieldValues::apply($question, 'question', $customFieldInput);
+
+            return $question;
+        });
 
         if ($request->tags) {
             $tagNames = array_filter(array_map('trim', explode(',', $request->tags)));
@@ -482,7 +502,14 @@ class QuestionController extends Controller
         $categories   = Category::where('is_active', true)->orderBy('sort_order')->get();
         $tags         = Tag::orderBy('name_en')->get();
         $selectedTags = $question->tags->pluck('name_en')->implode(', ');
-        return view('questions.edit', compact('question', 'categories', 'tags', 'selectedTags'));
+
+        $saved = $question->customFieldValueMap();
+        $customFields = CustomField::activeFor('question')->map(function (CustomField $f) use ($saved) {
+            $f->value = $saved[$f->id] ?? null;
+            return $f;
+        });
+
+        return view('questions.edit', compact('question', 'categories', 'tags', 'selectedTags', 'customFields'));
     }
 
     public function update(Request $request, int $id)
@@ -536,6 +563,8 @@ class QuestionController extends Controller
             }
             $question->tags()->sync($tagIds);
         }
+
+        CustomFieldValues::save($question, 'question', $request->input('custom_fields', []));
 
         return redirect("/questions/{$question->slug}")->with('success', 'Question updated!');
     }

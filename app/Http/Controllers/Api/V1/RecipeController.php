@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domains\Admin\Models\CustomField;
+use App\Domains\Admin\Services\CustomFieldValues;
 use App\Domains\Recipes\Models\Recipe;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Recipes have their own module (App\Domains\Recipes\Models\Recipe). The JSON
@@ -46,7 +50,9 @@ class RecipeController extends ContentController
             ->with('user:id,name,username')
             ->firstOrFail();
 
-        return response()->json(['data' => $this->present($recipe, true)]);
+        return response()->json(['data' => $this->present($recipe, true) + [
+            'custom_fields' => $this->customFieldsFor($recipe, false),
+        ]]);
     }
 
     public function mine(Request $request)
@@ -61,7 +67,7 @@ class RecipeController extends ContentController
         $item = Recipe::findOrFail($id);
         $this->own($item, 'user_id');
 
-        return $this->one($this->present($item, true));
+        return $this->one($this->present($item, true) + ['custom_fields' => $this->customFieldsFor($item, true)]);
     }
 
     public function store(Request $request)
@@ -69,24 +75,38 @@ class RecipeController extends ContentController
         $data = $this->check($request, true);
         $data['servings'] ??= 2;
 
-        $item = Recipe::create([
-            'uuid'          => (string) Str::uuid(),
-            'user_id'       => $request->user()->id,
-            'category_id'   => null,
-            'slug'          => $this->slug('recipes', $data['title'], 'recipe'),
-            'title'         => $data['title'],
-            'description'   => $data['description'] ?? null,
-            'body'          => $this->stepsToBody($data['steps'] ?? []),
-            'is_published'  => true,
-            'thumbnail_url' => $this->image('thumbnail', 'recipes'),
-            'cuisine_type'  => $data['cuisine_type'] ?? null,
-            'meal_type'     => $data['meal_type'] ?? null,
-            'difficulty'    => $data['difficulty'],
-            'prep_time'     => isset($data['prep_time']) ? "{$data['prep_time']} mins" : null,
-            'cook_time'     => isset($data['cook_time']) ? "{$data['cook_time']} mins" : null,
-            'servings'      => (string) $data['servings'],
-            'ingredients'   => $this->ingredientsToObjects($data['ingredients'] ?? []),
-        ]);
+        // Custom fields are checked before the recipe is created, so a bad value never
+        // leaves a half-created recipe behind.
+        $customFieldInput = $request->input('custom_fields', []);
+        $errors = CustomFieldValues::validationErrors('recipe', $customFieldInput);
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $item = DB::transaction(function () use ($request, $data, $customFieldInput) {
+            $item = Recipe::create([
+                'uuid'          => (string) Str::uuid(),
+                'user_id'       => $request->user()->id,
+                'category_id'   => null,
+                'slug'          => $this->slug('recipes', $data['title'], 'recipe'),
+                'title'         => $data['title'],
+                'description'   => $data['description'] ?? null,
+                'body'          => $this->stepsToBody($data['steps'] ?? []),
+                'is_published'  => true,
+                'thumbnail_url' => $this->image('thumbnail', 'recipes'),
+                'cuisine_type'  => $data['cuisine_type'] ?? null,
+                'meal_type'     => $data['meal_type'] ?? null,
+                'difficulty'    => $data['difficulty'],
+                'prep_time'     => isset($data['prep_time']) ? "{$data['prep_time']} mins" : null,
+                'cook_time'     => isset($data['cook_time']) ? "{$data['cook_time']} mins" : null,
+                'servings'      => (string) $data['servings'],
+                'ingredients'   => $this->ingredientsToObjects($data['ingredients'] ?? []),
+            ]);
+
+            CustomFieldValues::apply($item, 'recipe', $customFieldInput);
+
+            return $item;
+        });
 
         return $this->one($item->only('id', 'slug'), 201);
     }
@@ -114,6 +134,10 @@ class RecipeController extends ContentController
         }
 
         $item->update($update);
+
+        if ($request->has('custom_fields')) {
+            CustomFieldValues::save($item, 'recipe', $request->input('custom_fields', []));
+        }
 
         return $this->one($item->only('id', 'slug'));
     }
@@ -211,5 +235,25 @@ class RecipeController extends ContentController
         }
 
         return $out;
+    }
+
+    /**
+     * $editable true returns every active field with its definition, for an edit screen;
+     * false returns only the ones marked "Show on Profile" that have a value, for display.
+     */
+    private function customFieldsFor(Recipe $recipe, bool $editable): array
+    {
+        if (!$editable) {
+            return CustomFieldValues::forDisplay($recipe, 'recipe')
+                ->map(fn (CustomField $f) => ['id' => $f->id, 'label' => $f->label, 'value' => $f->value])
+                ->all();
+        }
+
+        $saved = $recipe->customFieldValueMap();
+
+        return CustomField::activeFor('recipe')->map(fn (CustomField $f) => [
+            'id' => $f->id, 'label' => $f->label, 'type' => $f->type, 'options' => $f->optionList(),
+            'is_mandatory' => $f->is_mandatory, 'value' => $saved[$f->id] ?? null,
+        ])->all();
     }
 }

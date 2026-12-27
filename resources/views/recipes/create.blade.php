@@ -238,6 +238,22 @@
                     </div>
                 </div>
 
+                @if($customFields->isNotEmpty())
+                <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
+                    <div class="px-4 py-3 border-b border-gray-50 dark:border-gray-700">
+                        <h3 class="text-sm font-bold text-gray-900 dark:text-white">Extra details</h3>
+                    </div>
+                    <div class="p-4 space-y-4">
+                        @foreach($customFields as $field)
+                        @include('partials.custom-field-input', [
+                            'field' => $field,
+                            'inputClass' => 'w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500',
+                        ])
+                        @endforeach
+                    </div>
+                </div>
+                @endif
+
             </div>{{-- /sidebar --}}
 
         </div>{{-- /two-column --}}

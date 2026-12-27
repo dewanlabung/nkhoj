@@ -18,12 +18,46 @@ confirmation is required, `auth/register` returns `verification_required` and no
 ## Public reading
 `posts`, `posts/{slug}`, `categories`, `events`, `events/{slug}`, `recipes`, `recipes/{slug}`,
 `questions`, `questions/{slug}`, `pages`, `pages/{slug}`, `pages/{slug}/posts`,
-`stories`, `stories/{id}`, `hashtags`, `hashtags/{slug}`, `search`, `users/{username}`, `blog`
+`stories`, `stories/{id}`, `hashtags`, `hashtags/{slug}`, `search`, `users/{username}`, `blog`,
+`reaction-types`, `custom-fields`
 
 `GET blog` (optional `?topic={slug}`) is the Hamropatro-style blog hub shown at `/blog`
 on the website: one call returns `data.topics` (the tab bar), `data.active_topic`,
 `data.top_authors`, `data.popular_pages`, `data.trending_tags`, `data.top_stories`,
 `data.picks` and `data.latest` (paginated, same `meta` shape as other lists).
+
+## Reactions
+
+`GET reaction-types` lists the admin-managed reaction package (Admin > Customization >
+Reactions) people can leave on a post or a comment — `{key, label_en, label_ne, emoji}`,
+in display order, enabled ones only. Send the `key` as `emoji` to `POST react/{postId}`
+or `POST comments/{comment}/react` (unauthenticated web endpoints, not under `/api/v1`).
+
+## Custom Fields
+
+`GET custom-fields?for=user` (default `user`; also `page`, `event`, `question`, `recipe`,
+`support_ticket`) lists the admin-defined extra fields (Admin > Customization > Custom
+Fields) for that kind of thing — id, label, description, type (`text`, `textarea`,
+`select`, `multiselect`, `checkbox`, `date`, `url`), `options` (for select/multiselect),
+place, length, mandatory, and whether it belongs on a registration form or in search, so
+the app can build the right input.
+
+For your own user fields: `GET me/custom-fields` returns the same, each with your saved
+`value`. `PUT me/custom-fields` (`fields`: `{field_id: value}`) saves them — needs a
+"write" token, limited to 20 a minute; a mandatory field left empty, or a value over its
+length or not one of its options, is rejected with the usual `{message, errors}` shape.
+
+Questions, recipes and support tickets carry their own saved custom field values too, sent
+and accepted as `custom_fields` (`{field_id: value}`) wherever that type is created, updated,
+or read — see "Your own content" and "Support tickets" below. A bad value (a mandatory
+field left empty, too long, or not one of a select's options) is rejected the same way as
+`PUT me/custom-fields`, and for creation the item is never saved at all when that happens.
+
+Page and event custom fields are saved on the website (page settings, event creation,
+and the registration form all show fields marked "Show in Registration"/"Show on Profile"
+the same way the account page does for users), but a page's or event's own *saved* values
+aren't in the app API yet — only the field definitions (`GET custom-fields?for=page|event`)
+are. `GET pages/{slug}` / `GET events/{slug}` don't include them today.
 
 ## Your own content (signed in)
 For `posts`, `events`, `recipes`, `questions`, `pages`, `stories`:
@@ -50,9 +84,30 @@ To upload a new photo while editing, send the same fields as multipart `POST {ty
 `GET pages` also takes `sort` (`popular`, `newest`, `rating`, `name`) and `country` (two-letter code).
 | stories | media (file) or post_id | caption (the only field that can be edited) |
 
+`recipes` and `questions` also take `custom_fields` (`{field_id: value}`) on create and
+update, and `GET questions/{slug}`, `GET recipes/{slug}`, `GET me/questions/{id}` and
+`GET me/recipes/{id}` include a `custom_fields` array — `{id, label, value}` on the public
+`show` (only fields marked "Show on Profile" with a value), `{id, label, type, options,
+is_mandatory, value}` on `me/.../{id}` (every active field, for an edit screen).
+
 Also: `POST questions/{id}/answers` (`content`, `is_anonymous`), `PATCH|DELETE answers/{id}`,
 `POST pages/{id}/posts` (`body`, `image`, `video_url`), `DELETE page-posts/{id}`,
 `GET hashtags-feed`, `POST hashtags/{id}/follow`.
+
+## Support tickets
+
+Tickets are private to their requester (and to staff on the website), so there is no
+public index or show — only your own.
+
+| Call | Does |
+|---|---|
+| `GET me/tickets` (`?status=`) | your tickets, newest first |
+| `GET me/tickets/{id}` | one ticket, its replies, and its `custom_fields` (every active field, for an edit screen) |
+| `POST tickets` (`subject`, `body`, `priority?`, `custom_fields?`) | open a ticket — limited to 10 a minute |
+| `POST tickets/{id}/replies` (`body`) | add your own reply — limited to 20 a minute |
+
+`support_ticket` is the `field_for` value for custom fields on tickets. A bad or missing
+mandatory custom field value is rejected and the ticket is never created.
 
 Recipes are their own module again as of 2026-12-30 (they were briefly stored as a `post`
 with `post_format=recipe`); the `/recipes*` JSON fields above are unchanged either way.

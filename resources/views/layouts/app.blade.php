@@ -89,22 +89,26 @@
     @php
         $__brandHex = $__s['appearance']['brand_color'] ?? '#6366f1';
         // Generate shade palette from base hex
-        function __hexToHsl(string $hex): array {
-            $hex = ltrim($hex, '#');
-            $r = hexdec(substr($hex,0,2))/255; $g = hexdec(substr($hex,2,2))/255; $b = hexdec(substr($hex,4,2))/255;
-            $max = max($r,$g,$b); $min = min($r,$g,$b); $l = ($max+$min)/2;
-            if ($max === $min) { $h = $s = 0; } else {
-                $d = $max-$min; $s = $l > 0.5 ? $d/(2-$max-$min) : $d/($max+$min);
-                $h = match(true) { $max===$r => ($g-$b)/$d + ($g<$b?6:0), $max===$g => ($b-$r)/$d+2, default => ($r-$g)/$d+4 };
-                $h /= 6;
+        if (! function_exists('__hexToHsl')) {
+            function __hexToHsl(string $hex): array {
+                $hex = ltrim($hex, '#');
+                $r = hexdec(substr($hex,0,2))/255; $g = hexdec(substr($hex,2,2))/255; $b = hexdec(substr($hex,4,2))/255;
+                $max = max($r,$g,$b); $min = min($r,$g,$b); $l = ($max+$min)/2;
+                if ($max === $min) { $h = $s = 0; } else {
+                    $d = $max-$min; $s = $l > 0.5 ? $d/(2-$max-$min) : $d/($max+$min);
+                    $h = match(true) { $max===$r => ($g-$b)/$d + ($g<$b?6:0), $max===$g => ($b-$r)/$d+2, default => ($r-$g)/$d+4 };
+                    $h /= 6;
+                }
+                return [round($h*360), round($s*100), round($l*100)];
             }
-            return [round($h*360), round($s*100), round($l*100)];
         }
-        function __hslToHex(int $h, int $s, int $l): string {
-            $s/=100; $l/=100; $c=(1-abs(2*$l-1))*$s; $x=$c*(1-abs(fmod($h/60,2)-1)); $m=$l-$c/2;
-            if ($h<60){$r=$c;$g=$x;$b=0;}elseif($h<120){$r=$x;$g=$c;$b=0;}elseif($h<180){$r=0;$g=$c;$b=$x;}
-            elseif($h<240){$r=0;$g=$x;$b=$c;}elseif($h<300){$r=$x;$g=0;$b=$c;}else{$r=$c;$g=0;$b=$x;}
-            return sprintf('#%02x%02x%02x',round(($r+$m)*255),round(($g+$m)*255),round(($b+$m)*255));
+        if (! function_exists('__hslToHex')) {
+            function __hslToHex(int $h, int $s, int $l): string {
+                $s/=100; $l/=100; $c=(1-abs(2*$l-1))*$s; $x=$c*(1-abs(fmod($h/60,2)-1)); $m=$l-$c/2;
+                if ($h<60){$r=$c;$g=$x;$b=0;}elseif($h<120){$r=$x;$g=$c;$b=0;}elseif($h<180){$r=0;$g=$c;$b=$x;}
+                elseif($h<240){$r=0;$g=$x;$b=$c;}elseif($h<300){$r=$x;$g=0;$b=$c;}else{$r=$c;$g=0;$b=$x;}
+                return sprintf('#%02x%02x%02x',round(($r+$m)*255),round(($g+$m)*255),round(($b+$m)*255));
+            }
         }
         [$__h, $__s, $__l] = __hexToHsl($__brandHex);
         $__brand = [
