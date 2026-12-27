@@ -89,6 +89,13 @@
             @include('partials.tinymce', ['editorId' => 'widget-html-edit', 'height' => 320, 'mediaType' => 'posts'])
         </div>
 
+        @php
+            $cgShowSearch = old('config.show_search', $widget->config['show_search'] ?? true);
+            $cgSearchPlaceholder = old('config.search_placeholder', $widget->config['search_placeholder'] ?? 'Search topics…');
+            $cgTiles = old('config.categories', $widget->config['categories'] ?? []);
+        @endphp
+        @include('admin.partials._category_grid_editor')
+
         <div class="flex justify-end">
             <button class="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg transition-colors">
                 Save Changes

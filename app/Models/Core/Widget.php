@@ -47,13 +47,44 @@ class Widget extends Model
     public static function positions(): array
     {
         return [
-            'sidebar'       => 'Sidebar (all pages)',
-            'post_sidebar'  => 'Post Page Sidebar',
-            'category_page' => 'Category Page Sidebar',
-            'home_top'      => 'Homepage — Top',
-            'home_bottom'   => 'Homepage — Bottom',
-            'latest_posts'  => 'Latest Posts Section',
-            'footer'        => 'Footer',
+            'sidebar'          => 'Sidebar (all pages)',
+            'post_sidebar'     => 'Post Page Sidebar',
+            'recipe_sidebar'   => 'Recipe Page Sidebar',
+            'event_sidebar'    => 'Event Page Sidebar',
+            'question_sidebar' => 'Question Page Sidebar',
+            'page_sidebar'     => 'Static Page Sidebar',
+            'category_page'    => 'Category Page Sidebar',
+            'home_top'         => 'Homepage — Top',
+            'home_bottom'      => 'Homepage — Bottom',
+            'latest_posts'     => 'Latest Posts Section',
+            'footer'           => 'Footer',
+        ];
+    }
+
+    /**
+     * Preset color themes for category_grid tiles, kept to a fixed palette so the
+     * admin UI can only ever select classes already compiled into the Tailwind
+     * build (tailwind.config.js content globs scan this file).
+     */
+    public static function colorPresets(): array
+    {
+        return [
+            'blue'    => ['bg' => 'bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/40', 'text' => 'text-blue-700 dark:text-blue-300'],
+            'purple'  => ['bg' => 'bg-purple-50 dark:bg-purple-900/20 hover:bg-purple-100 dark:hover:bg-purple-900/40', 'text' => 'text-purple-700 dark:text-purple-300'],
+            'gray'    => ['bg' => 'bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700', 'text' => 'text-gray-700 dark:text-gray-300'],
+            'red'     => ['bg' => 'bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40', 'text' => 'text-red-700 dark:text-red-300'],
+            'green'   => ['bg' => 'bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/40', 'text' => 'text-green-700 dark:text-green-300'],
+            'orange'  => ['bg' => 'bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/40', 'text' => 'text-orange-700 dark:text-orange-300'],
+            'indigo'  => ['bg' => 'bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/40', 'text' => 'text-indigo-700 dark:text-indigo-300'],
+            'yellow'  => ['bg' => 'bg-yellow-50 dark:bg-yellow-900/20 hover:bg-yellow-100 dark:hover:bg-yellow-900/40', 'text' => 'text-yellow-700 dark:text-yellow-300'],
+            'cyan'    => ['bg' => 'bg-cyan-50 dark:bg-cyan-900/20 hover:bg-cyan-100 dark:hover:bg-cyan-900/40', 'text' => 'text-cyan-700 dark:text-cyan-300'],
+            'pink'    => ['bg' => 'bg-pink-50 dark:bg-pink-900/20 hover:bg-pink-100 dark:hover:bg-pink-900/40', 'text' => 'text-pink-700 dark:text-pink-300'],
+            'teal'    => ['bg' => 'bg-teal-50 dark:bg-teal-900/20 hover:bg-teal-100 dark:hover:bg-teal-900/40', 'text' => 'text-teal-700 dark:text-teal-300'],
+            'emerald' => ['bg' => 'bg-emerald-50 dark:bg-emerald-900/20 hover:bg-emerald-100 dark:hover:bg-emerald-900/40', 'text' => 'text-emerald-700 dark:text-emerald-300'],
+            'rose'    => ['bg' => 'bg-rose-50 dark:bg-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-900/40', 'text' => 'text-rose-700 dark:text-rose-300'],
+            'violet'  => ['bg' => 'bg-violet-50 dark:bg-violet-900/20 hover:bg-violet-100 dark:hover:bg-violet-900/40', 'text' => 'text-violet-700 dark:text-violet-300'],
+            'amber'   => ['bg' => 'bg-amber-50 dark:bg-amber-900/20 hover:bg-amber-100 dark:hover:bg-amber-900/40', 'text' => 'text-amber-700 dark:text-amber-300'],
+            'sky'     => ['bg' => 'bg-sky-50 dark:bg-sky-900/20 hover:bg-sky-100 dark:hover:bg-sky-900/40', 'text' => 'text-sky-700 dark:text-sky-300'],
         ];
     }
 

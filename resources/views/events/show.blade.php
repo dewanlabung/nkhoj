@@ -54,7 +54,8 @@
 @endpush
 
 @section('content')
-<div class="max-w-4xl mx-auto">
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+<div class="lg:col-span-2">
     <nav class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mb-6">
         <a href="/events" class="hover:text-indigo-500">Events</a>
         @if($event->category)<span>/</span><a href="/events?category={{ urlencode($event->category) }}" class="hover:text-indigo-500">{{ $event->category }}</a>@endif
@@ -187,6 +188,15 @@
         </div>
     </div>
     @endif
+</div>
+
+<aside class="space-y-6">
+    @if(isset($sidebarWidgets) && $sidebarWidgets->isNotEmpty())
+        @foreach($sidebarWidgets as $widget)
+            @include('partials._widget', ['widget' => $widget, 'data' => $widgetData ?? []])
+        @endforeach
+    @endif
+</aside>
 </div>
 
 @auth

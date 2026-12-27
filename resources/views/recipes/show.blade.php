@@ -40,7 +40,8 @@
 
 @section('content')
 @php $reviews = $ratings->filter(fn ($r) => filled($r->review)); @endphp
-<div class="max-w-4xl mx-auto">
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+<div class="lg:col-span-2">
     <nav class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mb-6">
         <a href="/recipe" class="hover:text-brand-500">Recipes</a>
         @if($recipe->cuisine_type)<span>/</span><a href="/recipe?cuisine={{ urlencode($recipe->cuisine_type) }}" class="hover:text-brand-500">{{ $recipe->cuisine_type }}</a>@endif
@@ -283,5 +284,14 @@
         </div>
     </div>
     @endif
+</div>
+
+<aside class="space-y-6">
+    @if(isset($sidebarWidgets) && $sidebarWidgets->isNotEmpty())
+        @foreach($sidebarWidgets as $widget)
+            @include('partials._widget', ['widget' => $widget, 'data' => $widgetData ?? []])
+        @endforeach
+    @endif
+</aside>
 </div>
 @endsection

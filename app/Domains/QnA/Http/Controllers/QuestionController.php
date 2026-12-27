@@ -17,6 +17,7 @@ use App\Models\UserEngagement\User;
 use App\Models\Blog\Bookmark;
 use App\Domains\Admin\Models\CustomField;
 use App\Domains\Admin\Services\CustomFieldValues;
+use App\Models\Core\Widget;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -170,9 +171,12 @@ class QuestionController extends Controller
 
         $customFields = CustomFieldValues::forDisplay($question, 'question');
 
+        $sidebarWidgets = Widget::forPosition('sidebar')->merge(Widget::forPosition('question_sidebar'));
+        $widgetData = Widget::dataFor($sidebarWidgets->pluck('type')->unique());
+
         return view('questions.show', array_merge(
             compact('question', 'relatedQuestions', 'userQuestionVote', 'userAnswerVotes',
-                    'isFollowing', 'isBookmarked', 'hasFlagged', 'customFields'),
+                    'isFollowing', 'isBookmarked', 'hasFlagged', 'customFields', 'sidebarWidgets', 'widgetData'),
             $this->sidebarData()
         ));
     }

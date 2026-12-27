@@ -11,6 +11,7 @@ use App\Domains\Recipes\Models\Recipe;
 use App\Domains\Recipes\Models\RecipeCategory;
 use App\Domains\Recipes\Models\RecipeRating;
 use App\Http\Controllers\Controller;
+use App\Models\Core\Widget;
 use App\Traits\SavesOptimizedThumbnail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -83,7 +84,10 @@ class RecipeController extends Controller
 
         $customFields = CustomFieldValues::forDisplay($recipe, 'recipe');
 
-        return view('recipes.show', compact('recipe', 'isLiked', 'myRating', 'ratings', 'related', 'customFields'));
+        $sidebarWidgets = Widget::forPosition('sidebar')->merge(Widget::forPosition('recipe_sidebar'));
+        $widgetData = Widget::dataFor($sidebarWidgets->pluck('type')->unique());
+
+        return view('recipes.show', compact('recipe', 'isLiked', 'myRating', 'ratings', 'related', 'customFields', 'sidebarWidgets', 'widgetData'));
     }
 
     public function create()

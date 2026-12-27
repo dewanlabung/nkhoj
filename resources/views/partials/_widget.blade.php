@@ -144,6 +144,7 @@
 $cfg = $widget->config ?? [];
 $showSearch = $cfg['show_search'] ?? true;
 $searchPlaceholder = $cfg['search_placeholder'] ?? 'Search topics…';
+$presets = \App\Models\Core\Widget::colorPresets();
 $cats = $cfg['categories'] ?? [
     ['slug' => 'science',    'label' => 'Science',     'icon' => '🔬', 'color' => 'bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/40',    'text' => 'text-blue-700 dark:text-blue-300'],
     ['slug' => 'it',         'label' => 'IT',           'icon' => '💻', 'color' => 'bg-purple-50 dark:bg-purple-900/20 hover:bg-purple-100 dark:hover:bg-purple-900/40', 'text' => 'text-purple-700 dark:text-purple-300'],
@@ -163,11 +164,17 @@ $cats = $cfg['categories'] ?? [
     </h3>
     <div class="grid grid-cols-3 gap-2 mb-3">
         @foreach($cats as $cat)
-        <a href="/category/{{ $cat['slug'] }}"
+        @php
+            $preset = $presets[$cat['color_key'] ?? null] ?? null;
+            $bgClasses = $preset['bg'] ?? ($cat['color'] ?? 'bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700');
+            $textClasses = $preset['text'] ?? ($cat['text'] ?? 'text-gray-700 dark:text-gray-300');
+            $href = $cat['link'] ?? (isset($cat['slug']) ? '/category/'.$cat['slug'] : '#');
+        @endphp
+        <a href="{{ $href }}"
            x-show="!q || '{{ strtolower($cat['label']) }}'.includes(q.toLowerCase())"
-           class="flex flex-col items-center gap-1.5 p-2.5 rounded-xl transition-colors cursor-pointer {{ $cat['color'] }}">
+           class="flex flex-col items-center gap-1.5 p-2.5 rounded-xl transition-colors cursor-pointer {{ $bgClasses }}">
             <span class="text-2xl leading-none">{{ $cat['icon'] }}</span>
-            <span class="text-[10px] font-semibold leading-tight text-center {{ $cat['text'] }}">{{ $cat['label'] }}</span>
+            <span class="text-[10px] font-semibold leading-tight text-center {{ $textClasses }}">{{ $cat['label'] }}</span>
         </a>
         @endforeach
     </div>

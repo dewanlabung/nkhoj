@@ -306,7 +306,35 @@ class SettingsController extends BaseAdminController
             'widgets'   => $widgets,
             'types'     => Widget::types(),
             'positions' => Widget::positions(),
+            'presets'   => Widget::colorPresets(),
+            'topics'    => \App\Domains\Blog\Models\Category::orderBy('name_en')->get(['id', 'name_en', 'slug', 'icon', 'color']),
         ]);
+    }
+
+    private function widgetConfigRules(): array
+    {
+        return [
+            'config'                          => 'nullable|array',
+            'config.html'                      => 'nullable|string',
+            'config.show_search'                => 'nullable|boolean',
+            'config.search_placeholder'         => 'nullable|string|max:150',
+            'config.categories'                 => 'nullable|array',
+            'config.categories.*.icon'          => 'nullable|string|max:20',
+            'config.categories.*.label'         => 'nullable|string|max:60',
+            'config.categories.*.link'          => 'nullable|string|max:300',
+            'config.categories.*.color_key'     => 'nullable|string|in:' . implode(',', array_keys(Widget::colorPresets())),
+        ];
+    }
+
+    private function normalizeWidgetConfig(array $data): array
+    {
+        if (($data['type'] ?? null) === 'category_grid') {
+            $data['config']['show_search'] = isset($data['config']['show_search']) ? (bool) $data['config']['show_search'] : false;
+            $data['config']['categories'] = collect($data['config']['categories'] ?? [])
+                ->filter(fn ($c) => !empty($c['label']))
+                ->values()->all();
+        }
+        return $data;
     }
 
     public function storeWidget(Request $request)
@@ -317,7 +345,8 @@ class SettingsController extends BaseAdminController
             'title'            => 'required|string|max:150',
             'where_to_display' => 'required|in:' . implode(',', array_keys(Widget::positions())),
             'display_order'    => 'nullable|integer|min:0|max:999',
-        ]);
+        ] + $this->widgetConfigRules());
+        $data = $this->normalizeWidgetConfig($data);
         Widget::create($data + ['is_active' => true, 'display_order' => $data['display_order'] ?? 0]);
         $this->flushWidgetCaches();
         return back()->with('success', 'Widget created.');
@@ -330,6 +359,8 @@ class SettingsController extends BaseAdminController
             'widget'    => Widget::findOrFail($id),
             'types'     => Widget::types(),
             'positions' => Widget::positions(),
+            'presets'   => Widget::colorPresets(),
+            'topics'    => \App\Domains\Blog\Models\Category::orderBy('name_en')->get(['id', 'name_en', 'slug', 'icon', 'color']),
         ]);
     }
 
@@ -341,7 +372,8 @@ class SettingsController extends BaseAdminController
             'title'            => 'required|string|max:150',
             'where_to_display' => 'required|in:' . implode(',', array_keys(Widget::positions())),
             'display_order'    => 'nullable|integer|min:0|max:999',
-        ]);
+        ] + $this->widgetConfigRules());
+        $data = $this->normalizeWidgetConfig($data);
         Widget::findOrFail($id)->update($data + ['is_active' => $request->boolean('is_active'), 'display_order' => $data['display_order'] ?? 0]);
         $this->flushWidgetCaches();
         return redirect('/admin/widgets')->with('success', 'Widget updated.');
