@@ -1,6 +1,13 @@
 @extends('layouts.app')
 @section('shell', 'left')
 @section('title', $event->title . ' – Nkhoj Events')
+@section('description', Str::limit(strip_tags($event->description ?? ''), 155))
+@php
+    $__eventKeywords = collect([$event->topic?->name_en, $event->category])
+        ->merge($event->tags->pluck('name'))
+        ->filter()->unique()->implode(', ');
+@endphp
+@section('keywords', $__eventKeywords)
 
 @push('head')
 <meta property="og:title" content="{{ $event->title }}">
@@ -32,6 +39,7 @@
     @if($event->thumbnail_url)"image": "{{ $event->thumbnail_url }}",@endif
     @if($event->description)"description": "{{ addslashes(strip_tags(Str::limit($event->description, 200))) }}",@endif
     @if($event->organizer)"organizer": { "@type": "Organization", "name": "{{ addslashes($event->organizer) }}" },@endif
+    @if($__eventKeywords)"keywords": "{{ addslashes($__eventKeywords) }}",@endif
     @if(!$event->is_free)
     "offers": {
         "@type": "Offer",

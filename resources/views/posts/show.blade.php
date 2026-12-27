@@ -10,15 +10,19 @@
     $__postDesc = $post->seo_desc ?: $__seo->description('post', [
         'excerpt' => strip_tags($post->excerpt ?? ''),
     ]);
+    $__postKeywords = collect([$post->category?->name_en])
+        ->merge($post->tags->pluck('name'))
+        ->filter()->unique()->implode(', ');
 @endphp
 @section('title', $__postTitle)
 @section('description', $__postDesc)
+@section('keywords', $__postKeywords)
 @section('og_type', 'article')
 @if($post->thumbnail_url)
 @section('og_image', $post->thumbnail_url)
 @endif
 @section('canonical', url('/posts/'.$post->slug))
-@push('jsonld')
+@section('jsonld')
 <script type="application/ld+json">
 {
     "@context": "https://schema.org",
@@ -40,6 +44,12 @@
     "@type": "NewsArticle",
     "headline": "{{ addslashes($post->seo_title ?? $post->title) }}",
     "description": "{{ addslashes($post->seo_desc ?? $post->excerpt) }}",
+    @if($__postKeywords)
+    "keywords": "{{ addslashes($__postKeywords) }}",
+    @endif
+    @if($post->category)
+    "about": { "@type": "Thing", "name": "{{ addslashes($post->category->name_en) }}" },
+    @endif
     "url": "{{ url('/posts/'.$post->slug) }}",
     @if($post->thumbnail_url)
     "image": ["{{ $post->thumbnail_url }}"],
@@ -57,7 +67,7 @@
     }
 }
 </script>
-@endpush
+@endsection
 
 @section('content')
 {{-- Reading progress bar --}}

@@ -1,6 +1,16 @@
 @extends('layouts.app')
 @section('shell', 'left')
 @section('title', $question->title)
+@section('description', Str::limit(strip_tags($question->content ?? ''), 155))
+@php
+    $__questionKeywords = collect([$question->category?->name_en])
+        ->merge($question->tags->pluck('name'))
+        ->filter()->unique()->implode(', ');
+@endphp
+@section('keywords', $__questionKeywords)
+@if($question->featured_image)
+@section('og_image', $question->featured_image)
+@endif
 
 @push('head')
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
@@ -149,7 +159,7 @@
 
                     @if($question->featured_image)
                     <div class="mb-4 rounded-xl overflow-hidden">
-                        <img src="{{ asset('storage/'.$question->featured_image) }}" alt="{{ $question->title }}" class="w-full max-h-72 object-cover">
+                        <img src="{{ $question->featured_image }}" alt="{{ $question->title }}" class="w-full max-h-72 object-cover">
                     </div>
                     @endif
 
