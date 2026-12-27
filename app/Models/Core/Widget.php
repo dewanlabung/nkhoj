@@ -222,17 +222,24 @@ class Widget extends Model
      * count, so they're not an option here), within a configurable time window,
      * falling back to all-time if nothing was published in that window.
      */
-    public function resolveTrendingNow(): \Illuminate\Support\Collection
+    /**
+     * $forceTypes overrides the widget's own saved post_types — used by pages
+     * (e.g. the Blog hub) that must only ever show Posts regardless of how
+     * this widget instance is configured elsewhere.
+     */
+    public function resolveTrendingNow(?array $forceTypes = null): \Illuminate\Support\Collection
     {
         $cfg = $this->config ?? [];
-        $types = array_values(array_intersect($cfg['post_types'] ?? ['post'], ['post', 'recipe', 'question']));
+        $types = $forceTypes ?? array_values(array_intersect($cfg['post_types'] ?? ['post'], ['post', 'recipe', 'question']));
         if (empty($types)) {
             $types = ['post'];
         }
         $windowHours = max(1, (int) ($cfg['window_hours'] ?? 24));
         $limit = max(1, (int) ($cfg['limit'] ?? 5));
 
-        return Cache::remember("widget_trending_now_{$this->id}", 300, function () use ($types, $windowHours, $limit) {
+        $cacheKey = "widget_trending_now_{$this->id}_" . implode('-', $types);
+
+        return Cache::remember($cacheKey, 300, function () use ($types, $windowHours, $limit) {
             $items = self::trendingItemsSince($types, now()->subHours($windowHours), $limit);
             if ($items->isEmpty()) {
                 $items = self::trendingItemsSince($types, null, $limit);

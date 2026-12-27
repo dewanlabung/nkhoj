@@ -2,6 +2,8 @@
   Render a single widget block.
   $widget   - Widget model instance
   $data     - $widgetData array (pre-fetched in HomeController)
+  $context  - optional string, e.g. 'blog', to let a branch restrict itself
+              to that page's rules (trending_now forces Posts-only for 'blog')
 --}}
 @php $title = $widget->title; $type = $widget->type; @endphp
 
@@ -255,7 +257,8 @@ $bio = $cfg['bio'] ?? $spotlightUser?->bio ?? 'नेपाली पत्र�
 
 @elseif($type === 'trending_now')
 @php
-$trendingNow = $widget->resolveTrendingNow();
+// The Blog hub only ever shows Posts, whatever this widget instance is configured for elsewhere.
+$trendingNow = ($context ?? null) === 'blog' ? $widget->resolveTrendingNow(['post']) : $widget->resolveTrendingNow();
 $windowHours = (int) ($widget->config['window_hours'] ?? 24);
 $windowLabel = $windowHours >= 24 ? (intdiv($windowHours, 24) . 'd') : "{$windowHours}h";
 $typeBadges = ['post' => '📝', 'recipe' => '🍳', 'question' => '❓'];
