@@ -55,7 +55,12 @@ class LifeInKoreaContentSeedTest extends TestCase
 
             $this->assertSame('published', $post->status);
             $this->assertNotEmpty($post->title);
+            $this->assertIsArray($post->body, "Article for [{$slug}] should decode to a block array, not a raw/double-encoded JSON string (the bug that made posts/show.blade.php print the raw JSON on the page).");
             $this->assertNotEmpty($post->body);
+            foreach ($post->body as $block) {
+                $this->assertSame('paragraph', $block['type']);
+                $this->assertNotEmpty($block['content']);
+            }
             $this->assertSame($topic->id, $post->category_id, "Article for [{$slug}] should have been auto-filed to its topic by the hashtag rule, not left topicless.");
 
             $this->assertTrue(
@@ -113,5 +118,29 @@ class LifeInKoreaContentSeedTest extends TestCase
         $oldPost->refresh();
         $nhisTopic = Category::where('slug', 'healthcare-nhis')->first();
         $this->assertSame($nhisTopic->id, $oldPost->category_id);
+    }
+
+    public function test_the_repair_migration_fixes_double_encoded_bodies_without_touching_already_correct_ones(): void
+    {
+        $blocks = [['type' => 'paragraph', 'content' => 'Some text.']];
+
+        $post = Post::where('slug', 'like', 'life-in-korea-%')->first();
+        \Illuminate\Support\Facades\DB::table('posts')->where('id', $post->id)
+            ->update(['body' => json_encode(json_encode($blocks))]); // reproduce the double-encoding bug
+
+        $already = Post::where('slug', 'like', 'life-in-korea-%')->where('id', '!=', $post->id)->first();
+        $alreadyCorrectRaw = \Illuminate\Support\Facades\DB::table('posts')->where('id', $already->id)->value('body');
+
+        $repair = require database_path('migrations/2027_01_09_000000_fix_life_in_korea_post_body_double_encoding.php');
+        $repair->up();
+
+        $post->refresh();
+        $this->assertSame($blocks, $post->body);
+
+        $this->assertSame(
+            $alreadyCorrectRaw,
+            \Illuminate\Support\Facades\DB::table('posts')->where('id', $already->id)->value('body'),
+            'An already single-encoded body should be left untouched by the repair migration.'
+        );
     }
 }

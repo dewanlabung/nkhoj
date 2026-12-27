@@ -72,7 +72,7 @@ return new class extends Migration {
             'slug'         => 'life-in-korea-' . $t['slug'],
             'title'        => $t['post_title'],
             'excerpt'      => $t['post_excerpt'],
-            'body'         => json_encode(array_map(fn ($p) => ['type' => 'paragraph', 'content' => $p], $t['post_body'])),
+            'body'         => array_map(fn ($p) => ['type' => 'paragraph', 'content' => $p], $t['post_body']),
             'status'       => 'published',
             'post_format'  => 'article',
             'published_at' => now(),
