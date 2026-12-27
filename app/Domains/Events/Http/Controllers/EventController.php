@@ -4,6 +4,8 @@ namespace App\Domains\Events\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
+use App\Domains\Admin\Models\CustomField;
+use App\Domains\Admin\Services\CustomFieldValues;
 use App\Domains\Blog\Concerns\SyncsTags;
 use App\Domains\Blog\Models\Category as Topic;
 use App\Domains\Events\Models\EventCategory;
@@ -11,6 +13,7 @@ use App\Models\MediaContent\Event;
 use App\Models\MediaContent\EventAttendee;
 use App\Traits\SavesOptimizedThumbnail;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -72,15 +75,18 @@ class EventController extends Controller
             ->where('starts_at', '>=', now())
             ->orderBy('starts_at')->limit(4)->get();
 
-        return view('events.show', compact('event', 'isGoing', 'interested', 'related'));
+        $customFields = CustomFieldValues::forDisplay($event, 'event');
+
+        return view('events.show', compact('event', 'isGoing', 'interested', 'related', 'customFields'));
     }
 
     public function create()
     {
         $categories = EventCategory::active()->get();
+        $customFields = CustomField::activeFor('event')->where('show_in_registration', true)->values();
         $topics = Topic::roots()->enabled()->orderBy('sort_order')->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get()
             ->filter(fn (Topic $t) => $t->canBePostedToBy(auth()->user()));
-        return view('events.create', compact('categories', 'topics'));
+        return view('events.create', compact('categories', 'customFields', 'topics'));
     }
 
     /** @throws ValidationException */
@@ -121,6 +127,14 @@ class EventController extends Controller
             $this->guardTopicChoice((int) $data['category_id']);
         }
 
+        // Custom fields are checked before the event is created, so a bad value never
+        // leaves a half-created event behind.
+        $customFieldInput = $request->input('custom_fields', []);
+        $customFieldErrors = CustomFieldValues::validationErrors('event', $customFieldInput);
+        if ($customFieldErrors) {
+            throw ValidationException::withMessages($customFieldErrors);
+        }
+
         $slug = Str::slug($data['title']);
         $base = $slug ?: 'event'; $i = 1;
         while (Event::where('slug', $slug)->exists()) { $slug = "{$base}-{$i}"; $i++; }
@@ -130,26 +144,32 @@ class EventController extends Controller
             $thumbnailUrl = $this->saveOptimizedThumbnail($request->file('thumbnail'), 'events');
         }
 
-        $event = Event::create([
-            'uuid'             => Str::uuid(),
-            'user_id'          => auth()->id(),
-            'title'            => $data['title'],
-            'slug'             => $slug,
-            'description'      => $data['description'],
-            'category'         => $data['category'],
-            'category_id'      => $data['category_id'] ?? null,
-            'event_type'       => $data['event_type'],
-            'starts_at'        => $data['starts_at'],
-            'ends_at'          => $data['ends_at'] ?? null,
-            'venue'            => $data['venue'] ?? null,
-            'location'         => $data['location'] ?? null,
-            'organizer'        => $data['organizer'] ?? auth()->user()->name,
-            'registration_url' => $data['registration_url'] ?? null,
-            'ticket_price'     => $data['ticket_price'] ?? null,
-            'thumbnail_url'    => $thumbnailUrl,
-        ]);
+        $event = DB::transaction(function () use ($data, $slug, $thumbnailUrl, $customFieldInput) {
+            $event = Event::create([
+                'uuid'             => Str::uuid(),
+                'user_id'          => auth()->id(),
+                'title'            => $data['title'],
+                'slug'             => $slug,
+                'description'      => $data['description'] ?? null,
+                'category'         => $data['category'] ?? null,
+                'category_id'      => $data['category_id'] ?? null,
+                'event_type'       => $data['event_type'],
+                'starts_at'        => $data['starts_at'],
+                'ends_at'          => $data['ends_at'] ?? null,
+                'venue'            => $data['venue'] ?? null,
+                'location'         => $data['location'] ?? null,
+                'organizer'        => $data['organizer'] ?? auth()->user()->name,
+                'registration_url' => $data['registration_url'] ?? null,
+                'ticket_price'     => $data['ticket_price'] ?? null,
+                'thumbnail_url'    => $thumbnailUrl,
+            ]);
 
-        $this->syncTagsOnto($event, $data['tags'] ?? '', (string) $data['description']);
+            CustomFieldValues::apply($event, 'event', $customFieldInput);
+
+            return $event;
+        });
+
+        $this->syncTagsOnto($event, $data['tags'] ?? '', (string) ($data['description'] ?? ''));
 
         return redirect("/events/{$event->slug}")->with('success', 'Event created!');
     }

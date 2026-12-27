@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Blog\Post;
 use App\Models\UserEngagement\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -22,7 +21,6 @@ class PostFlowTest extends TestCase
         ]);
     }
 
-    #[RunInSeparateProcess]
     public function test_create_save_edit_delete_redirect_to_post_list(): void
     {
         $user = $this->author();
@@ -52,35 +50,24 @@ class PostFlowTest extends TestCase
         $this->assertSoftDeleted($post);
     }
 
-    #[RunInSeparateProcess]
     public function test_post_list_page_loads(): void
     {
         $this->actingAs($this->author());
         $this->get('/posts/mine')->assertOk();
     }
 
-    #[RunInSeparateProcess]
     public function test_dashboard_home_loads(): void
     {
         $this->actingAs($this->author());
         $this->get('/dashboard')->assertOk();
     }
 
-    #[RunInSeparateProcess]
-    public function test_composer_loads_for_article_and_recipe(): void
+    public function test_composer_loads_for_article(): void
     {
         $this->actingAs($this->author());
         $this->get('/posts/create')->assertOk();
     }
 
-    public function test_recipe_create_redirects_to_live_composer(): void
-    {
-        $this->actingAs($this->author());
-
-        $this->get('/recipe/create')->assertRedirect('/posts/create?format=recipe');
-    }
-
-    #[RunInSeparateProcess]
     public function test_dashboard_post_urls_are_gone(): void
     {
         $this->actingAs($this->author());

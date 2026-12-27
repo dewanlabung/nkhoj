@@ -9,11 +9,13 @@
 {{-- ── Inline helpers ─────────────────────────────────── --}}
 @php
 // Reusable card header
+if (! function_exists('settingsCardHeader')) {
 function settingsCardHeader(string $title, string $sub = ''): string {
     return '<div class="px-6 py-4 border-b border-gray-100 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/30">
         <h2 class="text-sm font-semibold text-gray-900 dark:text-white">' . e($title) . '</h2>'
         . ($sub ? '<p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">' . e($sub) . '</p>' : '')
         . '</div>';
+}
 }
 @endphp
 

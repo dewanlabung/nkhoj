@@ -44,6 +44,18 @@
                 @error('body')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
             </div>
 
+            @if($customFields->isNotEmpty())
+            {{-- Custom fields (Admin > Customization > Custom Fields) --}}
+            <div class="space-y-4">
+                @foreach($customFields as $field)
+                @include('partials.custom-field-input', [
+                    'field' => $field,
+                    'inputClass' => 'w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500',
+                ])
+                @endforeach
+            </div>
+            @endif
+
             <div class="flex gap-3">
                 <button type="submit"
                     class="flex-1 py-3 bg-brand-500 hover:bg-brand-600 text-white font-semibold rounded-xl transition-colors text-sm">

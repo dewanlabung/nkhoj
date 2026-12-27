@@ -160,4 +160,16 @@ class Post extends Model
         $words = str_word_count(strip_tags($this->excerpt . ' ' . json_encode($this->body)));
         return max(1, (int) ceil($words / 200));
     }
+
+    /** Admin-defined extra fields for recipe posts only (field_for 'recipe'). */
+    public function customFieldValues()
+    {
+        return $this->morphMany(\App\Domains\Admin\Models\CustomFieldValue::class, 'valuable');
+    }
+
+    /** This post's saved custom field values, keyed by custom_field_id. */
+    public function customFieldValueMap(): array
+    {
+        return $this->customFieldValues()->pluck('value', 'custom_field_id')->all();
+    }
 }

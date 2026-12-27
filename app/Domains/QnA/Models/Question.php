@@ -39,4 +39,25 @@ class Question extends Model
     public function flags()      { return $this->hasMany(\App\Models\QnA\QuestionFlag::class); }
     public function revisions()  { return $this->hasMany(\App\Models\QnA\QuestionRevision::class)->latest(); }
     public function bookmarks()  { return $this->morphMany(\App\Models\Blog\Bookmark::class, 'bookmarkable'); }
+
+    public function customFieldValues()
+    {
+        return $this->morphMany(\App\Domains\Admin\Models\CustomFieldValue::class, 'valuable');
+    }
+
+    /** This question's saved custom field values, keyed by custom_field_id. */
+    public function customFieldValueMap(): array
+    {
+        return $this->customFieldValues()->pluck('value', 'custom_field_id')->all();
+    }
+
+    /**
+     * Some controllers still type-hint the deprecated App\Models\QnA\Question proxy.
+     * Without this, a value saved through a proxy-typed instance and one read through this
+     * class would get different morph type strings and never find each other.
+     */
+    public function getMorphClass(): string
+    {
+        return self::class;
+    }
 }

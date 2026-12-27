@@ -84,6 +84,25 @@
         </form>
     </div>
 
+    {{-- Custom fields (Admin > Customization > Custom Fields) --}}
+    @if($customFields->isNotEmpty())
+    <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
+        <h2 class="font-bold text-gray-900 dark:text-white mb-5">More About You</h2>
+        <form method="POST" action="/account/custom-fields" class="space-y-4">
+            @csrf @method('PATCH')
+            @foreach($customFields as $field)
+            @include('partials.custom-field-input', [
+                'field' => $field,
+                'inputClass' => 'w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500',
+            ])
+            @endforeach
+            <div class="pt-2">
+                <button type="submit" class="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-xl">Save Changes</button>
+            </div>
+        </form>
+    </div>
+    @endif
+
     {{-- Email (read-only) --}}
     <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
         <h2 class="font-bold text-gray-900 dark:text-white mb-2">Email Address</h2>

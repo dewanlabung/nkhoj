@@ -169,6 +169,18 @@
                     </div>
                     @endif
 
+                    {{-- Custom fields (Admin > Customization > Custom Fields) --}}
+                    @if($customFields->isNotEmpty())
+                    <div class="flex flex-wrap gap-2 mb-5">
+                        @foreach($customFields as $field)
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs rounded-full">
+                            <span class="text-gray-400">{{ $field->label }}:</span>
+                            {{ $field->type === 'multiselect' ? str_replace(',', ', ', $field->value) : $field->value }}
+                        </span>
+                        @endforeach
+                    </div>
+                    @endif
+
                     {{-- Revisions notice --}}
                     @if($question->revisions()->count())
                     <p class="text-xs text-gray-400 mb-3">

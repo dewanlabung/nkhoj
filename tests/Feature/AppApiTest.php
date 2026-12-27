@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Admin\Models\CustomField;
+use App\Models\Support\SupportTicket;
 use App\Models\UserEngagement\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -95,5 +97,116 @@ class AppApiTest extends TestCase
         }
         $user = $this->user();
         $this->postJson('/api/v1/auth/token', ['email' => $user->email, 'password' => 'secret-pass-1', 'device_name' => 't'])->assertOk();
+    }
+
+    public function test_question_api_saves_and_shows_custom_fields(): void
+    {
+        $field = CustomField::create([
+            'field_for' => 'question', 'label' => 'Urgency', 'type' => 'text', 'length' => 50,
+            'show_in_registration' => true, 'show_in_profile' => true, 'is_active' => true,
+        ]);
+        Sanctum::actingAs($this->user(), ['read', 'write']);
+
+        $q = $this->postJson('/api/v1/questions', [
+            'title' => 'Daycare question', 'custom_fields' => [$field->id => 'High'],
+        ])->assertStatus(201)->json('data');
+
+        $this->getJson("/api/v1/questions/{$q['slug']}")->assertOk()
+            ->assertJsonPath('data.custom_fields.0.value', 'High');
+        $this->getJson("/api/v1/me/questions/{$q['id']}")->assertOk()
+            ->assertJsonPath('data.custom_fields.0.value', 'High');
+
+        $this->patchJson("/api/v1/questions/{$q['id']}", ['custom_fields' => [$field->id => 'Low']])->assertOk();
+        $this->getJson("/api/v1/me/questions/{$q['id']}")->assertOk()
+            ->assertJsonPath('data.custom_fields.0.value', 'Low');
+    }
+
+    public function test_question_api_rejects_a_missing_mandatory_custom_field(): void
+    {
+        $field = CustomField::create([
+            'field_for' => 'question', 'label' => 'Urgency', 'type' => 'text', 'length' => 50,
+            'is_mandatory' => true, 'is_active' => true,
+        ]);
+        Sanctum::actingAs($this->user(), ['read', 'write']);
+
+        $this->postJson('/api/v1/questions', ['title' => 'No urgency given'])
+            ->assertStatus(422)->assertJsonValidationErrors("custom_fields.{$field->id}");
+        $this->assertSame(0, DB::table('questions')->where('title', 'No urgency given')->count());
+    }
+
+    public function test_recipe_api_saves_and_shows_custom_fields(): void
+    {
+        $field = CustomField::create([
+            'field_for' => 'recipe', 'label' => 'Spice level', 'type' => 'text', 'length' => 30,
+            'show_in_registration' => true, 'show_in_profile' => true, 'is_active' => true,
+        ]);
+        Sanctum::actingAs($this->user(), ['read', 'write']);
+
+        $recipe = $this->postJson('/api/v1/recipes', [
+            'title' => 'Spicy Momo', 'difficulty' => 'easy', 'custom_fields' => [$field->id => 'Hot'],
+        ])->assertStatus(201)->json('data');
+
+        $this->getJson("/api/v1/recipes/{$recipe['slug']}")->assertOk()
+            ->assertJsonPath('data.custom_fields.0.value', 'Hot');
+        $this->getJson("/api/v1/me/recipes/{$recipe['id']}")->assertOk()
+            ->assertJsonPath('data.custom_fields.0.value', 'Hot');
+
+        $this->patchJson("/api/v1/recipes/{$recipe['id']}", ['custom_fields' => [$field->id => 'Mild']])->assertOk();
+        $this->getJson("/api/v1/me/recipes/{$recipe['id']}")->assertOk()
+            ->assertJsonPath('data.custom_fields.0.value', 'Mild');
+    }
+
+    public function test_recipe_api_rejects_a_missing_mandatory_custom_field(): void
+    {
+        $field = CustomField::create([
+            'field_for' => 'recipe', 'label' => 'Spice level', 'type' => 'text', 'length' => 30,
+            'is_mandatory' => true, 'is_active' => true,
+        ]);
+        Sanctum::actingAs($this->user(), ['read', 'write']);
+
+        $this->postJson('/api/v1/recipes', ['title' => 'No Spice Level', 'difficulty' => 'easy'])
+            ->assertStatus(422)->assertJsonValidationErrors("custom_fields.{$field->id}");
+        $this->assertSame(0, DB::table('recipes')->where('title', 'No Spice Level')->count());
+    }
+
+    public function test_support_ticket_api_create_list_show_and_reply(): void
+    {
+        $field = CustomField::create([
+            'field_for' => 'support_ticket', 'label' => 'Order number', 'type' => 'text', 'length' => 30,
+            'show_in_registration' => true, 'is_active' => true,
+        ]);
+        Sanctum::actingAs($this->user(), ['read', 'write']);
+
+        $ticket = $this->postJson('/api/v1/tickets', [
+            'subject' => 'My order never arrived', 'body' => 'It has been two weeks.',
+            'custom_fields' => [$field->id => 'ORD-12345'],
+        ])->assertStatus(201)->json('data');
+
+        $this->getJson('/api/v1/me/tickets')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson("/api/v1/me/tickets/{$ticket['id']}")->assertOk()
+            ->assertJsonPath('data.subject', 'My order never arrived')
+            ->assertJsonPath('data.custom_fields.0.value', 'ORD-12345');
+
+        $this->postJson("/api/v1/tickets/{$ticket['id']}/replies", ['body' => 'Any update?'])->assertStatus(201);
+        $this->getJson("/api/v1/me/tickets/{$ticket['id']}")->assertOk()
+            ->assertJsonCount(1, 'data.replies')
+            ->assertJsonPath('data.replies.0.is_staff', false);
+
+        $other = $this->user();
+        Sanctum::actingAs($other, ['read', 'write']);
+        $this->getJson("/api/v1/me/tickets/{$ticket['id']}")->assertStatus(403);
+    }
+
+    public function test_support_ticket_api_rejects_a_missing_mandatory_custom_field(): void
+    {
+        $field = CustomField::create([
+            'field_for' => 'support_ticket', 'label' => 'Order number', 'type' => 'text', 'length' => 30,
+            'is_mandatory' => true, 'is_active' => true,
+        ]);
+        Sanctum::actingAs($this->user(), ['read', 'write']);
+
+        $this->postJson('/api/v1/tickets', ['subject' => 'No order number', 'body' => 'Please help.'])
+            ->assertStatus(422)->assertJsonValidationErrors("custom_fields.{$field->id}");
+        $this->assertSame(0, SupportTicket::where('subject', 'No order number')->count());
     }
 }

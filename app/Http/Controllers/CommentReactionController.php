@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Blog\Models\ReactionType;
 use App\Jobs\CreateNotification;
 use App\Models\Blog\Comment;
 use App\Models\Blog\CommentReaction;
@@ -9,12 +10,10 @@ use Illuminate\Http\Request;
 
 class CommentReactionController extends Controller
 {
-    private const ALLOWED = ['👍', '❤️', '😂', '😮', '😢', '😡'];
-
     public function toggle(Request $request, Comment $comment)
     {
         $emoji = $request->input('emoji');
-        if (!in_array($emoji, self::ALLOWED)) {
+        if (!in_array($emoji, ReactionType::activeKeys(), true)) {
             return response()->json(['error' => 'Invalid emoji'], 422);
         }
 

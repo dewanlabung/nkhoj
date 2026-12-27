@@ -3,6 +3,8 @@
 namespace App\Domains\Account\Http\Controllers;
 
 use App\Domains\Account\Services\AccountService;
+use App\Domains\Admin\Models\CustomField;
+use App\Domains\Admin\Services\CustomFieldValues;
 use App\Http\Controllers\Controller;
 use App\Models\Memberships\Subscription;
 use App\Services\SpamGuard\SpamGuardService;
@@ -22,7 +24,23 @@ class AccountController extends Controller
 
     public function personalInfo()
     {
-        return view('account.personal-info', ['user' => auth()->user()]);
+        $user = auth()->user();
+        $saved = $user->customFieldValueMap();
+        $customFields = CustomField::activeFor('user')->map(function (CustomField $f) use ($saved) {
+            $f->value = $saved[$f->id] ?? null;
+            return $f;
+        });
+
+        return view('account.personal-info', ['user' => $user, 'customFields' => $customFields]);
+    }
+
+    /** Admin-defined extra fields (Admin > Customization > Custom Fields). Kept separate from
+     *  updatePersonalInfo so a validation error on one form doesn't blank out the other. */
+    public function updateCustomFields(Request $request)
+    {
+        CustomFieldValues::save(auth()->user(), 'user', $request->input('custom_fields', []));
+
+        return back()->with('success', 'Info updated.');
     }
 
     public function updatePersonalInfo(Request $request)
