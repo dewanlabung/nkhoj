@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Events\Models\Event;
 use App\Models\Blog\Post;
 use App\Models\Blog\Tag;
+use App\Models\MediaContent\Reel;
 use App\Models\Notifications\NotificationPreference;
 use App\Services\Hashtags;
 use Illuminate\Http\Request;
@@ -63,12 +65,20 @@ class HashtagController extends Controller
 
         $userId = auth()->id();
 
+        // Events and reels carrying this tag (separate sections from the post feed above, since each has its own card layout).
+        $events = Event::where('is_published', true)->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
+            ->orderByDesc('starts_at')->limit(6)->get();
+        $reels = Reel::where('is_published', true)->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
+            ->latest()->limit(6)->get();
+
         return view('hashtags.show', [
             'tag' => $tag, 'posts' => $posts, 'sort' => $sort, 'format' => $format, 'members' => $members,
             'formats' => $base()->distinct()->pluck('post_format')->filter()->values(),
             'related' => $this->hashtags->withNumbers()->whereIn('tags.id', $related)->where('is_blocked', false)->get(),
             'following' => $userId && in_array($tag->id, $this->hashtags->followedIds($userId)),
             'isMuted' => $userId && in_array($tag->id, $this->hashtags->mutedIds($userId)),
+            'events' => $events,
+            'reels' => $reels,
         ]);
     }
 

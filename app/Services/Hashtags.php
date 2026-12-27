@@ -105,17 +105,29 @@ class Hashtags
             ->latest('published_at');
     }
 
-    /** Hashtags with their follower, post and this-week numbers. */
+    /** Hashtags with their follower, post and this-week numbers, counted across posts, events, reels and questions. */
     public function withNumbers()
     {
-        $posts = fn () => DB::table('post_tag')->join('posts', 'posts.id', '=', 'post_tag.post_id')
-            ->whereColumn('post_tag.tag_id', 'tags.id')->where('posts.status', 'published')->whereNull('posts.deleted_at')
-            ->selectRaw('count(*)');
-
         return Tag::query()->select('tags.*')
             ->selectSub(DB::table('tag_follows')->whereColumn('tag_id', 'tags.id')->selectRaw('count(*)'), 'followers_total')
-            ->selectSub($posts(), 'posts_total')
-            ->selectSub($posts()->where('posts.published_at', '>=', now()->subWeek()), 'week_total');
+            ->selectRaw('(' . $this->crossModuleCountSql() . ') as posts_total')
+            ->selectRaw('(' . $this->crossModuleCountSql(sinceDays: 7) . ') as week_total');
+    }
+
+    /** Correlated-subquery sum of how many posts/events/reels/questions carry tags.id, optionally within the last N days. */
+    private function crossModuleCountSql(?int $sinceDays = null): string
+    {
+        $postWindow     = $sinceDays ? "AND posts.published_at >= NOW() - INTERVAL {$sinceDays} DAY" : '';
+        $eventWindow    = $sinceDays ? "AND events.created_at >= NOW() - INTERVAL {$sinceDays} DAY" : '';
+        $reelWindow     = $sinceDays ? "AND reels.created_at >= NOW() - INTERVAL {$sinceDays} DAY" : '';
+        $questionWindow = $sinceDays ? "AND questions.created_at >= NOW() - INTERVAL {$sinceDays} DAY" : '';
+
+        return "
+            (SELECT COUNT(*) FROM post_tag JOIN posts ON posts.id = post_tag.post_id WHERE post_tag.tag_id = tags.id AND posts.status = 'published' AND posts.deleted_at IS NULL {$postWindow})
+            + (SELECT COUNT(*) FROM event_tag JOIN events ON events.id = event_tag.event_id WHERE event_tag.tag_id = tags.id AND events.is_published = 1 {$eventWindow})
+            + (SELECT COUNT(*) FROM reel_tag JOIN reels ON reels.id = reel_tag.reel_id WHERE reel_tag.tag_id = tags.id AND reels.is_published = 1 {$reelWindow})
+            + (SELECT COUNT(*) FROM question_tag JOIN questions ON questions.id = question_tag.question_id WHERE question_tag.tag_id = tags.id AND questions.is_private = 0 {$questionWindow})
+        ";
     }
 
     public function discover(?User $user): array
