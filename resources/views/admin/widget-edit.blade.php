@@ -99,6 +99,20 @@
         @endphp
         @include('admin.partials._category_grid_editor')
 
+        @php
+            $tnPostTypes = old('config.post_types', $widget->config['post_types'] ?? ['post']);
+            $tnWindowHours = old('config.window_hours', $widget->config['window_hours'] ?? 24);
+            $tnLimit = old('config.limit', $widget->config['limit'] ?? 5);
+        @endphp
+        @include('admin.partials._trending_now_editor')
+
+        @php
+            $spReaderCount = old('config.reader_count', $widget->config['reader_count'] ?? '12,400+');
+            $spReaderLabel = old('config.reader_label', $widget->config['reader_label'] ?? 'Get fresh content from नखोज');
+            $spLinks = old('config.social_links', $widget->config['social_links'] ?? []);
+        @endphp
+        @include('admin.partials._social_proof_editor')
+
         <div class="flex justify-end">
             <button class="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg transition-colors">
                 Save Changes
