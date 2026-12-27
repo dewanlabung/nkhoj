@@ -262,6 +262,9 @@ class RecipeController extends Controller
             'ratings_count' => (int) $agg->total,
         ]);
 
-        return back()->with('success', 'Thanks for rating this recipe!');
+        return response()->json([
+            'rating_avg'    => $recipe->rating_avg,
+            'ratings_count' => $recipe->ratings_count,
+        ]);
     }
 }

@@ -157,51 +157,73 @@
             </div>
             @endif
 
-            {{-- Rating widget --}}
+            {{-- Rating + review widget --}}
             @auth
             <div class="bg-gray-50 dark:bg-gray-700/50 rounded-xl p-4" x-data="{
                 rating: {{ $myRating->rating ?? 0 }},
+                review: @js($myRating->review ?? ''),
                 hover: 0,
                 sending: false,
                 done: false,
                 submit() {
                     if (!this.rating || this.sending) return;
                     this.sending = true;
+                    this.done = false;
                     fetch('/recipe/{{ $recipe->id }}/rate', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
-                        body: JSON.stringify({ rating: this.rating })
-                    }).then(() => { this.done = true; this.sending = false; }).catch(() => this.sending = false);
+                        body: JSON.stringify({ rating: this.rating, review: this.review || null })
+                    }).then(r => r.json()).then(() => { this.sending = false; this.done = true; })
+                      .catch(() => { this.sending = false; });
                 }
             }">
-                <p class="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-2">Rate this recipe</p>
-                <div class="flex items-center gap-1">
+                <p class="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-2">{{ $myRating ? 'Update your rating' : 'Rate this recipe' }}</p>
+                <div class="flex items-center gap-1 mb-3">
                     <template x-for="i in [1,2,3,4,5]" :key="i">
-                        <button type="button" @click="rating = i; submit()" @mouseenter="hover = i" @mouseleave="hover = 0"
-                            class="text-2xl leading-none" :class="(hover || rating) >= i ? 'text-yellow-400' : 'text-gray-300'">★</button>
+                        <button type="button" @click="rating = i; done = false" @mouseenter="hover = i" @mouseleave="hover = 0"
+                            class="text-2xl leading-none transition-transform hover:scale-110" :class="(hover || rating) >= i ? 'text-yellow-400' : 'text-gray-300'">★</button>
                     </template>
-                    <span x-show="done" class="ml-2 text-xs text-green-600">Thanks for rating!</span>
+                </div>
+                <textarea x-model="review" @input="done = false" rows="2" maxlength="1000" placeholder="Share what you thought (optional)..."
+                    class="w-full text-sm rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-400 resize-none placeholder:text-gray-400"></textarea>
+                <div class="flex items-center gap-3 mt-2.5">
+                    <button type="button" @click="submit()" :disabled="!rating || sending"
+                        class="px-4 py-1.5 rounded-lg bg-brand-500 text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-brand-600 transition-colors">
+                        <span x-show="!sending">Submit</span>
+                        <span x-show="sending" x-cloak>Saving…</span>
+                    </button>
+                    <span x-show="done" x-cloak x-transition class="text-xs text-green-600 font-medium">Thanks for your feedback!</span>
                 </div>
             </div>
             @endauth
         </div>
     </div>
 
-    {{-- Ratings & reviews --}}
-    @if($ratings->isNotEmpty())
+    {{-- Reviews --}}
+    @php $reviews = $ratings->filter(fn ($r) => filled($r->review)); @endphp
+    @if($reviews->isNotEmpty())
     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6 md:p-8 mb-6">
-        <h3 class="font-bold text-gray-900 dark:text-white mb-4">Reviews</h3>
+        <h3 class="font-bold text-gray-900 dark:text-white mb-5 flex items-baseline gap-1.5">
+            <span>Reviews</span>
+            <span class="text-xs font-normal text-gray-400">({{ $reviews->count() }})</span>
+        </h3>
         <div class="space-y-4">
-            @foreach($ratings as $r)
-            @if($r->review)
-            <div class="border-b border-gray-50 dark:border-gray-700 pb-4 last:border-0">
-                <div class="flex items-center gap-2 mb-1">
-                    <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ $r->user->name }}</span>
-                    <span class="text-yellow-400 text-xs">{{ str_repeat('★', $r->rating) }}{{ str_repeat('☆', 5 - $r->rating) }}</span>
+            @foreach($reviews as $r)
+            <div class="flex items-start gap-3">
+                @if($r->user->avatar_url)
+                    <img src="{{ $r->user->avatar_url }}" class="w-9 h-9 rounded-full object-cover flex-shrink-0">
+                @else
+                    <div class="w-9 h-9 rounded-full bg-orange-500 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">{{ strtoupper(substr($r->user->name, 0, 1)) }}</div>
+                @endif
+                <div class="flex-1 min-w-0 bg-gray-50 dark:bg-gray-700/40 rounded-2xl rounded-tl-sm px-4 py-3">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1">
+                        <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ $r->user->name }}</span>
+                        <span class="text-yellow-400 text-xs tracking-tight" aria-hidden="true">{{ str_repeat('★', $r->rating) }}{{ str_repeat('☆', 5 - $r->rating) }}</span>
+                        <span class="text-xs text-gray-400">· {{ $r->created_at->diffForHumans() }}</span>
+                    </div>
+                    <p class="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line break-words">{{ $r->review }}</p>
                 </div>
-                <p class="text-sm text-gray-600 dark:text-gray-300">{{ $r->review }}</p>
             </div>
-            @endif
             @endforeach
         </div>
     </div>
