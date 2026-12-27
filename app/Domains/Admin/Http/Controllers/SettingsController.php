@@ -318,11 +318,15 @@ class SettingsController extends BaseAdminController
             'config.html'                      => 'nullable|string',
             'config.show_search'                => 'nullable|boolean',
             'config.search_placeholder'         => 'nullable|string|max:150',
+            'config.tile_source'                => 'nullable|string|in:manual,topics',
+            'config.sort_mode'                  => 'nullable|string|in:manual,trending',
+            'config.limit'                       => 'nullable|integer|min:1|max:24',
             'config.categories'                 => 'nullable|array',
             'config.categories.*.icon'          => 'nullable|string|max:20',
             'config.categories.*.label'         => 'nullable|string|max:60',
             'config.categories.*.link'          => 'nullable|string|max:300',
             'config.categories.*.color_key'     => 'nullable|string|in:' . implode(',', array_keys(Widget::colorPresets())),
+            'config.categories.*.pinned'        => 'nullable|boolean',
         ];
     }
 
@@ -330,8 +334,12 @@ class SettingsController extends BaseAdminController
     {
         if (($data['type'] ?? null) === 'category_grid') {
             $data['config']['show_search'] = isset($data['config']['show_search']) ? (bool) $data['config']['show_search'] : false;
+            $data['config']['tile_source'] = $data['config']['tile_source'] ?? 'manual';
+            $data['config']['sort_mode'] = $data['config']['sort_mode'] ?? 'manual';
+            $data['config']['limit'] = (int) ($data['config']['limit'] ?? 9);
             $data['config']['categories'] = collect($data['config']['categories'] ?? [])
                 ->filter(fn ($c) => !empty($c['label']))
+                ->map(fn ($c) => $c + ['pinned' => !empty($c['pinned'])])
                 ->values()->all();
         }
         return $data;

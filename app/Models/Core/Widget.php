@@ -2,6 +2,7 @@
 
 namespace App\Models\Core;
 
+use App\Domains\Blog\Models\Category;
 use App\Models\Blog\Comment;
 use App\Models\Blog\Post;
 use App\Models\Blog\Tag;
@@ -94,6 +95,123 @@ class Widget extends Model
             ->where('is_active', true)
             ->orderBy('display_order')
             ->get();
+    }
+
+    /** The example tiles shown for a brand new category_grid widget that has no saved config at all. */
+    public static function defaultCategoryGridTiles(): array
+    {
+        return [
+            ['icon' => '🔬', 'label' => 'Science', 'link' => '/category/science', 'color_key' => 'blue'],
+            ['icon' => '💻', 'label' => 'IT', 'link' => '/category/it', 'color_key' => 'purple'],
+            ['icon' => '⚙️', 'label' => 'Technology', 'link' => '/category/technology', 'color_key' => 'gray'],
+            ['icon' => '🏥', 'label' => 'Health', 'link' => '/category/health', 'color_key' => 'red'],
+            ['icon' => '💰', 'label' => 'Finance', 'link' => '/category/finance', 'color_key' => 'green'],
+            ['icon' => '⚽', 'label' => 'Sports', 'link' => '/category/sports', 'color_key' => 'orange'],
+            ['icon' => '🏛️', 'label' => 'Politics', 'link' => '/category/politics', 'color_key' => 'indigo'],
+            ['icon' => '📚', 'label' => 'Education', 'link' => '/category/education', 'color_key' => 'yellow'],
+            ['icon' => '✈️', 'label' => 'Travel', 'link' => '/category/travel', 'color_key' => 'cyan'],
+        ];
+    }
+
+    /**
+     * Content-activity score per Topic (category_id), used to sort category_grid
+     * tiles when a widget is set to "Trending" rather than a fixed manual order.
+     * Short-lived cache so the ranking actually reshuffles over time instead of
+     * staying frozen at whatever was trending when it was first computed.
+     */
+    public static function topicTrendingScores(int $days = 7): array
+    {
+        return Cache::remember("widget_topic_trending_{$days}d", 900, function () use ($days) {
+            $since = now()->subDays($days);
+
+            return Category::query()
+                ->withCount([
+                    'posts'     => fn ($q) => $q->where('created_at', '>=', $since),
+                    'questions' => fn ($q) => $q->where('created_at', '>=', $since),
+                    'events'    => fn ($q) => $q->where('created_at', '>=', $since),
+                    'recipes'   => fn ($q) => $q->where('created_at', '>=', $since),
+                ])
+                ->get(['id'])
+                ->mapWithKeys(fn ($c) => [
+                    $c->id => $c->posts_count + $c->questions_count + $c->events_count + $c->recipes_count,
+                ])
+                ->all();
+        });
+    }
+
+    /**
+     * Resolves this widget's category_grid tiles into their final, render-ready
+     * shape: picks the tile source (hand-curated list, or every active Topic),
+     * applies manual or trending order (pinned tiles always lead, unpinned ones
+     * are ranked by topicTrendingScores() when sort_mode is "trending"), then
+     * trims to the configured display limit.
+     */
+    public function resolveCategoryGridTiles(): array
+    {
+        $cfg = $this->config ?? [];
+        $tileSource = $cfg['tile_source'] ?? 'manual';
+        $sortMode = $cfg['sort_mode'] ?? 'manual';
+        $limit = max(1, (int) ($cfg['limit'] ?? 9));
+        $presets = self::colorPresets();
+        $presetKeys = array_keys($presets);
+
+        if ($tileSource === 'topics') {
+            $topics = Cache::remember('widget_all_topics', 600, fn () =>
+                Category::where('is_active', true)->orderBy('sort_order')->orderBy('name_en')->get());
+
+            $tiles = $topics->map(function ($t) use ($presetKeys) {
+                return [
+                    'icon'          => $t->icon ?: '🔖',
+                    'label'         => $t->name_en,
+                    'link'          => '/topics/' . $t->slug,
+                    'color_key'     => $presetKeys[abs(crc32($t->slug)) % count($presetKeys)],
+                    'pinned'        => false,
+                    '_category_id'  => $t->id,
+                ];
+            })->all();
+        } else {
+            $tiles = $cfg['categories'] ?? self::defaultCategoryGridTiles();
+        }
+
+        if ($sortMode === 'trending') {
+            $scores = self::topicTrendingScores();
+            $slugToId = Cache::remember('widget_topic_slug_ids', 600, fn () => Category::pluck('id', 'slug')->all());
+
+            $scoreFor = function (array $tile) use ($scores, $slugToId) {
+                $categoryId = $tile['_category_id'] ?? null;
+                if (!$categoryId && !empty($tile['link']) && preg_match('#^/(?:topics|category)/([a-z0-9\-]+)#', $tile['link'], $m)) {
+                    $categoryId = $slugToId[$m[1]] ?? null;
+                }
+
+                return $categoryId ? ($scores[$categoryId] ?? 0) : 0;
+            };
+
+            $pinned = [];
+            $rest = [];
+            foreach ($tiles as $tile) {
+                if (!empty($tile['pinned'])) {
+                    $pinned[] = $tile;
+                } else {
+                    $rest[] = $tile;
+                }
+            }
+            usort($rest, fn ($a, $b) => $scoreFor($b) <=> $scoreFor($a));
+            $tiles = array_merge($pinned, $rest);
+        }
+
+        $tiles = array_slice($tiles, 0, $limit);
+
+        return array_map(function ($tile) use ($presets) {
+            $preset = $presets[$tile['color_key'] ?? null] ?? null;
+
+            return [
+                'icon'  => $tile['icon'] ?? '🔖',
+                'label' => $tile['label'] ?? '',
+                'href'  => $tile['link'] ?? (isset($tile['slug']) ? '/category/' . $tile['slug'] : '#'),
+                'bg'    => $preset['bg'] ?? ($tile['color'] ?? 'bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700'),
+                'text'  => $preset['text'] ?? ($tile['text'] ?? 'text-gray-700 dark:text-gray-300'),
+            ];
+        }, $tiles);
     }
 
     /** Pre-fetches whatever data the given widget types need, shared by every page that renders widgets. */

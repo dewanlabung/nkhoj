@@ -41,7 +41,7 @@
                     class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
                 @include('partials.tinymce', ['editorId' => 'widget-html-add', 'height' => 280, 'mediaType' => 'posts'])
             </div>
-            @php $cgShowSearch = true; $cgSearchPlaceholder = 'Search topics…'; $cgTiles = []; @endphp
+            @php $cgShowSearch = true; $cgSearchPlaceholder = 'Search topics…'; $cgTiles = []; $cgTileSource = 'manual'; $cgSortMode = 'manual'; $cgLimit = 9; @endphp
             @include('admin.partials._category_grid_editor')
             <button class="w-full py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg transition-colors">
                 + Add Widget

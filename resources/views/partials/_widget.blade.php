@@ -144,18 +144,7 @@
 $cfg = $widget->config ?? [];
 $showSearch = $cfg['show_search'] ?? true;
 $searchPlaceholder = $cfg['search_placeholder'] ?? 'Search topics…';
-$presets = \App\Models\Core\Widget::colorPresets();
-$cats = $cfg['categories'] ?? [
-    ['slug' => 'science',    'label' => 'Science',     'icon' => '🔬', 'color' => 'bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/40',    'text' => 'text-blue-700 dark:text-blue-300'],
-    ['slug' => 'it',         'label' => 'IT',           'icon' => '💻', 'color' => 'bg-purple-50 dark:bg-purple-900/20 hover:bg-purple-100 dark:hover:bg-purple-900/40', 'text' => 'text-purple-700 dark:text-purple-300'],
-    ['slug' => 'technology', 'label' => 'Technology',  'icon' => '⚙️', 'color' => 'bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700',       'text' => 'text-gray-700 dark:text-gray-300'],
-    ['slug' => 'health',     'label' => 'Health',       'icon' => '❤️', 'color' => 'bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40',          'text' => 'text-red-700 dark:text-red-300'],
-    ['slug' => 'finance',    'label' => 'Finance',      'icon' => '💰', 'color' => 'bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/40',   'text' => 'text-green-700 dark:text-green-300'],
-    ['slug' => 'sports',     'label' => 'Sports',       'icon' => '⚽', 'color' => 'bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/40', 'text' => 'text-orange-700 dark:text-orange-300'],
-    ['slug' => 'politics',   'label' => 'Politics',     'icon' => '🏛️', 'color' => 'bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/40', 'text' => 'text-indigo-700 dark:text-indigo-300'],
-    ['slug' => 'education',  'label' => 'Education',    'icon' => '📚', 'color' => 'bg-yellow-50 dark:bg-yellow-900/20 hover:bg-yellow-100 dark:hover:bg-yellow-900/40', 'text' => 'text-yellow-700 dark:text-yellow-300'],
-    ['slug' => 'travel',     'label' => 'Travel',       'icon' => '✈️', 'color' => 'bg-cyan-50 dark:bg-cyan-900/20 hover:bg-cyan-100 dark:hover:bg-cyan-900/40',      'text' => 'text-cyan-700 dark:text-cyan-300'],
-];
+$cats = $widget->resolveCategoryGridTiles();
 @endphp
 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4"
      x-data="{ q: '' }">
@@ -164,17 +153,11 @@ $cats = $cfg['categories'] ?? [
     </h3>
     <div class="grid grid-cols-3 gap-2 mb-3">
         @foreach($cats as $cat)
-        @php
-            $preset = $presets[$cat['color_key'] ?? null] ?? null;
-            $bgClasses = $preset['bg'] ?? ($cat['color'] ?? 'bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700');
-            $textClasses = $preset['text'] ?? ($cat['text'] ?? 'text-gray-700 dark:text-gray-300');
-            $href = $cat['link'] ?? (isset($cat['slug']) ? '/category/'.$cat['slug'] : '#');
-        @endphp
-        <a href="{{ $href }}"
+        <a href="{{ $cat['href'] }}"
            x-show="!q || '{{ strtolower($cat['label']) }}'.includes(q.toLowerCase())"
-           class="flex flex-col items-center gap-1.5 p-2.5 rounded-xl transition-colors cursor-pointer {{ $bgClasses }}">
+           class="flex flex-col items-center gap-1.5 p-2.5 rounded-xl transition-colors cursor-pointer {{ $cat['bg'] }}">
             <span class="text-2xl leading-none">{{ $cat['icon'] }}</span>
-            <span class="text-[10px] font-semibold leading-tight text-center {{ $textClasses }}">{{ $cat['label'] }}</span>
+            <span class="text-[10px] font-semibold leading-tight text-center {{ $cat['text'] }}">{{ $cat['label'] }}</span>
         </a>
         @endforeach
     </div>

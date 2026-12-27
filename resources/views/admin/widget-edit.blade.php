@@ -93,6 +93,9 @@
             $cgShowSearch = old('config.show_search', $widget->config['show_search'] ?? true);
             $cgSearchPlaceholder = old('config.search_placeholder', $widget->config['search_placeholder'] ?? 'Search topics…');
             $cgTiles = old('config.categories', $widget->config['categories'] ?? []);
+            $cgTileSource = old('config.tile_source', $widget->config['tile_source'] ?? 'manual');
+            $cgSortMode = old('config.sort_mode', $widget->config['sort_mode'] ?? 'manual');
+            $cgLimit = old('config.limit', $widget->config['limit'] ?? 9);
         @endphp
         @include('admin.partials._category_grid_editor')
 
