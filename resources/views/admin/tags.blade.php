@@ -2,182 +2,114 @@
 @section('title', 'Tags')
 
 @section('content')
-<div x-data="{
-    perPage: 20,
-    search: '',
-    selected: [],
-    showAdd: false,
-    editId: null, editNameEn: '', editNameNe: '',
-    allTags: {{ $tags->map(fn($t) => ['id'=>$t->id,'name_en'=>$t->name_en,'name_ne'=>$t->name_ne??'','slug'=>$t->slug,'count'=>$t->posts_count,'lang'=>($t->name_ne?'English / Nepali':'English')])->toJson() }},
+@php
+    $card = 'bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700';
+    $field = 'rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-3 py-2 text-sm text-gray-900 dark:text-white';
+    $rows = $tags->map(fn ($t) => ['id' => $t->id, 'name_en' => $t->name_en, 'name_ne' => $t->name_ne ?? '', 'slug' => $t->slug, 'uses' => $t->uses]);
+@endphp
+<div class="space-y-4" x-data="{
+    tags: {{ \Illuminate\Support\Js::from($rows) }},
+    search: '', sort: 'new', perPage: 20, page: 1, selected: [], showAdd: false, edit: null,
     get filtered() {
         const q = this.search.toLowerCase();
-        return q ? this.allTags.filter(t => t.name_en.toLowerCase().includes(q) || t.slug.includes(q)) : this.allTags;
+        let list = this.tags.filter(t => !q || t.name_en.toLowerCase().includes(q) || t.name_ne.includes(q) || t.slug.includes(q));
+        if (this.sort === 'unused') list = list.filter(t => t.uses === 0);
+        if (this.sort === 'used') list = [...list].sort((a, b) => b.uses - a.uses);
+        if (this.sort === 'name') list = [...list].sort((a, b) => a.name_en.localeCompare(b.name_en));
+        return list;
     },
-    get paginated() { return this.filtered.slice(0, this.perPage); },
-    toggleAll(e) { this.selected = e.target.checked ? this.paginated.map(t=>t.id) : []; },
-    openEdit(tag) { this.editId=tag.id; this.editNameEn=tag.name_en; this.editNameNe=tag.name_ne; }
-}" class="space-y-4">
+    get pages() { return Math.max(1, Math.ceil(this.filtered.length / this.perPage)); },
+    get shown() { return this.filtered.slice((this.page - 1) * this.perPage, this.page * this.perPage); },
+    get allTicked() { return this.shown.length > 0 && this.shown.every(t => this.selected.includes(t.id)); },
+    toggleAll(e) { this.selected = e.target.checked ? this.shown.map(t => t.id) : []; },
+}" x-init="$watch('search', () => { page = 1; selected = [] }); $watch('sort', () => { page = 1; selected = [] }); $watch('perPage', () => { page = 1; selected = [] })">
 
-    {{-- Breadcrumb + title --}}
-    <div>
-        <nav class="text-xs text-gray-400 mb-1"><a href="/admin" class="hover:text-brand-600">Home</a> <span class="mx-1">›</span> Tags</nav>
-        <h2 class="text-2xl font-bold text-gray-900">Tags</h2>
-    </div>
+    @if($errors->any())<p role="alert" class="bg-red-50 text-red-700 rounded-lg px-4 py-3 text-sm">{{ $errors->first() }}</p>@endif
 
-    @if(session('success'))
-    <div class="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm flex items-center gap-2">
-        <svg class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-        {{ session('success') }}
-    </div>
-    @endif
+    @include('admin.partials.tag-trends', ['base' => '/admin/tags'])
 
-    {{-- Controls bar --}}
-    <div class="bg-white rounded-xl border border-gray-100 shadow-sm">
-        <div class="flex items-center gap-3 px-4 py-3 border-b border-gray-100">
-            {{-- Per page --}}
-            <select x-model.number="perPage" class="border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-gray-600 focus:ring-2 focus:ring-brand-300 outline-none">
-                <option value="20">20</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-            </select>
-
-            {{-- Search --}}
-            <div class="relative flex-1 max-w-xs">
-                <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                </svg>
-                <input type="text" x-model="search" placeholder="Filter tags…"
-                       class="pl-8 pr-3 py-1.5 border border-gray-200 rounded-lg text-sm w-full focus:ring-2 focus:ring-brand-300 focus:border-brand-400 outline-none">
+    <div class="{{ $card }}">
+        <div class="flex flex-wrap items-center gap-2 p-3 border-b border-gray-100 dark:border-gray-700">
+            <input type="search" x-model="search" placeholder="Search tags" aria-label="Search tags" class="{{ $field }} flex-1 min-w-0">
+            <button type="button" @click="showAdd = !showAdd" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Add tag</button>
+            <div class="flex gap-2 w-full sm:w-auto">
+                <select x-model="sort" aria-label="Order" class="{{ $field }} flex-1 dark:bg-gray-800">
+                    <option value="new">Newest</option>
+                    <option value="used">Most used</option>
+                    <option value="name">Name A–Z</option>
+                    <option value="unused">Unused only</option>
+                </select>
+                <select x-model.number="perPage" aria-label="Rows per page" class="{{ $field }} pr-8 dark:bg-gray-800">
+                    <option value="20">20</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                </select>
             </div>
-
-            <div class="flex-1"></div>
-
-            {{-- Add tag button --}}
-            <button @click="showAdd=!showAdd"
-                    class="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-                Add Tag
-            </button>
         </div>
 
-        {{-- Add form (collapsible) --}}
-        <div x-show="showAdd" x-collapse class="px-4 py-4 bg-blue-50/50 border-b border-blue-100">
-            <form method="POST" action="/admin/tags" class="flex flex-wrap gap-3 items-end">
-                @csrf
-                <div class="flex-1 min-w-[160px]">
-                    <label class="block text-xs font-medium text-gray-600 mb-1">Name (English) <span class="text-red-400">*</span></label>
-                    <input type="text" name="name_en" required placeholder="e.g. Technology"
-                           class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-300 outline-none bg-white">
-                </div>
-                <div class="flex-1 min-w-[160px]">
-                    <label class="block text-xs font-medium text-gray-600 mb-1">Name (Nepali)</label>
-                    <input type="text" name="name_ne" placeholder="e.g. प्रविधि"
-                           class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-300 outline-none bg-white">
-                </div>
-                <div class="w-40">
-                    <label class="block text-xs font-medium text-gray-600 mb-1">Slug <span class="text-gray-400">(optional)</span></label>
-                    <input type="text" name="slug" placeholder="auto-generated"
-                           class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-300 outline-none bg-white">
-                </div>
-                <div class="flex gap-2">
-                    <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors">Save</button>
-                    <button type="button" @click="showAdd=false" class="px-4 py-2 border border-gray-200 text-gray-600 text-sm rounded-lg hover:bg-gray-50">Cancel</button>
-                </div>
-            </form>
-        </div>
+        <form x-show="showAdd" x-cloak method="POST" action="/admin/tags" class="flex flex-wrap gap-2 p-3 border-b border-gray-100 dark:border-gray-700">
+            @csrf
+            <input type="text" name="name_en" required maxlength="100" placeholder="Name (English)" class="{{ $field }} flex-1 min-w-0">
+            <input type="text" name="name_ne" maxlength="100" placeholder="Name (Nepali)" class="{{ $field }} flex-1 min-w-0">
+            <input type="text" name="slug" maxlength="100" placeholder="Slug (optional)" class="{{ $field }} flex-1 min-w-0">
+            <button class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Save</button>
+        </form>
 
-        {{-- Table --}}
-        <table class="w-full text-sm">
-            <thead>
-                <tr class="text-xs font-semibold text-gray-400 uppercase tracking-wide border-b border-gray-100">
-                    <th class="px-4 py-3 w-10">
-                        <input type="checkbox" @change="toggleAll($event)" class="rounded border-gray-300">
-                    </th>
-                    <th class="px-4 py-3 text-left w-16">ID</th>
-                    <th class="px-4 py-3 text-left">Tag</th>
-                    <th class="px-4 py-3 text-left">Language</th>
-                    <th class="px-4 py-3 text-left">Number of Posts</th>
-                    <th class="px-4 py-3 text-right">Options</th>
+        <form x-show="selected.length" x-cloak method="POST" action="/admin/tags/bulk-delete"
+              @submit="confirm('Delete ' + selected.length + ' selected tags? They are also removed from posts and questions.') || $event.preventDefault()"
+              class="flex items-center gap-3 px-3 py-2 bg-red-50 dark:bg-red-900/30 border-b border-gray-100 dark:border-gray-700 text-sm">
+            @csrf
+            <template x-for="id in selected" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
+            <span class="text-red-700 dark:text-red-300 font-semibold" x-text="selected.length + ' selected'"></span>
+            <button class="ml-auto px-4 py-1.5 rounded-lg bg-red-600 text-white font-semibold">Delete selected</button>
+        </form>
+
+        <table class="w-full text-sm text-gray-700 dark:text-gray-200">
+            <thead class="text-xs uppercase text-gray-500 border-b border-gray-100 dark:border-gray-700">
+                <tr>
+                    <th class="p-3 w-10"><input type="checkbox" aria-label="Tick all" :checked="allTicked" @change="toggleAll($event)" class="rounded border-gray-300"></th>
+                    <th class="p-3 text-left">Tag</th>
+                    <th class="p-3 text-left hidden md:table-cell">Language</th>
+                    <th class="p-3 text-right">Uses</th>
+                    <th class="p-3 text-right">Actions</th>
                 </tr>
             </thead>
-            <tbody>
-                <template x-for="tag in paginated" :key="tag.id">
-                    <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                        <td class="px-4 py-3">
-                            <input type="checkbox" :value="tag.id" x-model="selected" class="rounded border-gray-300">
+            <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                <template x-for="tag in shown" :key="tag.id">
+                    <tr>
+                        <td class="p-3"><input type="checkbox" :value="tag.id" x-model.number="selected" :aria-label="'Tick ' + tag.name_en" class="rounded border-gray-300"></td>
+                        <td class="p-3 break-all">
+                            <a :href="'/tag/' + tag.slug" target="_blank" class="font-semibold text-indigo-600" x-text="tag.name_en"></a>
+                            <span class="block text-xs text-gray-400" x-show="tag.name_ne && tag.name_ne !== tag.name_en" x-text="tag.name_ne"></span>
                         </td>
-                        <td class="px-4 py-3 text-gray-400 text-xs" x-text="tag.id"></td>
-                        <td class="px-4 py-3">
-                            <a :href="`/tag/${tag.slug}`" target="_blank"
-                               class="font-semibold text-blue-600 hover:text-blue-800 hover:underline" x-text="tag.name_en"></a>
-                            <span x-show="tag.name_ne" class="ml-1 text-xs text-gray-400" x-text="tag.name_ne ? '/ '+tag.name_ne : ''"></span>
-                        </td>
-                        <td class="px-4 py-3 text-gray-500" x-text="tag.lang"></td>
-                        <td class="px-4 py-3">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                                  :class="tag.count > 0 ? 'bg-blue-50 text-blue-600' : 'bg-gray-100 text-gray-400'"
-                                  x-text="tag.count"></span>
-                        </td>
-                        <td class="px-4 py-3 text-right">
-                            <div class="flex items-center justify-end gap-1">
-                                <button @click="openEdit(tag)"
-                                        class="px-3 py-1.5 text-xs border border-gray-200 rounded-lg hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-gray-600 font-medium transition-colors">
-                                    Edit
-                                </button>
-                                <form :action="`/admin/tags/${tag.id}`" method="POST"
-                                      @submit.prevent="if(confirm('Delete tag: '+tag.name_en+'?')) $el.submit()">
+                        <td class="p-3 text-gray-500 hidden md:table-cell" x-text="tag.name_ne && tag.name_ne !== tag.name_en ? 'English / Nepali' : 'English'"></td>
+                        <td class="p-3 text-right" x-text="tag.uses"></td>
+                        <td class="p-3">
+                            <div class="flex justify-end gap-1 text-xs font-semibold">
+                                <button type="button" @click="edit = { ...tag }" class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600">Edit</button>
+                                <form method="POST" :action="'/admin/tags/' + tag.id"
+                                      @submit="confirm('Delete ' + tag.name_en + '? It is used ' + tag.uses + ' times.') || $event.preventDefault()">
                                     @csrf @method('DELETE')
-                                    <button type="submit"
-                                            class="px-3 py-1.5 text-xs border border-gray-200 rounded-lg hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-gray-600 font-medium transition-colors">
-                                        Delete
-                                    </button>
+                                    <button class="px-3 py-2 rounded-lg border border-red-200 dark:border-red-800 text-red-600">Delete</button>
                                 </form>
                             </div>
                         </td>
                     </tr>
                 </template>
-                <tr x-show="filtered.length === 0">
-                    <td colspan="6" class="px-4 py-8 text-center text-gray-400 text-sm">No tags found.</td>
-                </tr>
+                <tr x-show="!filtered.length"><td colspan="5" class="p-8 text-center text-gray-400">No tags found.</td></tr>
             </tbody>
         </table>
 
-        {{-- Footer --}}
-        <div class="flex items-center justify-between px-4 py-3 text-xs text-gray-400 border-t border-gray-100">
-            <span>Showing <span class="font-semibold text-gray-600" x-text="Math.min(perPage, filtered.length)"></span>
-                of <span class="font-semibold text-gray-600" x-text="filtered.length"></span> tags</span>
-            <span x-show="selected.length > 0" class="text-red-500 font-medium" x-text="`${selected.length} selected`"></span>
+        <div class="flex items-center justify-between gap-2 p-3 text-xs text-gray-500 border-t border-gray-100 dark:border-gray-700">
+            <span x-text="filtered.length + ' tags'"></span>
+            <div class="flex items-center gap-2">
+                <button type="button" @click="page--; selected = []" :disabled="page <= 1" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 disabled:opacity-40">Previous</button>
+                <span x-text="page + ' / ' + pages"></span>
+                <button type="button" @click="page++; selected = []" :disabled="page >= pages" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 disabled:opacity-40">Next</button>
+            </div>
         </div>
     </div>
 
-    {{-- Edit modal (inside x-data so Alpine vars are in scope) --}}
-    <div x-show="editId !== null" x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
-         @keydown.escape.window="editId=null">
-        <div class="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm mx-4" @click.stop>
-            <h3 class="font-bold text-gray-900 mb-4 text-lg">Edit Tag</h3>
-            <form method="POST" :action="`/admin/tags/${editId}`">
-                @csrf @method('PATCH')
-                <div class="space-y-3">
-                    <div>
-                        <label class="block text-xs font-medium text-gray-600 mb-1">Name (English)</label>
-                        <input type="text" name="name_en" x-model="editNameEn" required
-                               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-300 focus:border-blue-400 outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-gray-600 mb-1">Name (Nepali)</label>
-                        <input type="text" name="name_ne" x-model="editNameNe"
-                               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-300 focus:border-blue-400 outline-none">
-                    </div>
-                </div>
-                <div class="flex gap-2 justify-end mt-5">
-                    <button type="button" @click="editId=null"
-                            class="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50">Cancel</button>
-                    <button type="submit"
-                            class="px-5 py-2 text-sm bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700">Save Changes</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>{{-- end x-data --}}
+    @include('admin.partials.tag-edit', ['action' => '/admin/tags'])
+</div>
 @endsection

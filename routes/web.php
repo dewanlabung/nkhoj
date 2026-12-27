@@ -309,6 +309,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Tags
     Route::get('/tags',                      [AdminContent::class, 'tags']);
     Route::post('/tags',                     [AdminContent::class, 'storeTag']);
+    Route::post('/tags/bulk-delete',         [AdminContent::class, 'bulkDeleteTags']);
     Route::patch('/tags/{id}',               [AdminContent::class, 'updateTag']);
     Route::delete('/tags/{id}',              [AdminContent::class, 'deleteTag']);
 
@@ -515,6 +516,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/hashtags',                        [\App\Http\Controllers\HashtagAdminController::class, 'index']);
     Route::post('/hashtags',                       [\App\Http\Controllers\HashtagAdminController::class, 'store']);
     Route::post('/hashtags/bulk',                  [\App\Http\Controllers\HashtagAdminController::class, 'bulk']);
+    Route::patch('/hashtags/{id}',                 [\App\Http\Controllers\HashtagAdminController::class, 'update'])->whereNumber('id');
     Route::get('/hashtags/settings',               [\App\Http\Controllers\HashtagAdminController::class, 'settings']);
     Route::put('/hashtags/settings',               [\App\Http\Controllers\HashtagAdminController::class, 'saveSettings']);
 

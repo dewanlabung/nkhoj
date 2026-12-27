@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Blog\Tag;
 use App\Services\Hashtags;
+use App\Services\TagAnalytics;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +17,7 @@ class HashtagAdminController extends Controller
         abort_unless(auth()->check() && in_array(auth()->user()->role, $roles), 403);
     }
 
-    public function index(Request $request)
+    public function index(Request $request, TagAnalytics $analytics)
     {
         $this->allow();
         $filter = $request->query('filter');
@@ -25,6 +26,7 @@ class HashtagAdminController extends Controller
 
         return view('admin.hashtags.index', [
             'filter' => $filter, 'q' => $q,
+            'report' => $analytics->report($request->query('days') == 30 ? 30 : 7),
             'tags' => $this->hashtags->withNumbers()
                 ->when($column, fn ($query) => $query->where($column, true))
                 ->when($q !== '', fn ($query) => $query->where('name_en', 'like', '%' . addcslashes($q, '%_\\') . '%'))
@@ -35,7 +37,6 @@ class HashtagAdminController extends Controller
                 'Total follows' => DB::table('tag_follows')->count(),
                 'Featured' => Tag::where('is_featured', true)->count(),
             ],
-            'top' => $this->hashtags->withNumbers()->orderByDesc('followers_total')->limit(8)->get()->where('followers_total', '>', 0),
         ]);
     }
 
@@ -46,6 +47,15 @@ class HashtagAdminController extends Controller
         $tag = Hashtags::findOrCreate($data['name']);
 
         return back()->with($tag ? 'success' : 'error', $tag ? "#{$tag->name} is ready." : 'Use letters or numbers in the name.');
+    }
+
+    public function update(Request $request, int $id)
+    {
+        $this->allow();
+        $data = $request->validate(['name_en' => 'required|string|max:50', 'name_ne' => 'nullable|string|max:50']);
+        $error = Hashtags::rename(Tag::findOrFail($id), $data['name_en'], $data['name_ne'] ?? null);
+
+        return back()->with($error ? 'error' : 'success', $error ?? 'Hashtag updated.');
     }
 
     public function bulk(Request $request)

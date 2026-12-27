@@ -52,6 +52,17 @@ class Hashtags
             ?? Tag::create(['slug' => $slug, 'name_en' => $name, 'name_ne' => $name]);
     }
 
+    /** Changes the shown name; the slug stays so links keep working. Returns an error message or null. */
+    public static function rename(Tag $tag, string $en, ?string $ne): ?string
+    {
+        $en = trim($en, "# \t\n");
+        if (self::slug($en) === '') return 'Use letters or numbers in the name.';
+        if (Tag::where('id', '!=', $tag->id)->where('name_en', $en)->exists()) return "Another tag is already called {$en}.";
+        $tag->update(['name_en' => $en, 'name_ne' => trim((string) $ne) ?: null]);
+
+        return null;
+    }
+
     // ── Follows ──────────────────────────────────────────────────
 
     public function followedIds(int $userId): array
