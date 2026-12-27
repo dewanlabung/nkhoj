@@ -25,17 +25,8 @@
         <li>Summaries are sent hourly by the scheduler, so your host needs the Laravel cron job.</li>
     </ul>
 </details>
-@if($top->isNotEmpty())
-<div class="{{ $card }} p-4 mb-4">
-    <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-2">Most followed</h2>
-    @foreach($top as $tag)
-    <div class="mb-2 text-sm text-gray-700 dark:text-gray-200">
-        <div class="flex justify-between"><span>#{{ $tag->name }}</span><span class="text-xs text-gray-400">{{ $tag->followers_total }}</span></div>
-        <div class="h-1.5 rounded-full bg-gray-100 dark:bg-gray-700"><div class="h-full rounded-full bg-indigo-500" style="width:{{ (int) (100 * $tag->followers_total / $top->max('followers_total')) }}%"></div></div>
-    </div>
-    @endforeach
-</div>
-@endif
+<div class="mb-4">@include('admin.partials.tag-trends', ['base' => '/admin/hashtags'])</div>
+<div x-data="{ edit: null }">
 <div class="flex flex-wrap gap-2 mb-3">
     <form method="POST" action="/admin/hashtags" class="flex gap-2">@csrf<input name="name" required maxlength="50" placeholder="New hashtag" class="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent text-sm px-3 py-2 text-gray-900 dark:text-white"><button class="px-4 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Add</button></form>
     <form method="GET" class="ml-auto flex gap-2">@if($filter)<input type="hidden" name="filter" value="{{ $filter }}">@endif<input name="q" value="{{ $q }}" placeholder="Search" class="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent text-sm px-3 py-2 text-gray-900 dark:text-white"></form>
@@ -50,19 +41,34 @@
     </div>
     <div class="{{ $card }} overflow-x-auto">
         <table class="w-full text-sm text-gray-700 dark:text-gray-200">
-            <thead class="text-left text-xs uppercase text-gray-500"><tr><th class="p-3"><input type="checkbox" aria-label="Tick all" onclick="this.closest('table').querySelectorAll('tbody input').forEach(c => c.checked = this.checked)"></th><th class="p-3">Hashtag</th><th class="p-3">Followers</th><th class="p-3">Posts</th><th class="p-3">This week</th><th class="p-3">Status</th></tr></thead>
+            <thead class="text-left text-xs uppercase text-gray-500"><tr><th class="p-3"><input type="checkbox" aria-label="Tick all" onclick="this.closest('table').querySelectorAll('tbody input').forEach(c => c.checked = this.checked)"></th><th class="p-3">Hashtag</th><th class="p-3 hidden md:table-cell">Followers</th><th class="p-3 hidden md:table-cell">Posts</th><th class="p-3 hidden 2xl:table-cell">This week</th><th class="p-3 hidden 2xl:table-cell">Status</th><th class="p-3 text-right">Actions</th></tr></thead>
             <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
             @forelse($tags as $tag)
             <tr><td class="p-3"><input type="checkbox" name="ids[]" value="{{ $tag->id }}" aria-label="{{ $tag->name }}"></td>
-                <td class="p-3"><a href="/hashtags/{{ $tag->slug }}" class="font-semibold">#{{ $tag->name }}</a></td>
-                <td class="p-3">{{ $tag->followers_total }}</td><td class="p-3">{{ $tag->posts_total }}</td><td class="p-3">{{ $tag->week_total }}</td>
-                <td class="p-3 text-xs">{{ collect([$tag->is_featured ? 'Featured' : null, $tag->auto_follow ? 'Auto follow' : null, $tag->is_blocked ? 'Blocked' : null])->filter()->join(', ') }}</td></tr>
+                <td class="p-3 break-all"><a href="/hashtags/{{ $tag->slug }}" class="font-semibold">#{{ $tag->name }}</a>
+                    <span class="block 2xl:hidden text-xs text-gray-400 break-normal">{{ collect([$tag->followers_total . ' followers', $tag->posts_total . ' posts', $tag->is_featured ? 'Featured' : null, $tag->auto_follow ? 'Auto follow' : null, $tag->is_blocked ? 'Blocked' : null])->filter()->join(' · ') }}</span></td>
+                <td class="p-3 hidden md:table-cell">{{ $tag->followers_total }}</td><td class="p-3 hidden md:table-cell">{{ $tag->posts_total }}</td><td class="p-3 hidden 2xl:table-cell">{{ $tag->week_total }}</td>
+                <td class="p-3 text-xs hidden 2xl:table-cell">{{ collect([$tag->is_featured ? 'Featured' : null, $tag->auto_follow ? 'Auto follow' : null, $tag->is_blocked ? 'Blocked' : null])->filter()->join(', ') }}</td>
+                <td class="p-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:flex xl:justify-end gap-1 whitespace-nowrap text-xs font-semibold">
+                        <button type="button" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600" @click="edit = {{ \Illuminate\Support\Js::from(['id' => $tag->id, 'name_en' => $tag->name_en, 'name_ne' => $tag->name_ne ?? '']) }}">Edit</button>
+                        <button form="row-{{ $tag->id }}" name="action" value="{{ $tag->is_featured ? 'unfeature' : 'feature' }}" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600">{{ $tag->is_featured ? 'Unfeature' : 'Feature' }}</button>
+                        <button form="row-{{ $tag->id }}" name="action" value="{{ $tag->is_blocked ? 'unblock' : 'block' }}" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600">{{ $tag->is_blocked ? 'Unblock' : 'Block' }}</button>
+                        <button form="row-{{ $tag->id }}" name="action" value="delete" data-confirm="Delete #{{ $tag->name }}? It is also removed from {{ $tag->posts_total }} published items." onclick="return confirm(this.dataset.confirm)" class="px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-600">Delete</button>
+                    </div>
+                </td></tr>
             @empty
-            <tr><td colspan="6" class="p-8 text-center text-gray-400">No hashtags.</td></tr>
+            <tr><td colspan="7" class="p-8 text-center text-gray-400">No hashtags.</td></tr>
             @endforelse
             </tbody>
         </table>
     </div>
 </form>
-<div class="mt-4">{{ $tags->links() }}</div>
+{{-- The row buttons submit these, since a form cannot sit inside the bulk form. --}}
+@foreach($tags as $tag)
+<form id="row-{{ $tag->id }}" method="POST" action="/admin/hashtags/bulk" class="hidden">@csrf<input type="hidden" name="ids[]" value="{{ $tag->id }}"></form>
+@endforeach
+<div class="mt-4">{{ $tags->withQueryString()->links() }}</div>
+@include('admin.partials.tag-edit', ['action' => '/admin/hashtags'])
+</div>
 @endsection

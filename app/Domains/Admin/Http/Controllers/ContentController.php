@@ -159,10 +159,15 @@ class ContentController extends BaseAdminController
 
     // ── Tags ───────────────────────────────────────────────────
 
-    public function tags()
+    public function tags(Request $request, \App\Services\TagAnalytics $analytics)
     {
         $this->requireAdmin();
-        return view('admin.tags', ['tags' => Tag::withCount('posts')->orderByDesc('id')->get()]);
+        $uses = $analytics->totals();
+
+        return view('admin.tags', [
+            'tags' => Tag::orderByDesc('id')->get()->each(fn ($t) => $t->uses = (int) ($uses[$t->id] ?? 0)),
+            'report' => $analytics->report($request->query('days') == 30 ? 30 : 7),
+        ]);
     }
 
     public function storeTag(Request $request)
@@ -178,8 +183,9 @@ class ContentController extends BaseAdminController
     {
         $this->requireAdmin();
         $data = $request->validate(['name_en' => 'required|string|max:100', 'name_ne' => 'nullable|string|max:100']);
-        Tag::findOrFail($id)->update($data);
-        return back()->with('success', 'Tag updated.');
+        $error = \App\Services\Hashtags::rename(Tag::findOrFail($id), $data['name_en'], $data['name_ne'] ?? null);
+
+        return back()->with($error ? 'error' : 'success', $error ?? 'Tag updated.');
     }
 
     public function deleteTag(int $id)
@@ -187,6 +193,15 @@ class ContentController extends BaseAdminController
         $this->requireAdmin();
         Tag::findOrFail($id)->delete();
         return back()->with('success', 'Tag deleted.');
+    }
+
+    public function bulkDeleteTags(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate(['ids' => 'required|array', 'ids.*' => 'integer']);
+        $count = Tag::whereIn('id', $data['ids'])->delete();
+
+        return back()->with('success', $count . ' ' . Str::plural('tag', $count) . ' deleted.');
     }
 
     // ── Recipe Categories ────────────────────────────────────────
