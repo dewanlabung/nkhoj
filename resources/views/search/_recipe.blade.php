@@ -1,4 +1,4 @@
-<a href="/posts/{{ $recipe->slug }}"
+<a href="/recipe/{{ $recipe->slug }}"
     class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition block group">
     @if($recipe->thumbnail_url)
     <div class="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
@@ -12,20 +12,20 @@
             {{ $recipe->title }}
         </h3>
         <div class="flex items-center gap-1.5 text-xs text-gray-400 mt-0.5">
-            @if($recipe->recipe_cuisine_type)
-            <span>{{ $recipe->recipe_cuisine_type }}</span>
+            @if($recipe->cuisine_type)
+            <span>{{ $recipe->cuisine_type }}</span>
             @endif
-            @if($recipe->recipe_meal_type)
+            @if($recipe->meal_type)
             <span>·</span>
-            <span class="capitalize">{{ $recipe->recipe_meal_type }}</span>
+            <span class="capitalize">{{ $recipe->meal_type }}</span>
             @endif
-            @if($recipe->recipe_prep_time)
+            @if($recipe->prep_time)
             <span>·</span>
-            <span>⏱ {{ $recipe->recipe_prep_time }}</span>
+            <span>⏱ {{ $recipe->prep_time }}</span>
             @endif
         </div>
-        @if($recipe->author)
-        <p class="text-xs text-gray-400 mt-0.5">by {{ $recipe->author->name }}</p>
+        @if($recipe->user)
+        <p class="text-xs text-gray-400 mt-0.5">by {{ $recipe->user->name }}</p>
         @endif
     </div>
     <svg class="w-4 h-4 text-gray-300 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">

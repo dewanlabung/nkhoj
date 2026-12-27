@@ -96,6 +96,11 @@ class Category extends Model
         return $this->hasMany(\App\Models\MediaContent\Reel::class);
     }
 
+    public function recipes()
+    {
+        return $this->hasMany(\App\Domains\Recipes\Models\Recipe::class);
+    }
+
     public function parent()
     {
         return $this->belongsTo(Category::class, 'parent_id');

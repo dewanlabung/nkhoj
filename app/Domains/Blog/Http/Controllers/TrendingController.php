@@ -46,6 +46,21 @@ class TrendingController extends Controller
         return Cache::remember($cacheKey, 600, function () use ($limit, $postFormat) {
             $since = now()->subDays(7);
 
+            if ($postFormat === 'recipe') {
+                $score = self::decay('recipes.views_count', 'recipes.created_at');
+
+                return DB::table('tags')
+                    ->join('recipe_tag', 'tags.id', '=', 'recipe_tag.tag_id')
+                    ->join('recipes', 'recipe_tag.recipe_id', '=', 'recipes.id')
+                    ->where('recipes.created_at', '>=', $since)
+                    ->select('tags.id', 'tags.slug', 'tags.name_en', DB::raw("SUM({$score}) as score"))
+                    ->groupBy('tags.id', 'tags.slug', 'tags.name_en')
+                    ->orderByDesc('score')
+                    ->limit($limit)
+                    ->get()
+                    ->map(fn($t) => (object)['id' => $t->id, 'slug' => $t->slug, 'name' => $t->name_en ?: '#' . $t->slug, 'count' => round($t->score, 2)]);
+            }
+
             if ($postFormat) {
                 $score = self::decay('posts.view_count', 'posts.created_at');
 
@@ -66,6 +81,7 @@ class TrendingController extends Controller
             $eventScore = self::decay('events.going_count * 3 + events.interested_count', 'events.created_at');
             $reelScore = self::decay('reels.views_count + reels.likes_count * 3 + reels.comments_count * 5', 'reels.created_at');
             $questionScore = self::decay('questions.views_count + questions.answers_count * 5', 'questions.created_at');
+            $recipeScore = self::decay('recipes.views_count + recipes.likes_count * 3', 'recipes.created_at');
 
             $scores = DB::table('post_tag')->select('tag_id', DB::raw("{$postScore} as score"))
                 ->join('posts', 'posts.id', '=', 'post_tag.post_id')->where('posts.created_at', '>=', $since)
@@ -74,7 +90,9 @@ class TrendingController extends Controller
                 ->unionAll(DB::table('reel_tag')->select('tag_id', DB::raw("{$reelScore} as score"))
                     ->join('reels', 'reels.id', '=', 'reel_tag.reel_id')->where('reels.created_at', '>=', $since))
                 ->unionAll(DB::table('question_tag')->select('tag_id', DB::raw("{$questionScore} as score"))
-                    ->join('questions', 'questions.id', '=', 'question_tag.question_id')->where('questions.created_at', '>=', $since));
+                    ->join('questions', 'questions.id', '=', 'question_tag.question_id')->where('questions.created_at', '>=', $since))
+                ->unionAll(DB::table('recipe_tag')->select('tag_id', DB::raw("{$recipeScore} as score"))
+                    ->join('recipes', 'recipes.id', '=', 'recipe_tag.recipe_id')->where('recipes.created_at', '>=', $since));
 
             return DB::table('tags')
                 ->joinSub($scores, 'tag_scores', 'tag_scores.tag_id', '=', 'tags.id')

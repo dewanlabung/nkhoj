@@ -73,6 +73,21 @@ $followed = auth()->check() ? app(\App\Services\Hashtags::class)->followedIds(au
                 </div>
             </div>
             @endif
+            @if($recipes->isNotEmpty())
+            <div class="{{ $box }}">
+                <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-3">Recipes tagged #{{ $tag->name }}</h2>
+                <div class="flex gap-3 overflow-x-auto pb-1">
+                    @foreach($recipes as $recipe)
+                    <a href="/recipe/{{ $recipe->slug }}" class="flex-shrink-0 w-40">
+                        <div class="w-40 h-24 rounded-xl bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-2xl overflow-hidden">
+                            @if($recipe->thumbnail_url)<img src="{{ $recipe->thumbnail_url }}" alt="" class="w-full h-full object-cover">@else🍽️@endif
+                        </div>
+                        <p class="text-xs font-semibold text-gray-800 dark:text-gray-200 mt-1.5 truncate">{{ $recipe->title }}</p>
+                    </a>
+                    @endforeach
+                </div>
+            </div>
+            @endif
             @include('partials.posts-feed')
             {{ $posts->links() }}
         </div>

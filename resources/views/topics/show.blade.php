@@ -66,6 +66,9 @@
             <a href="?tab=reels" class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg transition-colors {{ $activeTab === 'reels' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
                 Reels ({{ $reels->total() }})
             </a>
+            <a href="?tab=recipes" class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg transition-colors {{ $activeTab === 'recipes' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
+                Recipes ({{ $recipes->total() }})
+            </a>
         </div>
 
         @if($activeTab === 'posts')
@@ -194,6 +197,24 @@
             @endforelse
         </div>
         <div class="mt-6">{{ $reels->appends(['tab' => 'reels'])->links() }}</div>
+        @endif
+
+        @if($activeTab === 'recipes')
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            @forelse($recipes as $recipe)
+            <a href="/recipe/{{ $recipe->slug }}" class="block">
+                <div class="aspect-square rounded-xl bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-2xl overflow-hidden">
+                    @if($recipe->thumbnail_url)<img src="{{ $recipe->thumbnail_url }}" alt="" class="w-full h-full object-cover">@else🍽️@endif
+                </div>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1.5 truncate">{{ $recipe->title }}</p>
+            </a>
+            @empty
+            <div class="col-span-full text-center py-16 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700">
+                <p class="text-gray-400">No recipes in this topic yet.</p>
+            </div>
+            @endforelse
+        </div>
+        <div class="mt-6">{{ $recipes->appends(['tab' => 'recipes'])->links() }}</div>
         @endif
     </div>
 

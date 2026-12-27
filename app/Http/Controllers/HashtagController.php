@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Events\Models\Event;
+use App\Domains\Recipes\Models\Recipe;
 use App\Models\Blog\Post;
 use App\Models\Blog\Tag;
 use App\Models\MediaContent\Reel;
@@ -65,10 +66,12 @@ class HashtagController extends Controller
 
         $userId = auth()->id();
 
-        // Events and reels carrying this tag (separate sections from the post feed above, since each has its own card layout).
+        // Events, reels and recipes carrying this tag (separate sections from the post feed above, since each has its own card layout).
         $events = Event::where('is_published', true)->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
             ->orderByDesc('starts_at')->limit(6)->get();
         $reels = Reel::where('is_published', true)->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
+            ->latest()->limit(6)->get();
+        $recipes = Recipe::where('is_published', true)->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
             ->latest()->limit(6)->get();
 
         return view('hashtags.show', [
@@ -79,6 +82,7 @@ class HashtagController extends Controller
             'isMuted' => $userId && in_array($tag->id, $this->hashtags->mutedIds($userId)),
             'events' => $events,
             'reels' => $reels,
+            'recipes' => $recipes,
         ]);
     }
 

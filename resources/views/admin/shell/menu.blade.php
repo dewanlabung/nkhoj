@@ -20,7 +20,7 @@
             ['Badges', 'badge', [['All badges', '/admin/badges'], ['Requests', '/admin/badges/requests'], ['Members', '/admin/badges/members'], ['History', '/admin/badges/history'], ['Settings', '/admin/badges/settings']]],
         ],
         'Modules' => [
-            ['Posts', 'file', [['All posts', '/admin/posts'], ['Pending', '/admin/posts?status=draft'], ['Scheduled', '/admin/posts?status=scheduled'], ['Archived', '/admin/posts?status=archived'], ['Events', '/admin/events'], ['Event categories', '/admin/event-categories'], ['Recipes', '/admin/posts?post_format=recipe'], ['Recipe categories', '/admin/recipe-categories'], ['Questions', '/admin/questions']]],
+            ['Posts', 'file', [['All posts', '/admin/posts'], ['Pending', '/admin/posts?status=draft'], ['Scheduled', '/admin/posts?status=scheduled'], ['Archived', '/admin/posts?status=archived'], ['Events', '/admin/events'], ['Event categories', '/admin/event-categories'], ['Recipes', '/admin/recipes'], ['Recipe categories', '/admin/recipe-categories'], ['Questions', '/admin/questions']]],
             ['Topics', 'list', [['All topics', '/admin/topics'], ['No topic', '/admin/topics/no-topic'], ['Rules', '/admin/topics/rules'], ['Activity', '/admin/topics/activity'], ['Settings', '/admin/topics/settings'], ['How it works', '/admin/topics/how-it-works']]],
             ['Tags', 'tag', '/admin/tags'],
             ['Hashtags', 'hash', [['Overview', '/admin/hashtags'], ['Settings', '/admin/hashtags/settings']]],

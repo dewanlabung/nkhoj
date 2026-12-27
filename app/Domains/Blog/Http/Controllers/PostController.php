@@ -18,6 +18,11 @@ class PostController extends Controller
     {
         $post = Post::with(['author', 'category', 'tags', 'series'])->published()->where('slug', $slug)->firstOrFail();
 
+        // Recipes moved to their own module; an old post-backed recipe now lives at /recipe/{slug}.
+        if ($post->post_format === 'recipe' && \App\Domains\Recipes\Models\Recipe::where('slug', $slug)->where('is_published', true)->exists()) {
+            return redirect("/recipe/{$slug}", 301);
+        }
+
         $post->increment('view_count');
         request()->attributes->set('page_cache_view', ['posts', $post->id]);
         try { DailyAnalytic::incrementPageView(); } catch (\Throwable) {}

@@ -35,4 +35,9 @@ class Tag extends Model
     {
         return $this->belongsToMany(\App\Models\MediaContent\Reel::class, 'reel_tag');
     }
+
+    public function recipes()
+    {
+        return $this->belongsToMany(\App\Domains\Recipes\Models\Recipe::class, 'recipe_tag');
+    }
 }

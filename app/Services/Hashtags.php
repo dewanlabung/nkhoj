@@ -114,19 +114,21 @@ class Hashtags
             ->selectRaw('(' . $this->crossModuleCountSql(sinceDays: 7) . ') as week_total');
     }
 
-    /** Correlated-subquery sum of how many posts/events/reels/questions carry tags.id, optionally within the last N days. */
+    /** Correlated-subquery sum of how many posts/events/reels/questions/recipes carry tags.id, optionally within the last N days. */
     private function crossModuleCountSql(?int $sinceDays = null): string
     {
         $postWindow     = $sinceDays ? "AND posts.published_at >= NOW() - INTERVAL {$sinceDays} DAY" : '';
         $eventWindow    = $sinceDays ? "AND events.created_at >= NOW() - INTERVAL {$sinceDays} DAY" : '';
         $reelWindow     = $sinceDays ? "AND reels.created_at >= NOW() - INTERVAL {$sinceDays} DAY" : '';
         $questionWindow = $sinceDays ? "AND questions.created_at >= NOW() - INTERVAL {$sinceDays} DAY" : '';
+        $recipeWindow   = $sinceDays ? "AND recipes.created_at >= NOW() - INTERVAL {$sinceDays} DAY" : '';
 
         return "
             (SELECT COUNT(*) FROM post_tag JOIN posts ON posts.id = post_tag.post_id WHERE post_tag.tag_id = tags.id AND posts.status = 'published' AND posts.deleted_at IS NULL {$postWindow})
             + (SELECT COUNT(*) FROM event_tag JOIN events ON events.id = event_tag.event_id WHERE event_tag.tag_id = tags.id AND events.is_published = 1 {$eventWindow})
             + (SELECT COUNT(*) FROM reel_tag JOIN reels ON reels.id = reel_tag.reel_id WHERE reel_tag.tag_id = tags.id AND reels.is_published = 1 {$reelWindow})
             + (SELECT COUNT(*) FROM question_tag JOIN questions ON questions.id = question_tag.question_id WHERE question_tag.tag_id = tags.id AND questions.is_private = 0 {$questionWindow})
+            + (SELECT COUNT(*) FROM recipe_tag JOIN recipes ON recipes.id = recipe_tag.recipe_id WHERE recipe_tag.tag_id = tags.id AND recipes.is_published = 1 {$recipeWindow})
         ";
     }
 
