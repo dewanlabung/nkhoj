@@ -24,7 +24,10 @@
             ['Custom Fields', 'puzzle', '/admin/custom-fields'],
         ],
         'Modules' => [
-            ['Posts', 'file', [['All posts', '/admin/posts'], ['Pending', '/admin/posts?status=draft'], ['Scheduled', '/admin/posts?status=scheduled'], ['Archived', '/admin/posts?status=archived'], ['Events', '/admin/events'], ['Event categories', '/admin/event-categories'], ['Recipes', '/admin/posts?post_format=recipe'], ['Recipe categories', '/admin/recipe-categories'], ['Questions', '/admin/questions']]],
+            ['Posts', 'file', [['All posts', '/admin/posts'], ['Pending', '/admin/posts?status=draft'], ['Scheduled', '/admin/posts?status=scheduled'], ['Archived', '/admin/posts?status=archived']]],
+            ['Events', 'calendar', [['All events', '/admin/events'], ['Categories', '/admin/event-categories']]],
+            ['Recipes', 'bowl', [['All recipes', '/admin/posts?post_format=recipe'], ['Categories', '/admin/recipe-categories']]],
+            ['Questions', 'help', '/admin/questions'],
             ['Topics', 'list', [['All topics', '/admin/topics'], ['No topic', '/admin/topics/no-topic'], ['Rules', '/admin/topics/rules'], ['Activity', '/admin/topics/activity'], ['Settings', '/admin/topics/settings'], ['How it works', '/admin/topics/how-it-works']]],
             ['Tags', 'tag', '/admin/tags'],
             ['Hashtags', 'hash', [['Overview', '/admin/hashtags'], ['Settings', '/admin/hashtags/settings']]],
@@ -94,6 +97,9 @@
         'bug' => 'M9 9V7a3 3 0 016 0v2M8 9h8v6a4 4 0 01-8 0zM4 12h4m8 0h4M5 19l3-2m11 2l-3-2M5 6l3 3m11-3l-3 3',
         'smile' => 'M12 21a9 9 0 100-18 9 9 0 000 18zM8 14s1.500 2 4 2 4-2 4-2M9 9h.01M15 9h.01',
         'puzzle' => 'M12 3v3a2 2 0 002 2h1a2 2 0 012 2v2h-3a2 2 0 100 4h3v2a2 2 0 01-2 2h-2v-3a2 2 0 10-4 0v3H7a2 2 0 01-2-2v-2a2 2 0 100-4H3v-2a2 2 0 012-2h2V7a2 2 0 002-2h3z',
+        'calendar' => 'M8 2v4M16 2v4M3 10h18M5 6h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z',
+        'bowl' => 'M4 12h16a8 8 0 01-16 0zM9 4.5L10.5 7M15 4.5L13.5 7M12 3v5',
+        'help' => 'M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9a2.5 2.5 0 114.9.8c0 1.7-2.4 1.7-2.4 3.2M12 17h.01',
     ];
 
     // The one entry that best matches the current address is highlighted.
