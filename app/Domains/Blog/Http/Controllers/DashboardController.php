@@ -242,7 +242,7 @@ class DashboardController extends Controller
         }
 
         $label = $isRecipe ? 'Recipe' : 'Article';
-        return redirect('/dashboard')->with('success', "{$label} saved!");
+        return redirect('/posts/mine')->with('success', "{$label} saved!");
     }
 
     /** Owners manage their own posts; admins may manage any post. */
@@ -413,7 +413,7 @@ class DashboardController extends Controller
             ]);
         }
 
-        return redirect('/dashboard')->with('success', 'Article updated!');
+        return redirect('/posts/mine')->with('success', 'Article updated!');
     }
 
     public function destroy(int $id)
@@ -421,7 +421,7 @@ class DashboardController extends Controller
         $post = $this->editablePostQuery($id)->firstOrFail();
         $post->delete();
 
-        return redirect('/dashboard')->with('success', 'Deleted.');
+        return redirect('/posts/mine')->with('success', 'Deleted.');
     }
 
     /** @throws \Illuminate\Validation\ValidationException */

@@ -59,7 +59,7 @@ class RecipeController extends Controller
 
     public function create()
     {
-        return redirect('/dashboard/posts/create?format=recipe');
+        return redirect('/posts/create?format=recipe');
     }
 
     public function rate(Request $request, int $id)

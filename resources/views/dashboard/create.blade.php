@@ -8,13 +8,13 @@
     {{-- Top bar --}}
     <div class="flex items-center justify-between mb-5">
         <div class="flex items-center gap-3">
-            <a href="/dashboard" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+            <a href="/posts/mine" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             </a>
             <nav class="flex items-center gap-1.5 text-xs text-gray-400">
                 <a href="/dashboard" class="hover:text-brand-500">Dashboard</a>
                 <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                <a href="/dashboard" class="hover:text-brand-500">Posts</a>
+                <a href="/posts/mine" class="hover:text-brand-500">Posts</a>
                 <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 <span class="text-gray-600 dark:text-gray-300">Add Article</span>
             </nav>
@@ -196,7 +196,7 @@
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
                             Publish
                         </button>
-                        <a href="/dashboard" class="block text-center text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">
+                        <a href="/posts/mine" class="block text-center text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">
                             Cancel
                         </a>
                     </div>
