@@ -16,8 +16,8 @@ class HomeController extends Controller
         ['key' => 'stories',             'label' => 'Stories',        'enabled' => true],
         ['key' => 'home_top_widgets',    'label' => 'Top Widgets',    'enabled' => true],
         ['key' => 'category_tabs',       'label' => 'Category Tabs',  'enabled' => true, 'count' => 8, 'sort_mode' => 'manual'],
-        ['key' => 'editors_pick',        'label' => "Editor's Pick",  'enabled' => true, 'count' => 3],
-        ['key' => 'posts_feed',          'label' => 'Posts Feed',     'enabled' => true, 'count' => 12],
+        ['key' => 'editors_pick',        'label' => "Editor's Pick",  'enabled' => true, 'count' => 3, 'layout' => 'grid'],
+        ['key' => 'posts_feed',          'label' => 'Posts Feed',     'enabled' => true, 'count' => 12, 'layout' => 'list'],
         ['key' => 'home_bottom_widgets', 'label' => 'Bottom Widgets', 'enabled' => true],
     ];
 
@@ -27,6 +27,12 @@ class HomeController extends Controller
         'editors_pick'  => ['min' => 1, 'max' => 12, 'default' => 3],
         'posts_feed'    => ['min' => 3, 'max' => 48, 'default' => 12],
         'category_tabs' => ['min' => 3, 'max' => 20, 'default' => 8],
+    ];
+
+    /** Section keys an admin can pick a grid/list card style for, and each one's default. */
+    public const LAYOUT_SECTIONS = [
+        'editors_pick' => ['options' => ['grid', 'list'], 'default' => 'grid'],
+        'posts_feed'   => ['options' => ['list', 'grid'], 'default' => 'list'],
     ];
 
     public static function getDefaultSections(): array
@@ -43,6 +49,15 @@ class HomeController extends Controller
         return max($bounds['min'], min($bounds['max'], $value ?: $bounds['default']));
     }
 
+    /** The configured card style for a homepage section ('grid' or 'list'), falling back to its default. */
+    public static function sectionLayout(array $sections, string $key): string
+    {
+        $options = self::LAYOUT_SECTIONS[$key];
+        $value = collect($sections)->firstWhere('key', $key)['layout'] ?? $options['default'];
+
+        return in_array($value, $options['options'], true) ? $value : $options['default'];
+    }
+
     public function index()
     {
         $settings = app(SiteSettingsService::class)->get();
@@ -53,6 +68,8 @@ class HomeController extends Controller
         $heroCount   = self::sectionCount($homepageSections, 'hero_strip');
         $editorCount = self::sectionCount($homepageSections, 'editors_pick');
         $postsPerPage = self::sectionCount($homepageSections, 'posts_feed');
+        $editorLayout = self::sectionLayout($homepageSections, 'editors_pick');
+        $postsLayout  = self::sectionLayout($homepageSections, 'posts_feed');
 
         // Hero strip (featured or top by views)
         $heroStrip = Cache::remember("home_hero_strip_{$heroCount}", 600, fn() =>
@@ -91,7 +108,7 @@ class HomeController extends Controller
         $widgetData = Widget::dataFor($allWidgets);
 
         if (request()->ajax() || request('ajax')) {
-            return view('partials.posts-feed', compact('posts'));
+            return view('partials.posts-feed', compact('posts', 'postsLayout'));
         }
 
         $activeTheme = $settings['active_theme'] ?? 'magazine';
@@ -100,7 +117,8 @@ class HomeController extends Controller
             'heroStrip', 'editorsPick', 'posts',
             'trending', 'categories',
             'sidebarWidgets', 'homeTopWidgets', 'homeBottomWidgets',
-            'widgetData', 'homepageSections', 'activeTheme'
+            'widgetData', 'homepageSections', 'activeTheme',
+            'editorLayout', 'postsLayout'
         ));
     }
 

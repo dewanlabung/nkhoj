@@ -81,7 +81,12 @@ class TopicController extends Controller
         $userId = auth()->id();
 
         if ($request->ajax() || $request->query('ajax')) {
-            return view('partials.posts-feed', compact('posts'));
+            // Matches whatever card style the admin picked for the homepage's Posts
+            // Feed, since this is what the Category Tabs AJAX swap replaces it with.
+            $settings = app(\App\Services\SiteSettingsService::class)->get();
+            $postsLayout = HomeController::sectionLayout($settings['homepage_sections'] ?? HomeController::getDefaultSections(), 'posts_feed');
+
+            return view('partials.posts-feed', compact('posts', 'postsLayout'));
         }
 
         return view('topics.show', [
