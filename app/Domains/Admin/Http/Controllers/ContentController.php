@@ -643,7 +643,14 @@ class ContentController extends BaseAdminController
         $topics = Topic::roots()->enabled()->orderBy('sort_order')
             ->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get();
 
-        return view('admin.polls', compact('polls', 'topics'));
+        $stats = [
+            'total'   => Poll::count(),
+            'active'  => Poll::where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->count(),
+            'expired' => Poll::whereNotNull('expires_at')->where('expires_at', '<=', now())->count(),
+            'votes'   => (int) \Illuminate\Support\Facades\DB::table('poll_options')->sum('votes_count'),
+        ];
+
+        return view('admin.polls', compact('polls', 'topics', 'stats'));
     }
 
     public function storePoll(Request $request)

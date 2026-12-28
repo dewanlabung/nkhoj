@@ -2,6 +2,24 @@
 @section('title', 'Polls')
 
 @section('content')
+<div class="mb-6">
+    <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-1">Polls</h2>
+    <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Manage community polls</p>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        @foreach([
+            ['Total', $stats['total'], 'text-gray-700 dark:text-white', 'bg-gray-50 dark:bg-gray-800'],
+            ['Active', $stats['active'], 'text-green-600', 'bg-green-50 dark:bg-green-900/20'],
+            ['Expired / Closed', $stats['expired'], 'text-red-500', 'bg-red-50 dark:bg-red-900/20'],
+            ['Total Votes', $stats['votes'], 'text-brand-600', 'bg-brand-50 dark:bg-brand-900/20'],
+        ] as [$label, $count, $text, $bg])
+        <div class="rounded-xl {{ $bg }} p-4 text-center">
+            <p class="text-2xl font-bold {{ $text }}">{{ $count }}</p>
+            <p class="text-xs text-gray-500 mt-0.5">{{ $label }}</p>
+        </div>
+        @endforeach
+    </div>
+</div>
+
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
     {{-- Create poll --}}
