@@ -2,26 +2,83 @@
 @section('title', 'Recipes')
 
 @section('content')
+<div x-data="{
+    selected: [],
+    bulkAction: '',
+    toggleAll(e) {
+        const boxes = document.querySelectorAll('.recipe-checkbox');
+        this.selected = e.target.checked ? [...boxes].map(b => parseInt(b.value)) : [];
+    }
+}">
 
 @if(session('success'))
 <div class="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 text-green-700 dark:text-green-400 rounded-xl px-4 py-3 text-sm mb-5">{{ session('success') }}</div>
 @endif
 
-<div class="flex items-center justify-between mb-5">
+{{-- Bulk action bar --}}
+<div x-show="selected.length > 0" x-cloak
+     class="mb-5 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3">
+    <span class="text-sm font-semibold text-blue-700 dark:text-blue-400" x-text="`${selected.length} recipe(s) selected`"></span>
+    <form method="POST" action="/admin/recipes/bulk" class="flex flex-wrap items-center gap-2">
+        @csrf
+        <template x-for="id in selected" :key="id">
+            <input type="hidden" name="ids[]" :value="id">
+        </template>
+        <select name="action" x-model="bulkAction"
+                class="text-sm border border-blue-300 dark:border-blue-700 rounded-lg px-3 py-1.5 bg-white dark:bg-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400">
+            <option value="">— choose action —</option>
+            <option value="publish">Publish</option>
+            <option value="unpublish">Unpublish</option>
+            <option value="feature">Feature</option>
+            <option value="unfeature">Unfeature</option>
+            <option value="delete">Delete</option>
+        </select>
+        <button type="submit"
+                @click.prevent="
+                    if (!bulkAction) return;
+                    if (bulkAction === 'delete' && !confirm('Delete ' + selected.length + ' recipe(s) permanently?')) return;
+                    $el.closest('form').submit();
+                "
+                class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors">
+            Apply
+        </button>
+        <button type="button" @click="selected = []; document.querySelectorAll('.recipe-checkbox, #check-all').forEach(b => b.checked = false)"
+                class="text-sm text-gray-500 hover:text-gray-700 px-2 py-1.5">Clear</button>
+    </form>
+</div>
+
+<div class="flex items-center justify-between mb-5 flex-wrap gap-3">
     <div>
         <h1 class="text-xl font-bold text-gray-900 dark:text-white">Recipes</h1>
         <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ $recipes->total() }} total</p>
     </div>
-    <form method="GET" action="/admin/recipes">
-        <input type="text" name="q" value="{{ request('q') }}" placeholder="Search by title…"
-               class="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500">
-    </form>
+    <div class="flex items-center gap-2">
+        <form method="GET" action="/admin/recipes">
+            <input type="hidden" name="per_page" value="{{ request('per_page', 20) }}">
+            <input type="text" name="q" value="{{ request('q') }}" placeholder="Search by title…"
+                   class="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500">
+        </form>
+        <form method="GET" action="/admin/recipes">
+            <input type="hidden" name="q" value="{{ request('q') }}">
+            <select name="per_page" onchange="this.form.submit()"
+                class="text-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg px-2 py-2 focus:outline-none">
+                @foreach([10,20,50,100] as $pp)
+                <option value="{{ $pp }}" {{ request('per_page', 20) == $pp ? 'selected' : '' }}>{{ $pp }} / page</option>
+                @endforeach
+            </select>
+        </form>
+    </div>
 </div>
 
 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
+    <div class="px-5 py-2.5 border-b border-gray-50 dark:border-gray-700/50 flex items-center gap-2">
+        <input type="checkbox" id="check-all" @change="toggleAll($event)" class="rounded border-gray-300">
+        <span class="text-xs text-gray-400">Select all</span>
+    </div>
     <div class="divide-y divide-gray-50 dark:divide-gray-700/50">
         @forelse($recipes as $recipe)
-        <div class="px-5 py-3 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+        <div class="px-5 py-3 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors" :class="selected.includes({{ $recipe->id }}) ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''">
+            <input type="checkbox" class="recipe-checkbox rounded border-gray-300 flex-shrink-0" value="{{ $recipe->id }}" x-model="selected">
             @if($recipe->thumbnail_url)
             <img src="{{ $recipe->thumbnail_url }}" alt="" class="w-12 h-12 rounded-lg object-cover flex-shrink-0 bg-gray-100 dark:bg-gray-700">
             @else
@@ -71,4 +128,5 @@
 
 <div class="mt-5">{{ $recipes->links() }}</div>
 
+</div>{{-- end x-data --}}
 @endsection

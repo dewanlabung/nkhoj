@@ -87,9 +87,30 @@ class ContentController extends BaseAdminController
         $this->requireAdmin();
         $query = Event::with('organizer');
         if ($request->filled('q')) $query->where('title', 'like', '%' . $request->q . '%');
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
         return view('admin.events', [
-            'events' => $query->latest('starts_at')->paginate(20)->withQueryString(),
+            'events' => $query->latest('starts_at')->paginate($perPage)->withQueryString(),
         ]);
+    }
+
+    public function bulkEventAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:publish,unpublish,feature,unfeature,delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        match ($data['action']) {
+            'publish'   => Event::whereIn('id', $data['ids'])->update(['is_published' => true]),
+            'unpublish' => Event::whereIn('id', $data['ids'])->update(['is_published' => false]),
+            'feature'   => Event::whereIn('id', $data['ids'])->update(['is_featured' => true]),
+            'unfeature' => Event::whereIn('id', $data['ids'])->update(['is_featured' => false]),
+            'delete'    => Event::whereIn('id', $data['ids'])->delete(),
+        };
+
+        return back()->with('success', 'Bulk action applied.');
     }
 
     public function toggleEventPublished(int $id)
@@ -275,9 +296,30 @@ class ContentController extends BaseAdminController
         $this->requireAdmin();
         $query = Recipe::with('user');
         if ($request->filled('q')) $query->where('title', 'like', '%' . $request->q . '%');
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
         return view('admin.recipes', [
-            'recipes' => $query->latest()->paginate(20)->withQueryString(),
+            'recipes' => $query->latest()->paginate($perPage)->withQueryString(),
         ]);
+    }
+
+    public function bulkRecipeAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:publish,unpublish,feature,unfeature,delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        match ($data['action']) {
+            'publish'   => Recipe::whereIn('id', $data['ids'])->update(['is_published' => true]),
+            'unpublish' => Recipe::whereIn('id', $data['ids'])->update(['is_published' => false]),
+            'feature'   => Recipe::whereIn('id', $data['ids'])->update(['is_featured' => true]),
+            'unfeature' => Recipe::whereIn('id', $data['ids'])->update(['is_featured' => false]),
+            'delete'    => Recipe::whereIn('id', $data['ids'])->delete(),
+        };
+
+        return back()->with('success', 'Bulk action applied.');
     }
 
     public function toggleRecipePublished(int $id)
@@ -717,6 +759,23 @@ class ContentController extends BaseAdminController
         return back()->with('success', 'Poll deleted.');
     }
 
+    public function bulkPollAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:close,delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        match ($data['action']) {
+            'close'  => Poll::whereIn('id', $data['ids'])->update(['expires_at' => now()]),
+            'delete' => Poll::whereIn('id', $data['ids'])->delete(),
+        };
+
+        return back()->with('success', 'Bulk action applied.');
+    }
+
     // ── Stories ──────────────────────────────────────────────────
 
     public function stories(Request $request)
@@ -754,6 +813,25 @@ class ContentController extends BaseAdminController
 
         $story->delete();
         return back()->with('success', 'Story deleted.');
+    }
+
+    public function bulkStoryAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        foreach (Story::whereIn('id', $data['ids'])->get() as $story) {
+            if ($story->media_url && !$story->post_id) {
+                $this->deleteStoryMedia($story->media_url);
+            }
+            $story->delete();
+        }
+
+        return back()->with('success', 'Bulk action applied.');
     }
 
     // ── Ad Zones ───────────────────────────────────────────────
