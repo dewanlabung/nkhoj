@@ -77,4 +77,68 @@ class SearchAnalyticsTest extends TestCase
         $response->assertSee('Search Type');
         $response->assertSee('NP');
     }
+
+    public function test_search_results_page_marks_up_results_for_click_tracking(): void
+    {
+        $author = $this->admin();
+        $category = Category::create(['slug' => 'general2', 'name_en' => 'General', 'sort_order' => 1, 'is_active' => true]);
+        $post = Post::create([
+            'uuid' => (string) Str::uuid(), 'author_id' => $author->id, 'category_id' => $category->id,
+            'slug' => 'clickable-post', 'title' => 'Clickable via search',
+            'excerpt' => 'excerpt', 'status' => 'published', 'post_format' => 'article', 'published_at' => now(),
+        ]);
+
+        $response = $this->get('/search?q=Clickable&type=posts');
+        $response->assertOk();
+        $response->assertSee('data-search-result', false);
+        $response->assertSee('data-result-type="post"', false);
+        $response->assertSee('data-result-id="' . $post->id . '"', false);
+        $response->assertSee('data-position="1"', false);
+    }
+
+    public function test_a_search_result_click_is_recorded(): void
+    {
+        \DB::table('search_logs')->insert([
+            'query' => 'clicked query', 'results_count' => 1, 'ip' => '27.34.0.0', 'created_at' => now(),
+        ]);
+        $logId = \DB::table('search_logs')->where('query', 'clicked query')->value('id');
+
+        $response = $this->postJson('/search/click', [
+            'search_log_id' => $logId, 'result_type' => 'post', 'result_id' => 42, 'position' => 2,
+        ]);
+        $response->assertOk();
+
+        $this->assertDatabaseHas('search_result_clicks', [
+            'search_log_id' => $logId, 'result_type' => 'post', 'result_id' => 42, 'position' => 2,
+        ]);
+    }
+
+    public function test_a_search_result_click_rejects_an_unknown_result_type(): void
+    {
+        $response = $this->postJson('/search/click', [
+            'result_type' => 'not-a-real-type', 'result_id' => 1, 'position' => 1,
+        ]);
+        $response->assertStatus(422);
+        $this->assertDatabaseCount('search_result_clicks', 0);
+    }
+
+    public function test_admin_search_analytics_shows_ctr_and_average_position_for_a_query(): void
+    {
+        $admin = $this->admin();
+        \DB::table('search_logs')->insert([
+            'query' => 'console style', 'results_count' => 3, 'ip' => '27.34.0.0', 'created_at' => now(),
+        ]);
+        $logId = \DB::table('search_logs')->where('query', 'console style')->value('id');
+
+        \DB::table('search_result_clicks')->insert([
+            'search_log_id' => $logId, 'result_type' => 'post', 'result_id' => 1, 'position' => 2, 'created_at' => now(),
+        ]);
+
+        $response = $this->actingAs($admin)->get('/admin/search-analytics');
+        $response->assertOk();
+        $response->assertSee('Overall CTR');
+        $response->assertSee('Result Clicks');
+        $response->assertSee('100%'); // 1 click / 1 search for this query
+        $response->assertSee('pos. 2');
+    }
 }

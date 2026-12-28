@@ -1,5 +1,6 @@
 <a href="/recipe/{{ $recipe->slug }}"
-    class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition block group">
+    class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition block group"
+    data-search-result data-result-type="recipe" data-result-id="{{ $recipe->id }}" data-position="{{ $position ?? 1 }}" data-search-log-id="{{ $searchLogId ?? '' }}">
     @if($recipe->thumbnail_url)
     <div class="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
         <img src="{{ $recipe->thumbnail_url }}" alt="" class="w-full h-full object-cover">

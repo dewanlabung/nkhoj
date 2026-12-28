@@ -108,7 +108,7 @@ class SearchController extends Controller
 
             $counts['all'] = array_sum(array_values($counts));
 
-            DB::table('search_logs')->insert([
+            $searchLogId = DB::table('search_logs')->insertGetId([
                 'user_id'       => auth()->id(),
                 'query'         => $query,
                 'results_count' => $counts['all'],
@@ -176,7 +176,31 @@ class SearchController extends Controller
             };
         }
 
-        return view('search', compact('query', 'type', 'results', 'counts', 'trending', 'recent', 'suggested'));
+        return view('search', compact('query', 'type', 'results', 'counts', 'trending', 'recent', 'suggested', 'searchLogId'));
+    }
+
+    /**
+     * Beacon from the search results page: a result link was clicked.
+     * Fire-and-forget — invalid input is just dropped, never surfaced to the visitor.
+     */
+    public function trackClick(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $data = $request->validate([
+            'search_log_id' => ['nullable', 'integer', 'exists:search_logs,id'],
+            'result_type'   => ['required', 'string', 'in:post,event,page,question,recipe,user'],
+            'result_id'     => ['required', 'integer', 'min:1'],
+            'position'      => ['required', 'integer', 'min:1', 'max:200'],
+        ]);
+
+        DB::table('search_result_clicks')->insert([
+            'search_log_id' => $data['search_log_id'] ?? null,
+            'result_type'   => $data['result_type'],
+            'result_id'     => $data['result_id'],
+            'position'      => $data['position'],
+            'created_at'    => now(),
+        ]);
+
+        return response()->json(['ok' => true]);
     }
 
     public function suggest(Request $request): \Illuminate\Http\JsonResponse
