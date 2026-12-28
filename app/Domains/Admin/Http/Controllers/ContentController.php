@@ -581,7 +581,8 @@ class ContentController extends BaseAdminController
             $q = $request->q;
             $query->where(fn($s) => $s->where('title', 'like', "%$q%")->orWhere('content', 'like', "%$q%"));
         }
-        $questions = $query->paginate(20);
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
+        $questions = $query->paginate($perPage);
         $stats = [
             'total'    => Question::count(),
             'open'     => Question::where('status', 'open')->count(),
@@ -597,6 +598,28 @@ class ContentController extends BaseAdminController
         $this->requireAdmin();
         Question::findOrFail($id)->update(['status' => $request->status]);
         return back()->with('success', 'Question status updated.');
+    }
+
+    public function bulkQuestionAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:open,closed,pending,delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        if ($data['action'] === 'delete') {
+            foreach (Question::whereIn('id', $data['ids'])->get() as $question) {
+                Answer::where('question_id', $question->id)->delete();
+                $question->tags()->detach();
+                $question->delete();
+            }
+        } else {
+            Question::whereIn('id', $data['ids'])->update(['status' => $data['action']]);
+        }
+
+        return back()->with('success', 'Bulk action applied.');
     }
 
     public function deleteQuestion(int $id)

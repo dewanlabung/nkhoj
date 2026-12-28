@@ -343,6 +343,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Questions
     Route::get('/questions',                       [AdminContent::class, 'questions']);
+    Route::post('/questions/bulk',                 [AdminContent::class, 'bulkQuestionAction']);
     Route::post('/questions/{id}/status',          [AdminContent::class, 'updateQuestionStatus']);
     Route::delete('/questions/{id}',               [AdminContent::class, 'deleteQuestion']);
     Route::delete('/answers/{id}',                 [AdminContent::class, 'deleteAnswer']);

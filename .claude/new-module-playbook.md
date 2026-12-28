@@ -132,6 +132,45 @@ same page rather than building a separate one:
 - Either way this is gated behind `requireAdmin()` the same way `DashboardController::analytics()`
   already is — never exposed on the public side.
 
+## 7a. Admin list page: bulk select, per-page, bulk actions
+
+Every module's own admin management list (`/admin/{module}s`, e.g. Admin Posts, Admin Questions,
+Admin Recipes) gets all three of these — not optional, and not just for new modules: if an
+existing module's admin list page is missing one, that's a bug to fix, the same as a missing
+`readonly.forbid` middleware (§9a). A 2026-12 pass found Questions had none of the three despite
+Posts already having two of them — check for this gap whenever touching an admin list page, new
+or old.
+
+- **Row checkboxes + select-all + a bulk action bar.** Copy `resources/views/admin/posts.blade.php`'s
+  `x-data` block verbatim (`selected: []`, `toggleAll(e)` reading `.{module}-checkbox` elements) —
+  a checkbox column in the `<thead>` (`id="check-all"`, `@change="toggleAll($event)"`) and one per
+  row (`class="{module}-checkbox"`, `x-model="selected"`). The bulk bar itself is `x-show="selected.length > 0"`,
+  posts hidden `ids[]` inputs built from the `selected` array via `x-for`, to a single
+  `POST /admin/{module}s/bulk` route — one `<select name="action">` (the module's own valid status
+  values, plus `delete`), gated behind `confirm(...)` only for `delete`. The controller side is a
+  single method, same shape every time (see `ContentController::bulkPostAction()` /
+  `bulkQuestionAction()`): validate `action` against an explicit `in:` list and `ids` as an integer
+  array, `whereIn('id', $ids)->update(['status' => $action])` for a status action, or a loop that
+  repeats the module's own single-delete cascade (detach tags, delete child rows) for `delete` —
+  never a bare `Model::destroy($ids)` if the single-item delete method does more than a plain
+  Eloquent delete.
+- **A per-page dropdown**, not a fixed `paginate(20)`. In the controller:
+  `$perPage = max(10, min(100, (int) $request->input('per_page', 20)));` then `->paginate($perPage)`.
+  In the view, a `<select name="per_page" onchange="this.form.submit()">` with options `[10,20,50,100]`
+  inside the same GET filter `<form>` as the search/status filters (so submitting it keeps the
+  current search/filter values) — see `admin/users.blade.php` or `admin/polls.blade.php`. Pagination
+  links need `->appends(request()->query())` (or the filters' values passed explicitly) so `per_page`
+  survives to page 2.
+- **Action buttons on the module's own content type** — whatever the module's content actually needs
+  beyond generic CRUD: Posts has per-row status-select + Pro-toggle + delete; Questions has
+  per-row status-select + view + delete. Don't invent a new action pattern per module; the existing
+  per-row action-button cluster (icon buttons or text links, `/admin/{module}s/{id}/...` routes) is
+  the convention — just confirm the module's three or four real actions are represented, not only
+  "view" and "delete".
+- This is specifically about the module's own **admin management list** (moderation/CRUD), not the
+  Layout-settings page from §11 (which configures the *public* hub page's tabs/sections) — the two
+  are separate pages with separate purposes; don't conflate them.
+
 ## 8. Badges
 
 Automatic badges are driven by one hardcoded `match` in `BadgeService::metric()`
