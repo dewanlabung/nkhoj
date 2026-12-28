@@ -1,7 +1,36 @@
 {{-- Community feed cards — rendered standalone for AJAX tab switching and infinite scroll --}}
-<div id="posts-feed-list" class="grid grid-cols-1 gap-4">
+@php $postsLayout = $postsLayout ?? 'list'; @endphp
+<div id="posts-feed-list" class="grid grid-cols-1 {{ $postsLayout === 'grid' ? 'sm:grid-cols-2 lg:grid-cols-3' : '' }} gap-4">
     @php app(\App\Services\Badges\BadgeService::class)->preload($posts->pluck('author_id')); @endphp
     @forelse($posts as $post)
+    @if($postsLayout === 'grid')
+    <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+        <a href="/posts/{{ $post->slug }}" class="group block">
+            <div class="relative" style="aspect-ratio:16/9; overflow:hidden;">
+                @if($post->thumbnail_url)
+                <img src="{{ $post->thumbnail_url }}" loading="lazy" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                @else
+                <div class="w-full h-full bg-gradient-to-br from-brand-100 to-indigo-100 flex items-center justify-center">
+                    <span class="text-3xl font-black text-brand-200">{{ strtoupper(substr($post->title, 0, 1)) }}</span>
+                </div>
+                @endif
+                @if($post->category)
+                <div class="absolute top-2 left-2">
+                    <span class="text-xs px-2 py-0.5 bg-brand-500 text-white rounded-full font-semibold font-nepali">{{ $post->category->name_ne ?? $post->category->name_en }}</span>
+                </div>
+                @endif
+            </div>
+            <div class="p-3">
+                <h3 class="text-sm font-bold text-gray-900 dark:text-white group-hover:text-brand-600 transition-colors line-clamp-2 font-nepali leading-snug">{{ $post->title }}</h3>
+                <div class="flex items-center gap-1.5 mt-1.5 text-xs text-gray-400">
+                    <span class="truncate">{{ $post->author->name }}</span>
+                    <span>·</span>
+                    <span>{{ number_format($post->view_count) }} views</span>
+                </div>
+            </div>
+        </a>
+    </article>
+    @else
     <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
         <div class="flex items-center gap-3 p-4 pb-2">
             <a href="/profile/{{ $post->author->username }}" class="w-10 h-10 rounded-full overflow-hidden bg-brand-500 flex items-center justify-center text-white font-bold flex-shrink-0">
@@ -39,6 +68,7 @@
             <span class="ml-auto text-xs font-normal">{{ number_format($post->view_count) }} views</span>
         </div>
     </article>
+    @endif
     @empty
     <div class="text-center py-16 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700">
         <p class="text-gray-500 dark:text-gray-400 font-nepali">यस श्रेणीमा कुनै लेख छैन।</p>

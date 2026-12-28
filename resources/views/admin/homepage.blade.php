@@ -33,6 +33,7 @@
                 @foreach($sections as $i => $section)
                 @php
                     $countBounds = \App\Http\Controllers\HomeController::COUNTABLE_SECTIONS[$section['key']] ?? null;
+                    $layoutOptions = \App\Http\Controllers\HomeController::LAYOUT_SECTIONS[$section['key']] ?? null;
                 @endphp
                 <div class="section-row flex items-center gap-3 px-5 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors cursor-grab active:cursor-grabbing"
                     data-key="{{ $section['key'] }}"
@@ -85,6 +86,15 @@
                     </select>
                     @endif
 
+                    {{-- Card style (Editor's Pick / Posts Feed only) --}}
+                    @if($layoutOptions)
+                    <select class="layout-select text-xs bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 dark:text-white rounded-lg py-1.5 px-2 focus:outline-none focus:ring-2 focus:ring-brand-500 flex-shrink-0">
+                        @foreach($layoutOptions['options'] as $opt)
+                        <option value="{{ $opt }}" {{ ($section['layout'] ?? $layoutOptions['default']) === $opt ? 'selected' : '' }}>{{ ucfirst($opt) }}</option>
+                        @endforeach
+                    </select>
+                    @endif
+
                     {{-- Toggle --}}
                     <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
                         <input type="checkbox" class="sr-only toggle-checkbox" {{ $section['enabled'] ? 'checked' : '' }}>
@@ -124,11 +134,11 @@
                 </div>
                 <div>
                     <dt class="font-semibold text-gray-700 dark:text-gray-300">Editor's Pick</dt>
-                    <dd class="text-gray-400 mt-0.5">High-view posts curated as editor choices. Item count is configurable.</dd>
+                    <dd class="text-gray-400 mt-0.5">High-view posts curated as editor choices. Item count and card style (Grid or List) are configurable.</dd>
                 </div>
                 <div>
                     <dt class="font-semibold text-gray-700 dark:text-gray-300">Posts Feed</dt>
-                    <dd class="text-gray-400 mt-0.5">Infinite-scroll post grid. Required for the homepage to show content. The number set here is the first page's size, before infinite scroll loads more.</dd>
+                    <dd class="text-gray-400 mt-0.5">Infinite-scroll post feed. Required for the homepage to show content. The number set here is the first page's size, before infinite scroll loads more. Card style (List or Grid) is configurable.</dd>
                 </div>
             </dl>
         </div>
@@ -223,6 +233,7 @@ document.getElementById('homepage-form').addEventListener('submit', function() {
         const enabled   = row.dataset.enabled === '1' ? '1' : '0';
         const countEl   = row.querySelector('.count-input');
         const sortEl    = row.querySelector('.sort-mode-select');
+        const layoutEl  = row.querySelector('.layout-select');
         const mk = (n, v) => {
             const f = document.createElement('input');
             f.type = 'hidden'; f.name = n; f.value = v;
@@ -233,6 +244,7 @@ document.getElementById('homepage-form').addEventListener('submit', function() {
         mk(`sections[${i}][enabled]`, enabled);
         if (countEl) mk(`sections[${i}][count]`, countEl.value);
         if (sortEl)  mk(`sections[${i}][sort_mode]`, sortEl.value);
+        if (layoutEl) mk(`sections[${i}][layout]`, layoutEl.value);
     });
 });
 </script>

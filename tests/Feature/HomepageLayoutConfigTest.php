@@ -76,6 +76,14 @@ class HomepageLayoutConfigTest extends TestCase
         $this->assertSame(48, HomeController::sectionCount([['key' => 'posts_feed', 'count' => 1000]], 'posts_feed'));
     }
 
+    public function test_section_layout_falls_back_to_each_sections_own_default(): void
+    {
+        $this->assertSame('grid', HomeController::sectionLayout([], 'editors_pick'), 'No sections configured at all.');
+        $this->assertSame('list', HomeController::sectionLayout([], 'posts_feed'), 'No sections configured at all.');
+        $this->assertSame('list', HomeController::sectionLayout([['key' => 'editors_pick', 'layout' => 'list']], 'editors_pick'));
+        $this->assertSame('grid', HomeController::sectionLayout([['key' => 'editors_pick', 'layout' => 'nonsense']], 'editors_pick'), 'An invalid value falls back to the default.');
+    }
+
     public function test_admin_can_save_section_counts_and_category_tabs_sort_mode(): void
     {
         $admin = $this->admin();
@@ -86,8 +94,8 @@ class HomepageLayoutConfigTest extends TestCase
                 ['key' => 'stories', 'label' => 'Stories', 'enabled' => '1'],
                 ['key' => 'home_top_widgets', 'label' => 'Top Widgets', 'enabled' => '1'],
                 ['key' => 'category_tabs', 'label' => 'Category Tabs', 'enabled' => '1', 'count' => '4', 'sort_mode' => 'trending'],
-                ['key' => 'editors_pick', 'label' => "Editor's Pick", 'enabled' => '1', 'count' => '2'],
-                ['key' => 'posts_feed', 'label' => 'Posts Feed', 'enabled' => '1', 'count' => '6'],
+                ['key' => 'editors_pick', 'label' => "Editor's Pick", 'enabled' => '1', 'count' => '2', 'layout' => 'list'],
+                ['key' => 'posts_feed', 'label' => 'Posts Feed', 'enabled' => '1', 'count' => '6', 'layout' => 'grid'],
                 ['key' => 'home_bottom_widgets', 'label' => 'Bottom Widgets', 'enabled' => '1'],
             ],
         ]);
@@ -101,6 +109,8 @@ class HomepageLayoutConfigTest extends TestCase
         $this->assertSame(6, collect($saved)->firstWhere('key', 'posts_feed')['count']);
         $this->assertSame(4, collect($saved)->firstWhere('key', 'category_tabs')['count']);
         $this->assertSame('trending', collect($saved)->firstWhere('key', 'category_tabs')['sort_mode']);
+        $this->assertSame('list', collect($saved)->firstWhere('key', 'editors_pick')['layout']);
+        $this->assertSame('grid', collect($saved)->firstWhere('key', 'posts_feed')['layout']);
     }
 
     public function test_posts_feed_ajax_respects_the_configured_count(): void
@@ -120,6 +130,47 @@ class HomepageLayoutConfigTest extends TestCase
         $response = $this->get('/?ajax=1');
         $response->assertOk();
         $this->assertSame(4, substr_count($response->getContent(), '<article'));
+    }
+
+    public function test_posts_feed_grid_layout_swaps_the_card_style_but_not_the_count(): void
+    {
+        $author = $this->admin();
+        $category = Category::create(['slug' => 'general2', 'name_en' => 'General2', 'sort_order' => 1, 'is_active' => true]);
+        foreach (range(1, 5) as $i) {
+            $this->publishedPost($author, $category, "Grid feed post {$i}");
+        }
+
+        app(SiteSettingsService::class)->save([
+            'homepage_sections' => [
+                ['key' => 'posts_feed', 'label' => 'Posts Feed', 'enabled' => true, 'count' => 3, 'layout' => 'grid'],
+            ],
+        ]);
+
+        $response = $this->get('/?ajax=1');
+        $response->assertOk();
+        $html = $response->getContent();
+        $this->assertSame(3, substr_count($html, '<article'));
+        $this->assertStringContainsString('lg:grid-cols-3', $html, 'The grid layout adds the multi-column grid classes.');
+        $this->assertStringNotContainsString('hover:text-brand-600">Comment</a>', $html, 'The compact grid card drops the list card\'s inline action row.');
+    }
+
+    public function test_editors_pick_list_layout_renders_the_compact_post_card(): void
+    {
+        $author = $this->admin();
+        $category = Category::create(['slug' => 'general3', 'name_en' => 'General3', 'sort_order' => 1, 'is_active' => true]);
+        $this->publishedPost($author, $category, 'A pick in list mode');
+
+        app(SiteSettingsService::class)->save([
+            'homepage_sections' => [
+                ['key' => 'editors_pick', 'label' => "Editor's Pick", 'enabled' => true, 'count' => 1, 'layout' => 'list'],
+            ],
+        ]);
+
+        $response = $this->get('/');
+        $response->assertOk();
+        $html = $response->getContent();
+        $this->assertStringContainsString('A pick in list mode', $html);
+        $this->assertStringNotContainsString('grid grid-cols-3 gap-3', $html, "List mode doesn't render the grid wrapper.");
     }
 
     public function test_topic_bar_limits_and_sorts_by_trending_activity(): void

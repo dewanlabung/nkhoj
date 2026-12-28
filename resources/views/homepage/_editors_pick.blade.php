@@ -1,10 +1,18 @@
 @if($editorsPick->count())
+@php $editorLayout = $editorLayout ?? 'grid'; @endphp
 <div class="mb-7">
     <div class="flex items-center gap-2 mb-3">
         <span class="text-xs font-bold text-brand-600 uppercase tracking-widest">सम्पादकको छनोट</span>
         <div class="flex-1 h-px bg-gray-100 dark:bg-gray-700"></div>
         <span class="text-xs text-gray-400">Editor's Pick</span>
     </div>
+    @if($editorLayout === 'list')
+    <div class="space-y-3">
+        @foreach($editorsPick as $pick)
+        @include('blog._post-card', ['post' => $pick, 'compact' => true])
+        @endforeach
+    </div>
+    @else
     <div class="grid grid-cols-3 gap-3">
         @foreach($editorsPick as $pick)
         <a href="/posts/{{ $pick->slug }}" class="group bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow overflow-hidden block">
@@ -34,5 +42,6 @@
         </a>
         @endforeach
     </div>
+    @endif
 </div>
 @endif

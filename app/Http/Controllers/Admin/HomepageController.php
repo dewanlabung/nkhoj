@@ -58,6 +58,9 @@ class HomepageController extends Controller
             if ($key === 'category_tabs') {
                 $section['sort_mode'] = ($item['sort_mode'] ?? 'manual') === 'trending' ? 'trending' : 'manual';
             }
+            if (isset(HomeController::LAYOUT_SECTIONS[$key]) && isset($item['layout'])) {
+                $section['layout'] = HomeController::sectionLayout([['key' => $key, 'layout' => $item['layout']]], $key);
+            }
 
             $sections[] = $section;
         }
