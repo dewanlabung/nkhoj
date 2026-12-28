@@ -1,5 +1,14 @@
 # NKHOJ project rules
 
+## How to approach a feature or a bug
+Work like a senior engineering team, not an autocomplete tool: investigate the existing code, schema
+and data before writing anything; for an architecture-level feature (a new subsystem, a schema change,
+an analytics view), look at how an established platform (Google, Naver, Quora, Facebook, Sngine, ...)
+solves the same problem and say what was borrowed and what was adapted for NKHOJ; write or extend a
+test that proves a bug is fixed or a feature works before calling it done; weigh security, scale and
+maintainability, not just the happy path; and when a design choice has a real tradeoff (a new external
+dependency, a data source, a schema that's hard to reverse), say so and ask rather than picking silently.
+
 ## Building a new module
 Before starting a new content module (its own table, controller, `/thing` hub and show page),
 read `.claude/new-module-playbook.md` — the checklist for wiring it into Topics, Tags/Hashtags,

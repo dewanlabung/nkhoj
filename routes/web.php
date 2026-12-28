@@ -17,6 +17,7 @@ use App\Domains\Admin\Http\Controllers\DashboardController as AdminDashboard;
 use App\Domains\Admin\Http\Controllers\UserController as AdminUser;
 use App\Domains\Admin\Http\Controllers\ContentController as AdminContent;
 use App\Domains\Admin\Http\Controllers\SettingsController as AdminSettings;
+use App\Domains\Admin\Http\Controllers\SearchIndexController as AdminSearchIndex;
 use App\Domains\Admin\Http\Controllers\ReactionAdminController;
 use App\Domains\Admin\Http\Controllers\CustomFieldAdminController;
 use App\Domains\Admin\Http\Controllers\MembershipAdminController as AdminMembership;
@@ -214,6 +215,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/analytics', [AdminDashboard::class, 'analytics']);
     Route::get('/analytics/report', [AdminDashboard::class, 'analyticsReport']);
     Route::get('/search-analytics', [AdminDashboard::class, 'searchAnalytics']);
+    Route::get('/search-index',          [AdminSearchIndex::class, 'show']);
+    Route::post('/search-index/rebuild', [AdminSearchIndex::class, 'rebuild']);
 
     // Users
     Route::get('/users',                          [AdminUser::class, 'users']);
@@ -287,12 +290,14 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Events
     Route::get('/events',                       [AdminContent::class, 'events']);
+    Route::post('/events/bulk',                 [AdminContent::class, 'bulkEventAction']);
     Route::post('/events/{id}/toggle-published',[AdminContent::class, 'toggleEventPublished']);
     Route::post('/events/{id}/toggle-featured', [AdminContent::class, 'toggleEventFeatured']);
     Route::delete('/events/{id}',               [AdminContent::class, 'deleteEvent']);
 
     // Recipes
     Route::get('/recipes',                       [AdminContent::class, 'recipes']);
+    Route::post('/recipes/bulk',                 [AdminContent::class, 'bulkRecipeAction']);
     Route::post('/recipes/{id}/toggle-published',[AdminContent::class, 'toggleRecipePublished']);
     Route::post('/recipes/{id}/toggle-featured', [AdminContent::class, 'toggleRecipeFeatured']);
     Route::delete('/recipes/{id}',               [AdminContent::class, 'deleteRecipe']);
@@ -351,11 +356,13 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Polls
     Route::get('/polls',                     [AdminContent::class, 'polls']);
     Route::post('/polls',                    [AdminContent::class, 'storePoll']);
+    Route::post('/polls/bulk',               [AdminContent::class, 'bulkPollAction']);
     Route::post('/polls/{id}/close',         [AdminContent::class, 'closePollEarly']);
     Route::delete('/polls/{id}',             [AdminContent::class, 'deletePoll']);
 
     // Stories
     Route::get('/stories',                   [AdminContent::class, 'stories']);
+    Route::post('/stories/bulk',             [AdminContent::class, 'bulkStoryAction']);
     Route::delete('/stories/{id}',           [AdminContent::class, 'deleteStory']);
 
     // Ads

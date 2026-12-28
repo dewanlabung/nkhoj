@@ -2,7 +2,37 @@
 @section('title', 'Stories')
 
 @section('content')
-<div class="space-y-5">
+<div class="space-y-5" x-data="{
+    selected: [],
+    bulkAction: '',
+    toggleAll(e) {
+        const boxes = document.querySelectorAll('.story-checkbox');
+        this.selected = e.target.checked ? [...boxes].map(b => parseInt(b.value)) : [];
+    }
+}">
+
+    {{-- Bulk action bar --}}
+    <div x-show="selected.length > 0" x-cloak
+         class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3">
+        <span class="text-sm font-semibold text-blue-700 dark:text-blue-400" x-text="`${selected.length} story(ies) selected`"></span>
+        <form method="POST" action="/admin/stories/bulk" class="flex flex-wrap items-center gap-2">
+            @csrf
+            <template x-for="id in selected" :key="id">
+                <input type="hidden" name="ids[]" :value="id">
+            </template>
+            <input type="hidden" name="action" value="delete">
+            <button type="submit"
+                    @click.prevent="
+                        if (!confirm('Delete ' + selected.length + ' story(ies) and their media, permanently?')) return;
+                        $el.closest('form').submit();
+                    "
+                    class="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-lg transition-colors">
+                Delete selected
+            </button>
+        </form>
+        <button type="button" @click="selected = []; document.querySelectorAll('.story-checkbox, #check-all').forEach(b => b.checked = false)"
+                class="text-sm text-gray-500 hover:text-gray-700 px-2 py-1.5">Clear</button>
+    </div>
 
     {{-- Counts --}}
     <div class="grid grid-cols-3 gap-4">
@@ -56,6 +86,7 @@
             <table class="w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-50 dark:border-gray-700 text-left text-xs text-gray-400">
+                        <th class="px-5 py-3 w-10"><input type="checkbox" id="check-all" @change="toggleAll($event)" class="rounded border-gray-300"></th>
                         <th class="px-5 py-3 font-medium">Preview</th>
                         <th class="px-5 py-3 font-medium">User</th>
                         <th class="px-5 py-3 font-medium">Type</th>
@@ -69,7 +100,10 @@
                 </thead>
                 <tbody class="divide-y divide-gray-50 dark:divide-gray-700">
                     @forelse($stories as $story)
-                    <tr>
+                    <tr :class="selected.includes({{ $story->id }}) ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''">
+                        <td class="px-5 py-3">
+                            <input type="checkbox" class="story-checkbox rounded border-gray-300" value="{{ $story->id }}" x-model="selected">
+                        </td>
                         <td class="px-5 py-3">
                             @if($story->media_type === 'image' && $story->media_url)
                             <img src="{{ $story->media_url }}" class="w-10 h-10 rounded-lg object-cover bg-gray-100 dark:bg-gray-700" alt="">
@@ -111,7 +145,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="9" class="px-5 py-16 text-center text-gray-400">
+                        <td colspan="10" class="px-5 py-16 text-center text-gray-400">
                             <p class="text-4xl mb-3">📷</p>
                             <p>No stories match these filters.</p>
                         </td>

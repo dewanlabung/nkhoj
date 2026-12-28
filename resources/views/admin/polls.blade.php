@@ -2,6 +2,41 @@
 @section('title', 'Polls')
 
 @section('content')
+<div x-data="{
+    selected: [],
+    bulkAction: '',
+    toggleAll(e) {
+        const boxes = document.querySelectorAll('.poll-checkbox');
+        this.selected = e.target.checked ? [...boxes].map(b => parseInt(b.value)) : [];
+    }
+}">
+<div x-show="selected.length > 0" x-cloak
+     class="mb-5 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3">
+    <span class="text-sm font-semibold text-blue-700 dark:text-blue-400" x-text="`${selected.length} poll(s) selected`"></span>
+    <form method="POST" action="/admin/polls/bulk" class="flex flex-wrap items-center gap-2">
+        @csrf
+        <template x-for="id in selected" :key="id">
+            <input type="hidden" name="ids[]" :value="id">
+        </template>
+        <select name="action" x-model="bulkAction"
+                class="text-sm border border-blue-300 dark:border-blue-700 rounded-lg px-3 py-1.5 bg-white dark:bg-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400">
+            <option value="">— choose action —</option>
+            <option value="close">Close early</option>
+            <option value="delete">Delete</option>
+        </select>
+        <button type="submit"
+                @click.prevent="
+                    if (!bulkAction) return;
+                    if (bulkAction === 'delete' && !confirm('Delete ' + selected.length + ' poll(s) permanently?')) return;
+                    $el.closest('form').submit();
+                "
+                class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors">
+            Apply
+        </button>
+        <button type="button" @click="selected = []; document.querySelectorAll('.poll-checkbox, #check-all').forEach(b => b.checked = false)"
+                class="text-sm text-gray-500 hover:text-gray-700 px-2 py-1.5">Clear</button>
+    </form>
+</div>
 <div class="mb-6">
     <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-1">Polls</h2>
     <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Manage community polls</p>
@@ -82,6 +117,10 @@
 
         {{-- Filters + per-page --}}
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm px-5 py-3 flex items-center justify-between flex-wrap gap-2">
+            <label class="flex items-center gap-1.5 text-xs text-gray-400 cursor-pointer">
+                <input type="checkbox" id="check-all" @change="toggleAll($event)" class="rounded border-gray-300">
+                Select all
+            </label>
             <form method="GET" class="flex items-center gap-2 flex-wrap">
                 <select name="status" onchange="this.form.submit()" class="text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2 py-1.5 focus:outline-none">
                     <option value="">All statuses</option>
@@ -108,8 +147,9 @@
         </div>
 
         @forelse($polls as $poll)
-        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5" :class="selected.includes({{ $poll->id }}) ? 'ring-2 ring-blue-300 dark:ring-blue-700' : ''">
             <div class="flex items-start justify-between gap-4 mb-3">
+                <input type="checkbox" class="poll-checkbox rounded border-gray-300 mt-1 flex-shrink-0" value="{{ $poll->id }}" x-model="selected">
                 <div class="flex-1 min-w-0">
                     <p class="font-semibold text-gray-900 dark:text-white">{{ $poll->question }}</p>
                     <div class="flex items-center gap-3 mt-1 text-xs text-gray-400 flex-wrap">
@@ -176,4 +216,5 @@
         <div>{{ $polls->links() }}</div>
     </div>
 </div>
+</div>{{-- end x-data --}}
 @endsection
