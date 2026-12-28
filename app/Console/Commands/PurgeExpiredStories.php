@@ -13,7 +13,11 @@ class PurgeExpiredStories extends Command
 
     public function handle(): void
     {
-        $expired = Story::where('expires_at', '<', now())->get();
+        // Stories saved into a Highlight are meant to outlive the 24h window —
+        // only purge ones nobody kept.
+        $expired = Story::where('expires_at', '<', now())
+            ->whereDoesntHave('highlights')
+            ->get();
 
         $deleted = 0;
         foreach ($expired as $story) {

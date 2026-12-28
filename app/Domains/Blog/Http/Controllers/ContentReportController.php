@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Blog\Comment;
 use App\Models\LoggingAnalytics\ContentReport;
 use App\Models\Blog\Post;
+use App\Models\MediaContent\Story;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 
@@ -19,13 +20,17 @@ class ContentReportController extends Controller
         }
 
         $request->validate([
-            'type'    => 'required|in:post,comment',
+            'type'    => 'required|in:post,comment,story',
             'id'      => 'required|integer',
             'reason'  => 'required|in:spam,misinformation,hate_speech,violence,copyright,other',
             'details' => 'nullable|string|max:500',
         ]);
 
-        $type = $request->input('type') === 'post' ? Post::class : Comment::class;
+        $type = match ($request->input('type')) {
+            'post'   => Post::class,
+            'story'  => Story::class,
+            default  => Comment::class,
+        };
 
         $existing = ContentReport::where([
             'reporter_id'     => auth()->id(),

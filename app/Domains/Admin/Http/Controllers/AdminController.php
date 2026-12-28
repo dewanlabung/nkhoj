@@ -10,8 +10,6 @@ use App\Models\Core\Widget;
 use App\Models\Blog\Comment;
 use App\Models\Core\ContactMessage;
 use App\Models\Core\NewsletterSubscriber;
-use App\Models\MediaContent\Poll;
-use App\Models\MediaContent\PollOption;
 use App\Models\Blog\Post;
 use App\Models\QnA\Question;
 use App\Models\Memberships\MembershipPlan;
@@ -663,45 +661,7 @@ class AdminController extends Controller
         return back()->with('success', 'Answer deleted.');
     }
 
-    // ── Polls ─────────────────────────────────────────────────
-    public function polls()
-    {
-        $this->requireAdmin();
-        $polls = Poll::with(['options', 'author', 'post'])->latest()->paginate(20);
-        return view('admin.polls', compact('polls'));
-    }
-
-    public function storePoll(Request $request)
-    {
-        $this->requireAdmin();
-        $data = $request->validate([
-            'question'       => 'required|string|max:300',
-            'options'        => 'required|array|min:2',
-            'options.*'      => 'required|string|max:200',
-            'allow_multiple' => 'nullable|boolean',
-            'expires_at'     => 'nullable|date|after:now',
-        ]);
-
-        $poll = Poll::create([
-            'question'       => $data['question'],
-            'author_id'      => auth()->id(),
-            'allow_multiple' => $request->boolean('allow_multiple'),
-            'expires_at'     => $data['expires_at'] ?? null,
-        ]);
-
-        foreach (array_filter($data['options']) as $opt) {
-            $poll->options()->create(['text' => trim($opt), 'votes_count' => 0]);
-        }
-
-        return back()->with('success', 'Poll created. Use shortcode [poll:'.$poll->id.'] in any post.');
-    }
-
-    public function deletePoll(int $id)
-    {
-        $this->requireAdmin();
-        Poll::findOrFail($id)->delete();
-        return back()->with('success', 'Poll deleted.');
-    }
+    // Polls admin lives in ContentController (Admin > Polls) — this duplicate was never routed.
 
     // ── Ad Zones ──────────────────────────────────────────────
     public function ads()

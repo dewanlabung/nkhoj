@@ -236,6 +236,61 @@
 
 </div>
 
+{{-- ── Polls ── --}}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-5">
+
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
+        <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-4">Polls</h3>
+        <div class="grid grid-cols-2 gap-3 mb-4">
+            <div>
+                <p class="text-xs text-gray-400">Total</p>
+                <p class="text-xl font-bold text-gray-900 dark:text-white">{{ $totalPolls }}</p>
+            </div>
+            <div>
+                <p class="text-xs text-gray-400">Total votes</p>
+                <p class="text-xl font-bold text-gray-900 dark:text-white">{{ $totalPollVotes }}</p>
+            </div>
+            <div>
+                <p class="text-xs text-gray-400">Active</p>
+                <p class="text-xl font-bold text-green-600">{{ $activePolls }}</p>
+            </div>
+            <div>
+                <p class="text-xs text-gray-400">Closed</p>
+                <p class="text-xl font-bold text-gray-400">{{ $closedPolls }}</p>
+            </div>
+        </div>
+        <a href="/admin/polls" class="text-xs text-brand-600 hover:underline">Manage polls →</a>
+    </div>
+
+    <div class="lg:col-span-2 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
+        <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-4">Top Polls by Votes</h3>
+        @if($topPolls->isEmpty())
+        <p class="text-xs text-gray-400">No polls yet.</p>
+        @else
+        @php $maxVotes = $topPolls->max('options_sum_votes_count') ?: 1; @endphp
+        <div class="space-y-3">
+            @foreach($topPolls as $poll)
+            <div>
+                <div class="flex items-center justify-between mb-1 gap-2">
+                    <span class="text-xs font-semibold text-gray-700 dark:text-gray-300 truncate">
+                        {{ $poll->question }}
+                        @if($poll->topic)
+                        <span class="text-gray-400 font-normal">· {{ $poll->topic->name_en }}</span>
+                        @endif
+                    </span>
+                    <span class="text-xs text-gray-400 flex-shrink-0 tabular-nums">{{ $poll->options_sum_votes_count ?? 0 }} votes</span>
+                </div>
+                <div class="h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                    <div class="h-full bg-brand-500 rounded-full" style="width:{{ round(($poll->options_sum_votes_count ?? 0)/$maxVotes*100) }}%"></div>
+                </div>
+            </div>
+            @endforeach
+        </div>
+        @endif
+    </div>
+
+</div>
+
 {{-- ── Quick Actions ── --}}
 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
     <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-4">Quick Actions</h3>

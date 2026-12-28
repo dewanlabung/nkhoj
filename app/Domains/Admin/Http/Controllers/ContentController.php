@@ -8,7 +8,10 @@ use App\Models\Blog\Comment;
 use App\Models\Core\ContactMessage;
 use App\Models\Core\NewsletterSubscriber;
 use App\Models\Core\NewsletterTemplate;
+use App\Domains\Blog\Models\Category as Topic;
 use App\Models\MediaContent\Poll;
+use App\Models\MediaContent\Story;
+use App\Domains\Blog\Concerns\DeletesStoryMedia;
 use App\Models\Blog\Post;
 use App\Models\QnA\Question;
 use App\Models\Blog\Tag;
@@ -22,6 +25,8 @@ use Illuminate\Support\Str;
 
 class ContentController extends BaseAdminController
 {
+    use DeletesStoryMedia;
+
     // Categories/Topics admin moved to TopicAdminController (Admin > Topics).
 
     // ── Posts ──────────────────────────────────────────────────
@@ -621,11 +626,24 @@ class ContentController extends BaseAdminController
 
     // ── Polls ──────────────────────────────────────────────────
 
-    public function polls()
+    public function polls(Request $request)
     {
         $this->requireAdmin();
-        $polls = Poll::with(['options', 'author', 'post'])->latest()->paginate(20);
-        return view('admin.polls', compact('polls'));
+
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
+
+        $polls = Poll::with(['options', 'author', 'post', 'topic'])
+            ->when($request->status === 'active', fn ($q) => $q->where(fn ($q2) => $q2->whereNull('expires_at')->orWhere('expires_at', '>', now())))
+            ->when($request->status === 'expired', fn ($q) => $q->whereNotNull('expires_at')->where('expires_at', '<=', now()))
+            ->when($request->category_id, fn ($q) => $q->where('category_id', $request->category_id))
+            ->latest()
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $topics = Topic::roots()->enabled()->orderBy('sort_order')
+            ->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get();
+
+        return view('admin.polls', compact('polls', 'topics'));
     }
 
     public function storePoll(Request $request)
@@ -637,11 +655,13 @@ class ContentController extends BaseAdminController
             'options.*'      => 'required|string|max:200',
             'allow_multiple' => 'nullable|boolean',
             'expires_at'     => 'nullable|date|after:now',
+            'category_id'    => 'nullable|exists:categories,id',
         ]);
 
         $poll = Poll::create([
             'question'       => $data['question'],
             'author_id'      => auth()->id(),
+            'category_id'    => $data['category_id'] ?? null,
             'allow_multiple' => $request->boolean('allow_multiple'),
             'expires_at'     => $data['expires_at'] ?? null,
         ]);
@@ -653,11 +673,57 @@ class ContentController extends BaseAdminController
         return back()->with('success', 'Poll created. Use shortcode [poll:' . $poll->id . '] in any post.');
     }
 
+    public function closePollEarly(int $id)
+    {
+        $this->requireAdmin();
+        Poll::findOrFail($id)->update(['expires_at' => now()]);
+        return back()->with('success', 'Poll closed.');
+    }
+
     public function deletePoll(int $id)
     {
         $this->requireAdmin();
         Poll::findOrFail($id)->delete();
         return back()->with('success', 'Poll deleted.');
+    }
+
+    // ── Stories ──────────────────────────────────────────────────
+
+    public function stories(Request $request)
+    {
+        $this->requireAdmin();
+
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
+
+        $stories = Story::with(['user', 'post', 'highlights'])
+            ->withCount('reactions')
+            ->when($request->status === 'active', fn ($q) => $q->active())
+            ->when($request->status === 'expired', fn ($q) => $q->where('expires_at', '<=', now()))
+            ->when($request->media_type, fn ($q) => $q->where('media_type', $request->media_type))
+            ->latest()
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $counts = [
+            'total'   => Story::count(),
+            'active'  => Story::active()->count(),
+            'expired' => Story::where('expires_at', '<=', now())->count(),
+        ];
+
+        return view('admin.stories', compact('stories', 'counts'));
+    }
+
+    public function deleteStory(int $id)
+    {
+        $this->requireAdmin();
+        $story = Story::findOrFail($id);
+
+        if ($story->media_url && !$story->post_id) {
+            $this->deleteStoryMedia($story->media_url);
+        }
+
+        $story->delete();
+        return back()->with('success', 'Story deleted.');
     }
 
     // ── Ad Zones ───────────────────────────────────────────────

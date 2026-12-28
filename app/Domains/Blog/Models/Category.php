@@ -109,6 +109,11 @@ class Category extends Model
         return $this->hasMany(\App\Domains\Recipes\Models\Recipe::class);
     }
 
+    public function polls()
+    {
+        return $this->hasMany(Poll::class);
+    }
+
     public function parent()
     {
         return $this->belongsTo(Category::class, 'parent_id');

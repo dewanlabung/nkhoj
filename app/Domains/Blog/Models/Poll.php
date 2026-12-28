@@ -7,13 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class Poll extends Model
 {
-    protected $fillable = ['post_id', 'author_id', 'question', 'allow_multiple', 'expires_at'];
+    protected $fillable = ['post_id', 'category_id', 'author_id', 'question', 'allow_multiple', 'expires_at'];
     protected $casts = ['allow_multiple' => 'boolean', 'expires_at' => 'datetime'];
 
     public function options() { return $this->hasMany(PollOption::class); }
     public function votes()   { return $this->hasMany(PollVote::class); }
     public function post()    { return $this->belongsTo(Post::class); }
     public function author()  { return $this->belongsTo(User::class, 'author_id'); }
+    public function topic()   { return $this->belongsTo(Category::class, 'category_id'); }
 
     public function isExpired(): bool
     {

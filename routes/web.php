@@ -350,7 +350,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Polls
     Route::get('/polls',                     [AdminContent::class, 'polls']);
     Route::post('/polls',                    [AdminContent::class, 'storePoll']);
+    Route::post('/polls/{id}/close',         [AdminContent::class, 'closePollEarly']);
     Route::delete('/polls/{id}',             [AdminContent::class, 'deletePoll']);
+
+    // Stories
+    Route::get('/stories',                   [AdminContent::class, 'stories']);
+    Route::delete('/stories/{id}',           [AdminContent::class, 'deleteStory']);
 
     // Ads
     Route::get('/ads',                       [AdminContent::class, 'ads']);
@@ -923,6 +928,8 @@ Route::middleware('auth')->group(function () {
 });
 // Wildcard after static segments so /stories/create and /stories/highlights are not swallowed
 Route::get('/stories/{story}',                              [\App\Http\Controllers\StoryController::class, 'show']);
+// Reactions (works guest + auth, like Post's)
+Route::post('/stories/{storyId}/react',                     [\App\Domains\Blog\Http\Controllers\StoryReactionController::class, 'store'])->middleware('throttle:30,1');
 
 // ─── Trending Topics ──────────────────────────────────────────────────────────
 Route::get('/trending',                                     [\App\Http\Controllers\TrendingController::class, 'index']);

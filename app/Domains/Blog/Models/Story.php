@@ -29,6 +29,17 @@ class Story extends Model
                     ->withPivot('order');
     }
 
+    public function reactions()
+    {
+        return $this->hasMany(StoryReaction::class);
+    }
+
+    public function reactionCounts(): array
+    {
+        return $this->reactions()->selectRaw('emoji, count(*) as total')
+            ->groupBy('emoji')->pluck('total', 'emoji')->toArray();
+    }
+
     public function scopeActive(Builder $q): Builder
     {
         return $q->where('expires_at', '>', now());

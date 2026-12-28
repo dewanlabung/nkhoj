@@ -43,6 +43,23 @@ class Hashtags
         return array_slice(array_values(array_unique($m[1])), 0, 15);
     }
 
+    /** Escapes $text, then turns #hashtags into /tag/{slug} links and bare URLs into clickable links. */
+    public static function linkify(string $text): string
+    {
+        $escaped = e($text);
+
+        return preg_replace_callback(
+            '/(https?:\/\/[^\s<]+)|(?<![\p{L}\p{N}&\/#])#([\p{L}_][\p{L}\p{M}\p{N}_]{1,49})/u',
+            function ($m) {
+                if ($m[1] !== '') {
+                    return '<a href="' . $m[1] . '" target="_blank" rel="noopener nofollow ugc" class="underline">' . $m[1] . '</a>';
+                }
+                return '<a href="/tag/' . self::slug($m[2]) . '">#' . $m[2] . '</a>';
+            },
+            $escaped
+        );
+    }
+
     public static function findOrCreate(string $name): ?Tag
     {
         $name = trim($name, "# \t\n");

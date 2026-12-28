@@ -30,6 +30,19 @@
             </div>
 
             <div>
+                <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Topic <span class="font-normal text-gray-400">(optional)</span></label>
+                <select name="category_id" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="">— No Topic —</option>
+                    @foreach($topics as $t)
+                    <option value="{{ $t->id }}">{{ $t->icon }} {{ $t->name_en }}</option>
+                    @foreach($t->children as $sub)
+                    <option value="{{ $sub->id }}">&nbsp;&nbsp;↳ {{ $sub->icon }} {{ $sub->name_en }}</option>
+                    @endforeach
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
                 <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Expires At <span class="font-normal text-gray-400">(optional)</span></label>
                 <input type="datetime-local" name="expires_at"
                     class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
@@ -48,6 +61,34 @@
 
     {{-- Polls list --}}
     <div class="lg:col-span-2 space-y-4">
+
+        {{-- Filters + per-page --}}
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm px-5 py-3 flex items-center justify-between flex-wrap gap-2">
+            <form method="GET" class="flex items-center gap-2 flex-wrap">
+                <select name="status" onchange="this.form.submit()" class="text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2 py-1.5 focus:outline-none">
+                    <option value="">All statuses</option>
+                    <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active</option>
+                    <option value="expired" {{ request('status') === 'expired' ? 'selected' : '' }}>Expired / closed</option>
+                </select>
+                <select name="category_id" onchange="this.form.submit()" class="text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2 py-1.5 focus:outline-none">
+                    <option value="">All topics</option>
+                    @foreach($topics as $t)
+                    <option value="{{ $t->id }}" {{ request('category_id') == $t->id ? 'selected' : '' }}>{{ $t->icon }} {{ $t->name_en }}</option>
+                    @endforeach
+                </select>
+                <input type="hidden" name="per_page" value="{{ request('per_page', 20) }}">
+            </form>
+            <form method="GET" class="flex items-center gap-2">
+                <input type="hidden" name="status" value="{{ request('status') }}">
+                <input type="hidden" name="category_id" value="{{ request('category_id') }}">
+                <select name="per_page" onchange="this.form.submit()" class="text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2 py-1.5 focus:outline-none">
+                    @foreach([10,20,50,100] as $pp)
+                    <option value="{{ $pp }}" {{ request('per_page', 20) == $pp ? 'selected' : '' }}>{{ $pp }} / page</option>
+                    @endforeach
+                </select>
+            </form>
+        </div>
+
         @forelse($polls as $poll)
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
             <div class="flex items-start justify-between gap-4 mb-3">
@@ -66,15 +107,28 @@
                             → {{ Str::limit($poll->post->title, 30) }}
                         </a>
                         @endif
+                        @if($poll->topic)
+                        <span class="bg-brand-50 dark:bg-brand-900/30 text-brand-600 px-2 py-0.5 rounded-full">
+                            {{ $poll->topic->icon }} {{ $poll->topic->name_en }}
+                        </span>
+                        @endif
                         <span class="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded-full font-mono">
                             [poll:{{ $poll->id }}]
                         </span>
                     </div>
                 </div>
-                <form method="POST" action="/admin/polls/{{ $poll->id }}" onsubmit="return confirm('Delete poll?')">
-                    @csrf @method('DELETE')
-                    <button class="text-xs text-red-400 hover:text-red-600 flex-shrink-0">Delete</button>
-                </form>
+                <div class="flex items-center gap-3 flex-shrink-0">
+                    @if(!$poll->isExpired())
+                    <form method="POST" action="/admin/polls/{{ $poll->id }}/close" onsubmit="return confirm('Close this poll now?')">
+                        @csrf
+                        <button class="text-xs text-gray-400 hover:text-gray-600">Close early</button>
+                    </form>
+                    @endif
+                    <form method="POST" action="/admin/polls/{{ $poll->id }}" onsubmit="return confirm('Delete poll?')">
+                        @csrf @method('DELETE')
+                        <button class="text-xs text-red-400 hover:text-red-600">Delete</button>
+                    </form>
+                </div>
             </div>
 
             {{-- Options with vote bars --}}

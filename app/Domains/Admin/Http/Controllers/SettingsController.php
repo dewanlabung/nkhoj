@@ -841,6 +841,8 @@ class SettingsController extends BaseAdminController
             'git fetch origin master',
             'git reset --hard origin/master',
             'HOME=/tmp ' . $composerBin . ' install --optimize-autoloader --no-interaction',
+            // Safe to run every deploy: exits 0 whether it creates the link or finds it already there.
+            PHP_BINARY . ' artisan storage:link',
             PHP_BINARY . ' artisan migrate --force',
             PHP_BINARY . ' artisan cache:clear',
             PHP_BINARY . ' artisan config:clear',
