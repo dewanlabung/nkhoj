@@ -84,7 +84,35 @@ class DashboardController extends BaseAdminController
         $totalSearches   = DB::table('search_logs')->where('created_at', '>=', now()->subDays(30))->count();
         $uniqueSearchers = DB::table('search_logs')->where('created_at', '>=', now()->subDays(30))->distinct('user_id')->count('user_id');
 
-        return view('admin.search-analytics', compact('topQueries', 'zeroResults', 'dailyVolume', 'totalSearches', 'uniqueSearchers'));
+        $byCountry = DB::table('search_logs')
+            ->select('country', DB::raw('COUNT(*) as total'))
+            ->where('created_at', '>=', now()->subDays(30))
+            ->whereNotNull('country')
+            ->groupBy('country')
+            ->orderByDesc('total')
+            ->limit(10)
+            ->get();
+
+        $byDevice = DB::table('search_logs')
+            ->select('device_type', DB::raw('COUNT(*) as total'))
+            ->where('created_at', '>=', now()->subDays(30))
+            ->whereNotNull('device_type')
+            ->groupBy('device_type')
+            ->orderByDesc('total')
+            ->get();
+
+        $byType = DB::table('search_logs')
+            ->select('search_type', DB::raw('COUNT(*) as total'))
+            ->where('created_at', '>=', now()->subDays(30))
+            ->whereNotNull('search_type')
+            ->groupBy('search_type')
+            ->orderByDesc('total')
+            ->get();
+
+        return view('admin.search-analytics', compact(
+            'topQueries', 'zeroResults', 'dailyVolume', 'totalSearches', 'uniqueSearchers',
+            'byCountry', 'byDevice', 'byType'
+        ));
     }
 
     public function analyticsReport(Request $request)

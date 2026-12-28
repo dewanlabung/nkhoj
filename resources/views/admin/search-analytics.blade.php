@@ -42,6 +42,69 @@
         </div>
     </div>
 
+    {{-- Country / device / type breakdowns --}}
+    <div class="grid md:grid-cols-3 gap-6 mb-6">
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
+            <h2 class="font-bold text-gray-700 dark:text-gray-300 mb-4 text-sm uppercase tracking-wide">Top Countries</h2>
+            @if($byCountry->isEmpty())
+            <p class="text-sm text-gray-400">No geo data yet.</p>
+            @else
+            <div class="space-y-2">
+                @php $maxC = $byCountry->max('total') ?: 1; @endphp
+                @foreach($byCountry as $row)
+                <div class="flex items-center gap-2 text-sm">
+                    <span class="w-8 flex-shrink-0 font-mono text-xs text-gray-500">{{ $row->country }}</span>
+                    <div class="flex-1 h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                        <div class="h-full bg-indigo-400 rounded-full" style="width:{{ round($row->total / $maxC * 100) }}%"></div>
+                    </div>
+                    <span class="w-10 text-right flex-shrink-0 text-xs text-gray-400">{{ $row->total }}</span>
+                </div>
+                @endforeach
+            </div>
+            @endif
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
+            <h2 class="font-bold text-gray-700 dark:text-gray-300 mb-4 text-sm uppercase tracking-wide">Device</h2>
+            @if($byDevice->isEmpty())
+            <p class="text-sm text-gray-400">No data yet.</p>
+            @else
+            <div class="space-y-2">
+                @php $maxD = $byDevice->max('total') ?: 1; @endphp
+                @foreach($byDevice as $row)
+                <div class="flex items-center gap-2 text-sm">
+                    <span class="w-16 flex-shrink-0 text-xs text-gray-500 capitalize">{{ $row->device_type }}</span>
+                    <div class="flex-1 h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                        <div class="h-full bg-emerald-400 rounded-full" style="width:{{ round($row->total / $maxD * 100) }}%"></div>
+                    </div>
+                    <span class="w-10 text-right flex-shrink-0 text-xs text-gray-400">{{ $row->total }}</span>
+                </div>
+                @endforeach
+            </div>
+            @endif
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
+            <h2 class="font-bold text-gray-700 dark:text-gray-300 mb-4 text-sm uppercase tracking-wide">Search Type</h2>
+            @if($byType->isEmpty())
+            <p class="text-sm text-gray-400">No data yet.</p>
+            @else
+            <div class="space-y-2">
+                @php $maxT = $byType->max('total') ?: 1; @endphp
+                @foreach($byType as $row)
+                <div class="flex items-center gap-2 text-sm">
+                    <span class="w-16 flex-shrink-0 text-xs text-gray-500 capitalize truncate">{{ $row->search_type }}</span>
+                    <div class="flex-1 h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                        <div class="h-full bg-amber-400 rounded-full" style="width:{{ round($row->total / $maxT * 100) }}%"></div>
+                    </div>
+                    <span class="w-10 text-right flex-shrink-0 text-xs text-gray-400">{{ $row->total }}</span>
+                </div>
+                @endforeach
+            </div>
+            @endif
+        </div>
+    </div>
+
     <div class="grid md:grid-cols-2 gap-6">
         {{-- Top queries --}}
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
