@@ -32,7 +32,8 @@ class Question extends Model
 
     public function user()       { return $this->belongsTo(User::class); }
     public function category()   { return $this->belongsTo(Category::class); }
-    public function answers()    { return $this->hasMany(\App\Models\QnA\Answer::class)->latest(); }
+    /** Accepted answer first, then highest-voted, then newest — not just reverse-chronological. */
+    public function answers()    { return $this->hasMany(\App\Models\QnA\Answer::class)->orderByDesc('is_best')->orderByDesc('votes')->latest(); }
     public function bestAnswer() { return $this->belongsTo(\App\Models\QnA\Answer::class, 'best_answer_id'); }
     public function tags()       { return $this->belongsToMany(Tag::class, 'question_tag'); }
     public function follows()    { return $this->hasMany(\App\Models\QnA\QuestionFollow::class); }

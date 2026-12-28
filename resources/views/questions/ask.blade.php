@@ -28,14 +28,37 @@
                 @csrf
 
                 {{-- Title --}}
-                <div>
+                <div x-data="{
+                    matches: [],
+                    timer: null,
+                    search(q) {
+                        clearTimeout(this.timer);
+                        if (q.trim().length < 5) { this.matches = []; return; }
+                        this.timer = setTimeout(async () => {
+                            const res = await fetch('/questions/similar?q=' + encodeURIComponent(q));
+                            this.matches = res.ok ? await res.json() : [];
+                        }, 350);
+                    }
+                }">
                     <label class="text-sm font-semibold text-gray-700 dark:text-gray-300 block mb-1.5">
                         Question Title <span class="text-red-400">*</span>
                     </label>
                     <input type="text" name="title" value="{{ old('title') }}" required
                         placeholder="e.g. How do I reverse a string in Python?"
+                        x-on:input="search($event.target.value)"
                         class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-brand-500">
                     <p class="text-xs text-gray-400 mt-1">Start with who, what, when, where, why, or how.</p>
+
+                    <div x-show="matches.length" x-cloak class="mt-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3">
+                        <p class="text-xs font-semibold text-amber-700 dark:text-amber-400 mb-1.5">These questions already exist — take a look before posting:</p>
+                        <ul class="space-y-1">
+                            <template x-for="m in matches" :key="m.slug">
+                                <li>
+                                    <a :href="'/questions/' + m.slug" target="_blank" class="text-xs text-brand-600 dark:text-brand-200 hover:underline" x-text="m.title"></a>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
                 </div>
 
                 {{-- Category --}}

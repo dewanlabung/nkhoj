@@ -24,7 +24,9 @@ class QuestionController extends ContentController
 
     public function show(string $slug)
     {
-        $question = $this->visible()->where('slug', $slug)->with(['user:id,name', 'answers.user:id,name'])->firstOrFail();
+        $question = $this->visible()->where('slug', $slug)
+            ->with(['user:id,name', 'answers' => fn ($q) => $q->visible()->with('user:id,name')])
+            ->firstOrFail();
         $question->increment('views_count');
 
         return $this->one($this->shape($question) + [

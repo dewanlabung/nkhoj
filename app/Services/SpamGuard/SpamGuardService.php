@@ -37,6 +37,7 @@ class SpamGuardService
             'check_posts'           => true,
             'check_comments'        => true,
             'check_profiles'        => true,
+            'check_questions'       => true,
             'when_to_check'         => 'publish_then_check', // publish_then_check | hold_until_checked
             'hold_account_days'     => 7,
             'monitor_only'          => true,
@@ -203,6 +204,39 @@ class SpamGuardService
         }
 
         $this->enqueue('comment', $comment->id, $comment->author, $comment->body);
+    }
+
+    /** Enqueue a freshly asked Question, holding it (status=pending) if the account is new enough to warrant it. */
+    public function checkQuestion(\App\Domains\QnA\Models\Question $question): void
+    {
+        $settings = $this->settings();
+        if (!$settings['check_questions'] || !$question->user) {
+            return;
+        }
+
+        $text = $question->title . "\n\n" . (string) $question->content;
+        $images = $settings['check_images'] && $question->featured_image ? [$question->featured_image] : [];
+
+        if ($this->shouldHold($question->user)) {
+            $question->update(['status' => 'pending']);
+        }
+
+        $this->enqueue('question', $question->id, $question->user, $text, $images);
+    }
+
+    /** Enqueue a freshly posted Answer, hiding it from readers if the account is new enough to warrant it. */
+    public function checkAnswer(\App\Domains\QnA\Models\Answer $answer): void
+    {
+        $settings = $this->settings();
+        if (!$settings['check_questions'] || !$answer->user) {
+            return;
+        }
+
+        if ($this->shouldHold($answer->user)) {
+            $answer->update(['is_spam_hidden' => true]);
+        }
+
+        $this->enqueue('answer', $answer->id, $answer->user, $answer->content);
     }
 
     public function checkProfile(User $user): void
@@ -445,6 +479,10 @@ class SpamGuardService
             Post::whereKey($check->checkable_id)->update(['is_spam_hidden' => true]);
         } elseif ($check->content_type === 'comment' && $check->checkable_id) {
             Comment::whereKey($check->checkable_id)->update(['is_approved' => false]);
+        } elseif ($check->content_type === 'question' && $check->checkable_id) {
+            \App\Domains\QnA\Models\Question::whereKey($check->checkable_id)->update(['status' => 'pending']);
+        } elseif ($check->content_type === 'answer' && $check->checkable_id) {
+            \App\Domains\QnA\Models\Answer::whereKey($check->checkable_id)->update(['is_spam_hidden' => true]);
         }
     }
 
@@ -454,6 +492,11 @@ class SpamGuardService
             Post::whereKey($check->checkable_id)->update(['is_spam_hidden' => false]);
         } elseif ($check->content_type === 'comment' && $check->checkable_id) {
             Comment::whereKey($check->checkable_id)->update(['is_approved' => true]);
+        } elseif ($check->content_type === 'question' && $check->checkable_id) {
+            \App\Domains\QnA\Models\Question::whereKey($check->checkable_id)
+                ->where('status', 'pending')->update(['status' => 'open']);
+        } elseif ($check->content_type === 'answer' && $check->checkable_id) {
+            \App\Domains\QnA\Models\Answer::whereKey($check->checkable_id)->update(['is_spam_hidden' => false]);
         }
     }
 

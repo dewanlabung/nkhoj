@@ -11,11 +11,13 @@ use App\Models\LoggingAnalytics\DailyAnalytic;
 use App\Models\Blog\Post;
 use App\Models\Blog\Tag;
 use App\Models\Core\Widget;
+use App\Services\ContentViews;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 
 class PostController extends Controller
 {
-    public function show(string $slug)
+    public function show(Request $request, string $slug)
     {
         $post = Post::with(['author', 'category', 'tags', 'series'])->published()->where('slug', $slug)->firstOrFail();
 
@@ -24,7 +26,9 @@ class PostController extends Controller
             return redirect("/recipe/{$slug}", 301);
         }
 
-        $post->increment('view_count');
+        if (ContentViews::record('post', $post->id, $request)) {
+            $post->increment('view_count');
+        }
         request()->attributes->set('page_cache_view', ['posts', $post->id]);
         try { DailyAnalytic::incrementPageView(); } catch (\Throwable) {}
 

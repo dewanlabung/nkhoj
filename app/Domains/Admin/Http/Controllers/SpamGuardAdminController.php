@@ -4,6 +4,8 @@ namespace App\Domains\Admin\Http\Controllers;
 
 use App\Domains\Blog\Models\Comment;
 use App\Domains\Blog\Models\Post;
+use App\Domains\QnA\Models\Answer;
+use App\Domains\QnA\Models\Question;
 use App\Domains\SpamGuard\Models\SpamCheck;
 use App\Models\UserEngagement\User;
 use App\Services\SpamGuard\AiProviderClient;
@@ -72,6 +74,34 @@ class SpamGuardAdminController extends BaseAdminController
                 ->chunk(200, function ($comments) use (&$enqueued) {
                     foreach ($comments as $comment) {
                         if ($comment->author && $this->spamGuard->enqueue('comment', $comment->id, $comment->author, $comment->body)) {
+                            $enqueued++;
+                        }
+                    }
+                });
+        }
+
+        if ($settings['check_questions']) {
+            Question::where('status', '!=', 'pending')
+                ->when($since, fn ($q) => $q->where('created_at', '>=', $since))
+                ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('spam_checks')
+                    ->whereColumn('spam_checks.checkable_id', 'questions.id')->where('content_type', 'question'))
+                ->with('user')
+                ->chunk(200, function ($questions) use (&$enqueued) {
+                    foreach ($questions as $question) {
+                        if ($question->user && $this->spamGuard->enqueue('question', $question->id, $question->user, $question->title . "\n\n" . (string) $question->content)) {
+                            $enqueued++;
+                        }
+                    }
+                });
+
+            Answer::where('is_spam_hidden', false)
+                ->when($since, fn ($q) => $q->where('created_at', '>=', $since))
+                ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('spam_checks')
+                    ->whereColumn('spam_checks.checkable_id', 'answers.id')->where('content_type', 'answer'))
+                ->with('user')
+                ->chunk(200, function ($answers) use (&$enqueued) {
+                    foreach ($answers as $answer) {
+                        if ($answer->user && $this->spamGuard->enqueue('answer', $answer->id, $answer->user, $answer->content)) {
                             $enqueued++;
                         }
                     }
@@ -210,6 +240,7 @@ class SpamGuardAdminController extends BaseAdminController
             'check_posts'           => 'nullable|boolean',
             'check_comments'        => 'nullable|boolean',
             'check_profiles'        => 'nullable|boolean',
+            'check_questions'       => 'nullable|boolean',
             'when_to_check'         => 'required|in:publish_then_check,hold_until_checked',
             'hold_account_days'     => 'nullable|integer|min:0',
             'monitor_only'          => 'nullable|boolean',
@@ -221,7 +252,7 @@ class SpamGuardAdminController extends BaseAdminController
             'spammer_mode'          => 'required|in:read_only,ban',
         ]);
 
-        foreach (['check_images', 'check_posts', 'check_comments', 'check_profiles', 'monitor_only'] as $bool) {
+        foreach (['check_images', 'check_posts', 'check_comments', 'check_profiles', 'check_questions', 'monitor_only'] as $bool) {
             $data[$bool] = $request->boolean($bool);
         }
 

@@ -63,11 +63,13 @@
                     this.loading = true;
                     const res = await fetch('/questions/{{ $question->id }}/vote', {
                         method: 'POST',
-                        headers: {'Content-Type':'application/json','X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content},
+                        headers: {'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content},
                         body: JSON.stringify({vote: dir})
                     });
                     const d = await res.json();
-                    this.votes = d.votes; this.userVote = d.userVote; this.loading = false;
+                    this.loading = false;
+                    if (!res.ok) { alert(d.message || 'Could not record your vote.'); return; }
+                    this.votes = d.votes; this.userVote = d.userVote;
                 },
                 async toggleFollow() {
                     const res = await fetch('/questions/{{ $question->id }}/follow', {method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content}});
@@ -341,11 +343,13 @@
                             this.loading = true;
                             const res = await fetch('/answers/{{ $answer->id }}/vote', {
                                 method:'POST',
-                                headers:{'Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content},
+                                headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content},
                                 body:JSON.stringify({vote:dir})
                             });
                             const d = await res.json();
-                            this.votes = d.votes; this.userVote = d.userVote; this.loading = false;
+                            this.loading = false;
+                            if (!res.ok) { alert(d.message || 'Could not record your vote.'); return; }
+                            this.votes = d.votes; this.userVote = d.userVote;
                         },
                         copyLink() {
                             navigator.clipboard.writeText(window.location.origin + window.location.pathname + '#answer-{{ $answer->id }}');
