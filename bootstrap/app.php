@@ -13,7 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         // One-click unsubscribe from mail apps; the signed address protects it.
-        $middleware->validateCsrfTokens(except: ['newsletter/leave/*']);
+        // search/click is a sendBeacon() ping fired on page unload, which can't carry a CSRF header.
+        $middleware->validateCsrfTokens(except: ['newsletter/leave/*', 'search/click']);
         $middleware->trustProxies(at: '*');
         $middleware->alias([
             'verified'      => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,

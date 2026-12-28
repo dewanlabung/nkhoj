@@ -1,4 +1,5 @@
-<a href="/posts/{{ $post->slug }}" class="flex items-start gap-3 px-4 py-3 hover:bg-gray-50 transition block group">
+<a href="/posts/{{ $post->slug }}" class="flex items-start gap-3 px-4 py-3 hover:bg-gray-50 transition block group"
+    data-search-result data-result-type="post" data-result-id="{{ $post->id }}" data-position="{{ $position ?? 1 }}" data-search-log-id="{{ $searchLogId ?? '' }}">
     @if($post->thumbnail_url)
     <div class="w-16 h-14 rounded-lg overflow-hidden flex-shrink-0 relative">
         <img src="{{ $post->thumbnail_url }}" alt="" class="w-full h-full object-cover {{ ($post->is_sensitive ?? false) ? 'blur-sm' : '' }}">

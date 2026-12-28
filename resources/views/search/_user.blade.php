@@ -1,4 +1,5 @@
-<div class="flex items-center gap-3 px-4 py-3">
+<div class="flex items-center gap-3 px-4 py-3"
+    data-search-result data-result-type="user" data-result-id="{{ $user->id }}" data-position="{{ $position ?? 1 }}" data-search-log-id="{{ $searchLogId ?? '' }}">
     <a href="/profile/{{ $user->username }}" class="flex-shrink-0">
         <div class="w-12 h-12 rounded-full overflow-hidden bg-brand-500 flex items-center justify-center">
             @if($user->avatar_url ?? $user->avatar ?? null)

@@ -9,7 +9,7 @@
     </div>
 
     {{-- KPI row --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
             <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Total Searches</p>
             <p class="text-3xl font-black text-gray-900 dark:text-white">{{ number_format($totalSearches) }}</p>
@@ -25,6 +25,14 @@
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
             <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Zero-Result Queries</p>
             <p class="text-3xl font-black text-red-500">{{ number_format($zeroResults->count()) }}</p>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Result Clicks</p>
+            <p class="text-3xl font-black text-gray-900 dark:text-white">{{ number_format($totalClicks) }}</p>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Overall CTR</p>
+            <p class="text-3xl font-black text-emerald-600">{{ $overallCtr }}%</p>
         </div>
     </div>
 
@@ -108,18 +116,24 @@
     <div class="grid md:grid-cols-2 gap-6">
         {{-- Top queries --}}
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
-            <h2 class="font-bold text-gray-700 dark:text-gray-300 mb-4 text-sm uppercase tracking-wide">Top 20 Queries</h2>
+            <h2 class="font-bold text-gray-700 dark:text-gray-300 mb-1 text-sm uppercase tracking-wide">Top 20 Queries</h2>
+            <p class="text-xs text-gray-400 mb-3">Clicks / CTR / position come from result clicks on this query, Search-Console style.</p>
             <div class="divide-y divide-gray-50 dark:divide-gray-700">
                 @foreach($topQueries as $i => $row)
-                <div class="flex items-center justify-between py-2">
+                <div class="flex items-center justify-between py-2 gap-3">
                     <div class="flex items-center gap-3 min-w-0">
                         <span class="text-xs text-gray-400 w-5 text-right flex-shrink-0">{{ $i + 1 }}</span>
                         <a href="/search?q={{ urlencode($row->query) }}" target="_blank"
                            class="text-sm text-gray-800 dark:text-gray-200 hover:text-indigo-600 truncate font-medium font-nepali">{{ $row->query }}</a>
                     </div>
-                    <div class="flex items-center gap-3 flex-shrink-0 ml-3">
-                        <span class="text-xs text-gray-400">{{ round($row->avg_results) }} results</span>
-                        <span class="text-xs font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-0.5 rounded-full">{{ $row->total }}×</span>
+                    <div class="flex items-center gap-2 flex-shrink-0 ml-3 text-xs">
+                        <span class="text-gray-400">{{ round($row->avg_results) }} res.</span>
+                        <span class="font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-0.5 rounded-full">{{ $row->total }}×</span>
+                        <span class="text-gray-400" title="Clicks">{{ $row->clicks }} 🖱</span>
+                        <span class="font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full" title="Click-through rate">{{ $row->ctr }}%</span>
+                        @if($row->avg_position !== null)
+                        <span class="text-gray-400" title="Average clicked position">pos. {{ $row->avg_position }}</span>
+                        @endif
                     </div>
                 </div>
                 @endforeach

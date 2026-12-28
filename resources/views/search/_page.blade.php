@@ -1,5 +1,6 @@
 <a href="/pages/{{ $page->slug }}"
-    class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition block group">
+    class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition block group"
+    data-search-result data-result-type="page" data-result-id="{{ $page->id }}" data-position="{{ $position ?? 1 }}" data-search-log-id="{{ $searchLogId ?? '' }}">
     <div class="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 flex items-center justify-center">
         @if($page->avatar_url ?? $page->avatar ?? null)
         <img src="{{ $page->avatar_url ?? $page->avatar }}" alt="" class="w-full h-full object-cover">
