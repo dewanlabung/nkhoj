@@ -249,6 +249,7 @@
                             x-model="preview"
                             placeholder="Or paste image URL…"
                             class="w-full text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        @include('dashboard.partials.thumbnail-studio')
                         <input type="text" name="image_caption"
                             value="{{ old('image_caption', $post->image_caption) }}"
                             placeholder="Caption / alt text"

@@ -134,7 +134,7 @@ class DashboardController extends Controller
             $this->guardTopicChoice((int) $data['category_id'], $data['post_format'] ?? null);
         }
 
-        $thumbnailUrl = $data['thumbnail_url'] ?? null;
+        $thumbnailUrl = $this->savedImageAddress($data['thumbnail_url'] ?? null);
         if ($request->hasFile('thumbnail')) {
             $thumbnailUrl = $this->saveOptimizedThumbnail($request->file('thumbnail'), 'posts');
         }
@@ -274,7 +274,9 @@ class DashboardController extends Controller
         }
         $data['category_id'] = $newTopicId;
 
-        $thumbnailUrl = $data['thumbnail_url'] ?? $post->thumbnail_url;
+        $thumbnailUrl = str_starts_with((string) ($data['thumbnail_url'] ?? ''), 'blob:')
+            ? $post->thumbnail_url
+            : ($data['thumbnail_url'] ?? $post->thumbnail_url);
         if ($request->hasFile('thumbnail')) {
             $thumbnailUrl = $this->saveOptimizedThumbnail($request->file('thumbnail'), 'posts');
         }
@@ -380,5 +382,10 @@ class DashboardController extends Controller
             'while_editable' => $post->status !== 'published',
             default          => false,
         };
+    }
+
+    private function savedImageAddress(?string $url): ?string
+    {
+        return $url && !str_starts_with($url, 'blob:') ? $url : null;
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Domains\Admin\Http\Controllers;
 
 use App\Domains\Blog\Commands\GenerateAiPost;
+use App\Domains\Blog\Http\Controllers\ThumbnailAiController;
 use App\Models\QnA\AiPostTopic;
 use App\Models\Blog\Category;
 use App\Models\Blog\Post;
@@ -93,6 +94,7 @@ class AiController extends BaseAdminController
         $s['gemini_api_key'] = $request->gemini_api_key;
         $s['gemini_model']   = GenerateAiPost::resolveModel($request->gemini_model);
         $s['ai_generate_images'] = $request->boolean('ai_generate_images');
+        $s['ai_thumbnail_daily_limit'] = max(0, min(200, (int) $request->input('ai_thumbnail_daily_limit', ThumbnailAiController::DEFAULT_DAILY_LIMIT)));
         $this->settings->save($s);
         return redirect('/admin/ai-content')->with('success', 'AI settings saved.');
     }

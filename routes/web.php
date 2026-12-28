@@ -63,6 +63,7 @@ Route::middleware('auth')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/posts/create', [DashboardController::class, 'create']);
     Route::get('/posts/mine', [DashboardController::class, 'index']);
+    Route::post('/thumbnails/ai-background', [\App\Domains\Blog\Http\Controllers\ThumbnailAiController::class, 'store'])->middleware('throttle:6,1,thumb-ai', 'readonly.forbid');
     Route::post('/posts', [DashboardController::class, 'store'])->middleware('readonly.forbid');
     Route::get('/posts/{id}/edit', [DashboardController::class, 'edit'])->whereNumber('id');
     Route::put('/posts/{id}', [DashboardController::class, 'update'])->whereNumber('id');

@@ -37,7 +37,7 @@ class ThumbnailGenerator
         $boldFont = resource_path('fonts/DejaVuSans-Bold.ttf');
         $regularFont = resource_path('fonts/DejaVuSans.ttf');
 
-        if ($topicName) {
+        if ($topicName && $this->canDraw($topicName)) {
             $image->text(mb_strtoupper($topicName), 72, 84, function (FontFactory $font) use ($boldFont) {
                 $font->filename($boldFont);
                 $font->size(24);
@@ -48,7 +48,7 @@ class ThumbnailGenerator
 
         $titleSize = mb_strlen($title) > 70 ? 42 : (mb_strlen($title) > 40 ? 50 : 58);
 
-        $image->text($title, 72, 170, function (FontFactory $font) use ($boldFont, $titleSize) {
+        if ($this->canDraw($title)) $image->text($title, 72, 170, function (FontFactory $font) use ($boldFont, $titleSize) {
             $font->filename($boldFont);
             $font->size($titleSize);
             $font->color('#ffffff');
@@ -73,6 +73,15 @@ class ThumbnailGenerator
         $image->save($destPath, quality: 85);
 
         return '/' . $dir . '/' . $filename;
+    }
+
+    /**
+     * The bundled font has no Nepali or Korean letters, and the image library
+     * cannot arrange Nepali vowel signs. Better no words than empty boxes.
+     */
+    public function canDraw(string $text): bool
+    {
+        return (bool) preg_match('/^[\p{Latin}\p{Greek}\p{Cyrillic}\p{Common}]*$/u', $text);
     }
 
     private function paintGradient($image, string $hex): void

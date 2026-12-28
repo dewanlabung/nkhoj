@@ -220,13 +220,14 @@
                                     class="absolute top-2 right-2 w-6 h-6 bg-black/60 hover:bg-black/80 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs">×</button>
                             </div>
                         </div>
-                        <input type="file" name="thumbnail_file" x-ref="fileInput" class="hidden" accept="image/*"
+                        <input type="file" name="thumbnail" x-ref="fileInput" class="hidden" accept="image/*"
                             @change="preview = URL.createObjectURL($event.target.files[0])">
                         <input type="url" name="thumbnail_url"
                             value="{{ old('thumbnail_url') }}"
                             x-model="preview"
                             placeholder="Or paste image URL…"
                             class="w-full text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        @include('dashboard.partials.thumbnail-studio')
                         <input type="text" name="image_caption"
                             value="{{ old('image_caption') }}"
                             placeholder="Caption / alt text"
