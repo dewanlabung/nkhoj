@@ -3,7 +3,7 @@
 ## Building a new module
 Before starting a new content module (its own table, controller, `/thing` hub and show page),
 read `.claude/new-module-playbook.md` — the checklist for wiring it into Topics, Tags/Hashtags,
-Reactions, Comments, Notifications, Widgets, module-homepage stats, Badges and Custom Fields the
+Reactions, Comments, Notifications, Widgets, an admin analytics view, Badges and Custom Fields the
 same way Recipe/Event/Question already do, with the real file paths and table names to copy.
 
 ## Page layout for every feature module

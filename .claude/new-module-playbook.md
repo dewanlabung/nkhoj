@@ -111,22 +111,26 @@ clearly-named type string for the module (`'new_recipe'`, `'recipe_comment'`, et
   configured a Trending Now widget elsewhere. Don't rely on "just don't configure it that way";
   enforce it in code if the rule actually matters.
 
-## 7. Analytics on the module's own homepage
+## 7. Analytics — admin-only, not a public hub-page widget
 
-Nothing does this today — this is a new convention to establish, not an existing one to copy.
-Give the module's hub page (`/thing`) a small admin-toggleable "Stats" section using the same
-Section Order & Visibility mechanism as Homepage/Blog (`HomeController`/`BlogController`'s
-`$defaultSections` + a `{module}_sections` key in `SiteSettingsService`, with an
-`Admin\{Module}LayoutController` mirroring `Admin\BlogLayoutController`). A stats section is just
-another entry in that ordered array, e.g.:
+This is **for the admin panel**, not the module's public `/thing` hub page — don't add visitor-facing
+stats to the public homepage; that's a different, already-covered concern (§6 Widgets).
 
-```php
-['key' => 'stats_strip', 'label' => 'Stats Strip', 'enabled' => true],
-```
+There's already a real precedent to extend: `Admin\DashboardController::analytics()`
+(`app/Domains/Admin/Http/Controllers/DashboardController.php`, served at `/admin/analytics`,
+menu entry "Analytics → Overview") is entirely Post-only today — a 30-day views-over-time chart
+from the `posts` table, top 10 posts by views, top users by `posts_count`, top categories by
+`posts_count`, top tags by `posts_count`, and a status breakdown. For a new module, extend this
+same page rather than building a separate one:
 
-rendered as a small `Cache::remember()`'d row of numbers (total published this month, top item by
-views this week, total views) — cheap counts, not a full dashboard. Reuse `Cache::remember` with a
-short TTL (300–900s) the way every other hub-page stat already does; don't query live on each request.
+- Add the module's own numbers alongside the existing ones — e.g. a second views-over-time series
+  from the new table, the module included in "top categories"/"top tags" counts (which today only
+  count posts), a status/breakdown for the module's own states.
+- If the module doesn't need a full chart yet, a lighter option is a small stat-card row at the
+  top of its own admin list page instead (mirror the Admin Recipes/Admin Events list pages —
+  check whether they already have one before adding a new pattern).
+- Either way this is gated behind `requireAdmin()` the same way `DashboardController::analytics()`
+  already is — never exposed on the public side.
 
 ## 8. Badges
 
@@ -181,5 +185,5 @@ code needed beyond the two relations above.
    speculatively; plenty of modules (Pages, static content) have neither.
 7. Notifications (§5) for the module's own events (new item published, comment received, etc.).
 8. Badges metric (§8) if the module has a countable per-user action worth rewarding.
-9. Analytics/stats section (§7) once the module has enough real data to make one meaningful.
+9. Admin analytics (§7) once the module has enough real data to make it meaningful.
 10. Admin API v1 endpoints + `docs/API.md` row.

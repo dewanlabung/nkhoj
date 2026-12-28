@@ -83,3 +83,7 @@ _common_ref/
 
 # Settings saved in admin belong to the server, not to git
 /storage/app/site_settings.json
+
+# ThumbnailGenerator output — generated at runtime on the server, not repo content
+/public/uploads/thumbnails/*
+!/public/uploads/thumbnails/.gitkeep
