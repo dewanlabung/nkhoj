@@ -108,7 +108,7 @@ class PageController extends Controller
         $page = Page::where('slug', $slug)->where('status', 'active')->firstOrFail();
 
         $sidebarWidgets = Widget::forPosition('sidebar')->merge(Widget::forPosition('page_sidebar'));
-        $widgetData = Widget::dataFor($sidebarWidgets->pluck('type')->unique());
+        $widgetData = Widget::dataFor($sidebarWidgets);
 
         return view('pages.show', compact('page', 'sidebarWidgets', 'widgetData'));
     }

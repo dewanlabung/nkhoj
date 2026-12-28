@@ -7,16 +7,7 @@
 
 @php
 // Default section order — admin can reorder/toggle via /admin/homepage
-$defaultSections = [
-    ['key' => 'hero_strip',          'label' => 'Hero Strip',      'enabled' => true],
-    ['key' => 'stories',             'label' => 'Stories',         'enabled' => true],
-    ['key' => 'home_top_widgets',    'label' => 'Top Widgets',     'enabled' => true],
-    ['key' => 'category_tabs',       'label' => 'Category Tabs',   'enabled' => true],
-    ['key' => 'editors_pick',        'label' => 'Editor\'s Pick',  'enabled' => true],
-    ['key' => 'posts_feed',          'label' => 'Posts Feed',      'enabled' => true],
-    ['key' => 'home_bottom_widgets', 'label' => 'Bottom Widgets',  'enabled' => true],
-];
-$sections = $homepageSections ?? $defaultSections;
+$sections = $homepageSections ?? \App\Http\Controllers\HomeController::getDefaultSections();
 @endphp
 
 {{-- ══ THREE COLUMNS: menu, magazine + community feed, highlights ══ --}}

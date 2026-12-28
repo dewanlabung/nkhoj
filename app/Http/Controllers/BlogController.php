@@ -96,7 +96,7 @@ class BlogController extends Controller
         }
 
         $sidebarWidgets = Widget::forPosition('sidebar');
-        $widgetData = Widget::dataFor($sidebarWidgets->pluck('type')->unique());
+        $widgetData = Widget::dataFor($sidebarWidgets);
 
         // Load blog section order and visibility from settings
         $settings = app(SiteSettingsService::class)->get();

@@ -31,6 +31,9 @@
 
             <div id="sections-list" class="divide-y divide-gray-50 dark:divide-gray-700">
                 @foreach($sections as $i => $section)
+                @php
+                    $countBounds = \App\Http\Controllers\HomeController::COUNTABLE_SECTIONS[$section['key']] ?? null;
+                @endphp
                 <div class="section-row flex items-center gap-3 px-5 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors cursor-grab active:cursor-grabbing"
                     data-key="{{ $section['key'] }}"
                     data-label="{{ $section['label'] }}"
@@ -64,6 +67,24 @@
                         <p class="text-xs text-gray-400 font-mono">{{ $section['key'] }}</p>
                     </div>
 
+                    {{-- Item count --}}
+                    @if($countBounds)
+                    <div class="flex items-center gap-1 flex-shrink-0" title="Items to show">
+                        <input type="number" class="count-input w-14 text-sm text-center bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 dark:text-white rounded-lg py-1 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                            min="{{ $countBounds['min'] }}" max="{{ $countBounds['max'] }}"
+                            value="{{ $section['count'] ?? $countBounds['default'] }}">
+                        <span class="text-xs text-gray-400">items</span>
+                    </div>
+                    @endif
+
+                    {{-- Sort mode (Category Tabs only) --}}
+                    @if($section['key'] === 'category_tabs')
+                    <select class="sort-mode-select text-xs bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 dark:text-white rounded-lg py-1.5 px-2 focus:outline-none focus:ring-2 focus:ring-brand-500 flex-shrink-0">
+                        <option value="manual" {{ ($section['sort_mode'] ?? 'manual') === 'manual' ? 'selected' : '' }}>Manual order</option>
+                        <option value="trending" {{ ($section['sort_mode'] ?? 'manual') === 'trending' ? 'selected' : '' }}>Trending</option>
+                    </select>
+                    @endif
+
                     {{-- Toggle --}}
                     <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
                         <input type="checkbox" class="sr-only toggle-checkbox" {{ $section['enabled'] ? 'checked' : '' }}>
@@ -87,7 +108,7 @@
             <dl class="space-y-3 text-xs">
                 <div>
                     <dt class="font-semibold text-gray-700 dark:text-gray-300">Hero Strip</dt>
-                    <dd class="text-gray-400 mt-0.5">Top 3 featured/popular posts in an image grid.</dd>
+                    <dd class="text-gray-400 mt-0.5">Featured/popular posts in an image grid. Item count is configurable.</dd>
                 </div>
                 <div>
                     <dt class="font-semibold text-gray-700 dark:text-gray-300">Stories</dt>
@@ -95,19 +116,19 @@
                 </div>
                 <div>
                     <dt class="font-semibold text-gray-700 dark:text-gray-300">Top / Bottom Widgets</dt>
-                    <dd class="text-gray-400 mt-0.5">Widgets assigned to <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">home_top</code> or <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">home_bottom</code> positions in the <a href="/admin/widgets" class="text-brand-500 hover:underline">Widgets</a> admin.</dd>
+                    <dd class="text-gray-400 mt-0.5">Widgets assigned to <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">home_top</code> or <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">home_bottom</code> positions in the <a href="/admin/widgets" class="text-brand-500 hover:underline">Widgets</a> admin. Each widget has its own item-count field there.</dd>
                 </div>
                 <div>
                     <dt class="font-semibold text-gray-700 dark:text-gray-300">Category Tabs</dt>
-                    <dd class="text-gray-400 mt-0.5">Category pills for AJAX tab switching of the posts feed.</dd>
+                    <dd class="text-gray-400 mt-0.5">Category pills for AJAX tab switching of the posts feed. Item count is configurable; "Trending" sorts pills by recent activity instead of manual order.</dd>
                 </div>
                 <div>
                     <dt class="font-semibold text-gray-700 dark:text-gray-300">Editor's Pick</dt>
-                    <dd class="text-gray-400 mt-0.5">3 high-view posts curated as editor choices.</dd>
+                    <dd class="text-gray-400 mt-0.5">High-view posts curated as editor choices. Item count is configurable.</dd>
                 </div>
                 <div>
                     <dt class="font-semibold text-gray-700 dark:text-gray-300">Posts Feed</dt>
-                    <dd class="text-gray-400 mt-0.5">Infinite-scroll post grid. Required for the homepage to show content.</dd>
+                    <dd class="text-gray-400 mt-0.5">Infinite-scroll post grid. Required for the homepage to show content. The number set here is the first page's size, before infinite scroll loads more.</dd>
                 </div>
             </dl>
         </div>
@@ -197,9 +218,11 @@ document.getElementById('homepage-form').addEventListener('submit', function() {
     const container = document.getElementById('form-fields');
     container.innerHTML = '';
     list.querySelectorAll('.section-row').forEach((row, i) => {
-        const key     = row.dataset.key;
-        const label   = row.dataset.label;
-        const enabled = row.dataset.enabled === '1' ? '1' : '0';
+        const key       = row.dataset.key;
+        const label     = row.dataset.label;
+        const enabled   = row.dataset.enabled === '1' ? '1' : '0';
+        const countEl   = row.querySelector('.count-input');
+        const sortEl    = row.querySelector('.sort-mode-select');
         const mk = (n, v) => {
             const f = document.createElement('input');
             f.type = 'hidden'; f.name = n; f.value = v;
@@ -208,6 +231,8 @@ document.getElementById('homepage-form').addEventListener('submit', function() {
         mk(`sections[${i}][key]`,     key);
         mk(`sections[${i}][label]`,   label);
         mk(`sections[${i}][enabled]`, enabled);
+        if (countEl) mk(`sections[${i}][count]`, countEl.value);
+        if (sortEl)  mk(`sections[${i}][sort_mode]`, sortEl.value);
     });
 });
 </script>

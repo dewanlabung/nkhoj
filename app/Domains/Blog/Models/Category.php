@@ -43,10 +43,12 @@ class Category extends Model
     }
 
     /**
-     * Topics for the bar above the news feed: the member's followed topics
-     * first, then the featured ones, de-duplicated and enabled only.
+     * Topic pills for the homepage's Category Tabs row. $sortMode 'trending' re-ranks
+     * the same followed+featured set by recent content activity (the same algorithm
+     * the Category Grid widget uses for its own "Trending" sort mode), instead of the
+     * default manual order (followed topics first, then featured, by sort_order).
      */
-    public static function topicBar(?User $user): Collection
+    public static function topicBar(?User $user, int $limit = 8, string $sortMode = 'manual'): Collection
     {
         $enabled = static::enabled()->orderBy('sort_order')->get();
 
@@ -56,8 +58,14 @@ class Category extends Model
 
         $followed = $enabled->whereIn('id', $followedIds);
         $featured = $enabled->where('is_featured', true);
+        $tabs = $followed->merge($featured)->unique('id')->values();
 
-        return $followed->merge($featured)->unique('id')->values();
+        if ($sortMode === 'trending') {
+            $scores = \App\Models\Core\Widget::topicTrendingScores();
+            $tabs = $tabs->sortByDesc(fn ($t) => $scores[$t->id] ?? 0)->values();
+        }
+
+        return $tabs->take(max(1, $limit))->values();
     }
 
     public static function forgetMenu(): void

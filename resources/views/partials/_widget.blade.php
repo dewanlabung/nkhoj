@@ -13,7 +13,7 @@
         <span class="text-red-500">🔥</span> {{ $title }}
     </h3>
     <ol class="space-y-2.5">
-        @foreach($data['popular_posts'] as $i => $post)
+        @foreach($data['popular_posts']->take($widget->config['limit'] ?? \App\Models\Core\Widget::LIST_WIDGET_DEFAULTS['popular_posts']) as $i => $post)
         <li class="flex gap-2.5 items-start">
             <span class="text-lg font-black leading-none mt-0.5 min-w-[18px] {{ $i < 3 ? 'text-brand-500' : 'text-gray-200 dark:text-gray-600' }}">{{ $i+1 }}</span>
             <div class="flex-1 min-w-0">
@@ -26,7 +26,7 @@
 </div>
 
 @elseif($type === 'popular_tags' && !empty($data['popular_tags']))
-@php $popularTagsList = $data['popular_tags']; @endphp
+@php $popularTagsList = $data['popular_tags']->take($widget->config['limit'] ?? \App\Models\Core\Widget::LIST_WIDGET_DEFAULTS['popular_tags']); @endphp
 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
     <h3 class="font-bold text-gray-900 dark:text-white mb-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-2">{{ $title }}</h3>
     <div class="flex flex-wrap gap-1.5 mt-1">
@@ -46,7 +46,7 @@
 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
     <h3 class="font-bold text-gray-900 dark:text-white mb-3 text-sm">✨ {{ $title }}</h3>
     <div class="space-y-3">
-        @foreach($data['recommended_posts'] as $post)
+        @foreach($data['recommended_posts']->take($widget->config['limit'] ?? \App\Models\Core\Widget::LIST_WIDGET_DEFAULTS['recommended_posts']) as $post)
         <div class="flex gap-3">
             @if($post->featured_image)
             <img src="{{ $post->featured_image }}" loading="lazy" class="w-14 h-14 rounded-lg object-cover flex-shrink-0">
@@ -291,7 +291,7 @@ $cfg = $widget->config ?? [];
 $topics = $cfg['topics'] ?? [];
 $relatedTags = !empty($topics)
     ? collect($topics)->map(fn($t) => (object)['name' => $t, 'slug' => \Str::slug($t)])
-    : ($data['popular_tags'] ?? collect())->take(12);
+    : ($data['popular_tags'] ?? collect())->take($cfg['limit'] ?? \App\Models\Core\Widget::LIST_WIDGET_DEFAULTS['related_searches']);
 @endphp
 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
     <h3 class="font-bold text-gray-900 dark:text-white mb-3 text-sm">🔍 {{ $title }}</h3>
@@ -307,7 +307,7 @@ $relatedTags = !empty($topics)
 </div>
 
 @elseif($type === 'comment_highlights')
-@php $commentHighlights = $data['comment_highlights'] ?? collect(); @endphp
+@php $commentHighlights = ($data['comment_highlights'] ?? collect())->take($widget->config['limit'] ?? \App\Models\Core\Widget::LIST_WIDGET_DEFAULTS['comment_highlights']); @endphp
 @if($commentHighlights->isNotEmpty())
 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
     <h3 class="font-bold text-gray-900 dark:text-white mb-3 text-sm">💬 {{ $title }}</h3>

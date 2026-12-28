@@ -12,13 +12,21 @@ use Illuminate\Support\Facades\Cache;
 class HomeController extends Controller
 {
     private static array $defaultSections = [
-        ['key' => 'hero_strip',          'label' => 'Hero Strip',     'enabled' => true],
+        ['key' => 'hero_strip',          'label' => 'Hero Strip',     'enabled' => true, 'count' => 3],
         ['key' => 'stories',             'label' => 'Stories',        'enabled' => true],
         ['key' => 'home_top_widgets',    'label' => 'Top Widgets',    'enabled' => true],
-        ['key' => 'category_tabs',       'label' => 'Category Tabs',  'enabled' => true],
-        ['key' => 'editors_pick',        'label' => "Editor's Pick",  'enabled' => true],
-        ['key' => 'posts_feed',          'label' => 'Posts Feed',     'enabled' => true],
+        ['key' => 'category_tabs',       'label' => 'Category Tabs',  'enabled' => true, 'count' => 8, 'sort_mode' => 'manual'],
+        ['key' => 'editors_pick',        'label' => "Editor's Pick",  'enabled' => true, 'count' => 3],
+        ['key' => 'posts_feed',          'label' => 'Posts Feed',     'enabled' => true, 'count' => 12],
         ['key' => 'home_bottom_widgets', 'label' => 'Bottom Widgets', 'enabled' => true],
+    ];
+
+    /** Section keys an admin can set an item count for, and each one's min/max/default. */
+    public const COUNTABLE_SECTIONS = [
+        'hero_strip'    => ['min' => 1, 'max' => 12, 'default' => 3],
+        'editors_pick'  => ['min' => 1, 'max' => 12, 'default' => 3],
+        'posts_feed'    => ['min' => 3, 'max' => 48, 'default' => 12],
+        'category_tabs' => ['min' => 3, 'max' => 20, 'default' => 8],
     ];
 
     public static function getDefaultSections(): array
@@ -26,26 +34,44 @@ class HomeController extends Controller
         return self::$defaultSections;
     }
 
+    /** The configured item count for a homepage section, clamped to its allowed range. */
+    public static function sectionCount(array $sections, string $key): int
+    {
+        $bounds = self::COUNTABLE_SECTIONS[$key];
+        $value = (int) (collect($sections)->firstWhere('key', $key)['count'] ?? $bounds['default']);
+
+        return max($bounds['min'], min($bounds['max'], $value ?: $bounds['default']));
+    }
+
     public function index()
     {
-        // 3-card hero strip (featured or top 3 by views)
-        $heroStrip = Cache::remember('home_hero_strip', 600, fn() =>
+        $settings = app(SiteSettingsService::class)->get();
+        $homepageSections = !empty($settings['homepage_sections'])
+            ? $settings['homepage_sections']
+            : self::$defaultSections;
+
+        $heroCount   = self::sectionCount($homepageSections, 'hero_strip');
+        $editorCount = self::sectionCount($homepageSections, 'editors_pick');
+        $postsPerPage = self::sectionCount($homepageSections, 'posts_feed');
+
+        // Hero strip (featured or top by views)
+        $heroStrip = Cache::remember("home_hero_strip_{$heroCount}", 600, fn() =>
             Post::withoutBody()->with(['author', 'category'])->published()
                 ->orderByDesc('is_featured')->orderByDesc('view_count')
-                ->limit(3)->get()
+                ->limit($heroCount)->get()
         );
 
-        // Editor's pick (next 3 after hero)
+        // Editor's pick (next picks after hero)
         $heroIds     = $heroStrip->pluck('id');
-        $editorsPick = Cache::remember('home_editors_pick', 600, fn() =>
+        $editorsPick = Cache::remember("home_editors_pick_{$heroCount}_{$editorCount}", 600, fn() =>
             Post::withoutBody()->with(['author', 'category'])->published()
                 ->whereNotIn('id', $heroIds)
                 ->orderByDesc('view_count')
-                ->limit(3)->get()
+                ->limit($editorCount)->get()
         );
 
         $posts = Post::withoutBody()->with(['author', 'category', 'tags'])->published()
-                    ->latest('published_at')->paginate(12);
+                    ->latest('published_at')->paginate($postsPerPage);
 
         // Fallback sidebar data (used when no matching widget exists)
         $trending   = Cache::remember('home_trending', 600, fn() =>
@@ -62,17 +88,12 @@ class HomeController extends Controller
 
         // Pre-fetch data needed by widget types that are active
         $allWidgets = $sidebarWidgets->merge($homeTopWidgets)->merge($homeBottomWidgets);
-        $widgetData = Widget::dataFor($allWidgets->pluck('type')->unique());
+        $widgetData = Widget::dataFor($allWidgets);
 
         if (request()->ajax() || request('ajax')) {
             return view('partials.posts-feed', compact('posts'));
         }
 
-        // Load homepage section order and active theme from settings
-        $settings = app(SiteSettingsService::class)->get();
-        $homepageSections = !empty($settings['homepage_sections'])
-            ? $settings['homepage_sections']
-            : self::$defaultSections;
         $activeTheme = $settings['active_theme'] ?? 'magazine';
 
         return view('home', compact(

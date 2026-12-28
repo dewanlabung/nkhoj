@@ -90,6 +90,20 @@
         </div>
 
         @php
+            $listLimit = old('config.limit', $widget->config['limit'] ?? \App\Models\Core\Widget::LIST_WIDGET_DEFAULTS[$widget->type] ?? 5);
+        @endphp
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5"
+             x-show="['popular_posts','popular_tags','recommended_posts','comment_highlights','related_searches'].includes(type)" x-cloak>
+            <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-4">Items to show</h3>
+            <div>
+                <label class="text-sm font-semibold text-gray-700 dark:text-gray-200 block mb-1.5">How many</label>
+                <input type="number" name="config[limit]" value="{{ $listLimit }}" min="1" max="24"
+                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <p class="text-xs text-gray-400 mt-1">1–24 items.</p>
+            </div>
+        </div>
+
+        @php
             $cgShowSearch = old('config.show_search', $widget->config['show_search'] ?? true);
             $cgSearchPlaceholder = old('config.search_placeholder', $widget->config['search_placeholder'] ?? 'Search topics…');
             $cgTiles = old('config.categories', $widget->config['categories'] ?? []);

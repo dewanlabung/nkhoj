@@ -79,7 +79,7 @@ class EventController extends Controller
         $customFields = CustomFieldValues::forDisplay($event, 'event');
 
         $sidebarWidgets = Widget::forPosition('sidebar')->merge(Widget::forPosition('event_sidebar'));
-        $widgetData = Widget::dataFor($sidebarWidgets->pluck('type')->unique());
+        $widgetData = Widget::dataFor($sidebarWidgets);
 
         return view('events.show', compact('event', 'isGoing', 'interested', 'related', 'customFields', 'sidebarWidgets', 'widgetData'));
     }

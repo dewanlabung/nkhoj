@@ -350,8 +350,9 @@ class SettingsController extends BaseAdminController
     private function normalizeWidgetConfig(array $data): array
     {
         $posted = $data['config'] ?? [];
+        $type = $data['type'] ?? null;
 
-        if (($data['type'] ?? null) === 'category_grid') {
+        if ($type === 'category_grid') {
             $data['config'] = [
                 'show_search'        => isset($posted['show_search']) ? (bool) $posted['show_search'] : false,
                 'search_placeholder' => $posted['search_placeholder'] ?? 'Search topics…',
@@ -363,13 +364,13 @@ class SettingsController extends BaseAdminController
                     ->map(fn ($c) => $c + ['pinned' => !empty($c['pinned'])])
                     ->values()->all(),
             ];
-        } elseif (($data['type'] ?? null) === 'trending_now') {
+        } elseif ($type === 'trending_now') {
             $data['config'] = [
                 'post_types'   => array_values(array_intersect($posted['post_types'] ?? ['post'], ['post', 'recipe', 'question'])) ?: ['post'],
                 'window_hours' => (int) ($posted['window_hours'] ?? 24),
                 'limit'        => (int) ($posted['limit'] ?? 5),
             ];
-        } elseif (($data['type'] ?? null) === 'social_proof') {
+        } elseif ($type === 'social_proof') {
             $data['config'] = [
                 'reader_count' => $posted['reader_count'] ?? null,
                 'reader_label' => $posted['reader_label'] ?? null,
@@ -377,6 +378,8 @@ class SettingsController extends BaseAdminController
                     ->filter(fn ($l) => !empty($l['url']))
                     ->values()->all(),
             ];
+        } elseif (isset(Widget::LIST_WIDGET_DEFAULTS[$type])) {
+            $data['config']['limit'] = max(1, min(24, (int) ($posted['limit'] ?? Widget::LIST_WIDGET_DEFAULTS[$type])));
         }
 
         return $data;
