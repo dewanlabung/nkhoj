@@ -1,5 +1,8 @@
 # Changelog
 
+## Nepali drafts (part of Milestones 5 and 6)
+- Write Nepali post button, optional automatic drafting per source, daily limit, one post per notice.
+
 ## Milestone 3: RSS and Atom collection
 - Guarded fetcher, feed reader, duplicate detection, versions, run logs; `gov:collect` every five minutes.
 - Test and Collect now buttons; Collected notices screen.

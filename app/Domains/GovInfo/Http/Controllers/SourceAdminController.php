@@ -8,6 +8,7 @@ use App\Domains\GovInfo\Models\CollectionLog;
 use App\Domains\GovInfo\Models\GovActivityLog;
 use App\Domains\GovInfo\Services\Collector;
 use App\Domains\GovInfo\Services\FetchException;
+use App\Domains\GovInfo\Services\NepaliDraftWriter;
 use App\Domains\GovInfo\Models\InformationSource;
 use App\Domains\GovInfo\Rules\SafeSourceUrl;
 use App\Http\Controllers\Controller;
@@ -103,12 +104,26 @@ class SourceAdminController extends Controller
         return view('admin.gov-sources.articles', [
             'q' => $q,
             'sources' => InformationSource::whereIn('id', CollectedArticle::distinct()->pluck('source_id'))->orderBy('name_en')->get(),
-            'articles' => CollectedArticle::with('source')
+            'articles' => CollectedArticle::with('source', 'post')
                 ->when($q !== '', fn ($w) => $w->where('title', 'like', '%' . addcslashes($q, '%_\\') . '%'))
                 ->when($request->integer('source'), fn ($w, $v) => $w->where('source_id', $v))
                 ->when(array_key_exists((string) $request->query('status'), CollectedArticle::STATUSES), fn ($w) => $w->where('status', $request->query('status')))
                 ->orderByDesc('id')->paginate(25)->withQueryString(),
         ]);
+    }
+
+    public function draft(int $id, NepaliDraftWriter $writer)
+    {
+        $this->allow();
+        $article = CollectedArticle::with('source')->findOrFail($id);
+        try {
+            $post = $writer->write($article);
+        } catch (FetchException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+        GovActivityLog::record('drafted', $article->source, ['post' => $post->id]);
+
+        return redirect("/posts/{$post->id}/edit")->with('success', 'Nepali draft written. Check it against the original, then publish.');
     }
 
     private function form(InformationSource $source)
@@ -205,6 +220,7 @@ class SourceAdminController extends Controller
             throw ValidationException::withMessages(['publishing_mode' => 'This category always needs a person to approve before publishing.']);
         }
         $data['keywords'] = array_values(array_unique(array_filter(array_map('trim', preg_split('/[,\n]+/u', $data['keywords'] ?? '')))));
+        $data['auto_draft'] = $request->boolean('auto_draft');
         foreach (['name_en', 'category_id', 'endpoint_url', 'notes'] as $optional) {
             $data[$optional] = $data[$optional] ?? null;
         }

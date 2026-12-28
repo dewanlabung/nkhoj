@@ -29,6 +29,11 @@
         <label class="{{ $label }} md:col-span-2">Notes<textarea name="notes" rows="3" maxlength="2000" class="{{ $field }}">{{ old('notes', $source->notes) }}</textarea></label>
     </div>
 
+    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200">
+        <input type="checkbox" name="auto_draft" value="1" @checked(old('_token') ? old('auto_draft') : $source->auto_draft) class="mt-1 rounded border-gray-300">
+        <span>Write Nepali drafts from new notices automatically<span class="block text-xs text-gray-400">Uses your Gemini key, within the daily limit in AI content. Drafts wait for you to publish.</span></span>
+    </label>
+
     <p class="text-xs text-gray-400">Publishing choices take effect once review and publishing are built. Changing the address or type marks the source as untested.</p>
     <div class="flex gap-2 justify-end">
         <a href="/admin/gov-sources" class="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 text-sm text-gray-600 dark:text-gray-300">Cancel</a>

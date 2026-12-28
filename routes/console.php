@@ -23,6 +23,7 @@ Artisan::command('newsletter:send', function (\App\Services\Newsletter\Mailing $
 Schedule::command('newsletter:send')->everyMinute()->withoutOverlapping();
 
 Schedule::command('gov:collect')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('gov:draft')->everyFiveMinutes()->withoutOverlapping(10);
 
 Schedule::command('schedule:health')->everyMinute();
 

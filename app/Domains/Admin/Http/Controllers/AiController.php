@@ -95,6 +95,7 @@ class AiController extends BaseAdminController
         $s['gemini_model']   = GenerateAiPost::resolveModel($request->gemini_model);
         $s['ai_generate_images'] = $request->boolean('ai_generate_images');
         $s['ai_thumbnail_daily_limit'] = max(0, min(200, (int) $request->input('ai_thumbnail_daily_limit', ThumbnailAiController::DEFAULT_DAILY_LIMIT)));
+        $s['gov_ai_daily_limit'] = max(0, min(200, (int) $request->input('gov_ai_daily_limit', \App\Domains\GovInfo\Services\NepaliDraftWriter::DEFAULT_DAILY_LIMIT)));
         $this->settings->save($s);
         return redirect('/admin/ai-content')->with('success', 'AI settings saved.');
     }

@@ -211,6 +211,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::put('/{id}', 'update')->whereNumber('id');
         Route::post('/{id}/toggle', 'toggle')->whereNumber('id');
         Route::get('/articles', 'articles');
+        Route::post('/articles/{id}/draft', 'draft')->whereNumber('id')->middleware('throttle:10,1,gov-draft');
         Route::post('/{id}/test', 'test')->whereNumber('id')->middleware('throttle:20,1,gov-test');
         Route::post('/{id}/collect', 'collect')->whereNumber('id')->middleware('throttle:20,1,gov-collect');
         Route::delete('/{id}', 'destroy')->whereNumber('id');

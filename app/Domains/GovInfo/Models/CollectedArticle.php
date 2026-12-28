@@ -16,6 +16,11 @@ class CollectedArticle extends Model
 
     protected $casts = ['published_at' => 'datetime'];
 
+    public function post()
+    {
+        return $this->belongsTo(\App\Models\Blog\Post::class);
+    }
+
     public function source()
     {
         return $this->belongsTo(InformationSource::class)->withTrashed();

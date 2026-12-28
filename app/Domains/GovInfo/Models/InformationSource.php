@@ -52,11 +52,12 @@ class InformationSource extends Model
 
     protected $fillable = [
         'key', 'name_ko', 'name_en', 'category', 'category_id', 'source_url', 'endpoint_url', 'adapter',
-        'publishing_mode', 'verification_status', 'enabled', 'poll_minutes', 'priority', 'keywords', 'notes',
+        'publishing_mode', 'verification_status', 'enabled', 'auto_draft', 'poll_minutes', 'priority', 'keywords', 'notes',
     ];
 
     protected $casts = [
         'enabled'         => 'boolean',
+        'auto_draft'      => 'boolean',
         'keywords'        => 'array',
         'last_checked_at' => 'datetime',
         'last_success_at' => 'datetime',

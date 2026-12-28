@@ -16,6 +16,8 @@
         <button class="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-semibold text-gray-700 dark:text-gray-200">Filter</button>
     </form>
 
+    <p class="text-xs text-gray-500">Posts are saved as drafts. Before publishing, check the facts against the original, and look for the KOGL Type 1 (공공누리 제1유형) mark that allows reuse.</p>
+
     <ul class="{{ $card }} divide-y divide-gray-100 dark:divide-gray-700">
         @forelse($articles as $article)
         <li class="p-3 sm:p-4">
@@ -27,6 +29,17 @@
             <details class="mt-1 text-sm text-gray-600 dark:text-gray-300"><summary class="cursor-pointer text-xs text-gray-400">Text</summary><p class="mt-1 whitespace-pre-line break-words" lang="ko">{{ \Illuminate\Support\Str::limit($article->body, 3000) }}</p></details>
             @endif
             @if($article->url)<a href="{{ $article->url }}" target="_blank" rel="noopener noreferrer nofollow" class="text-xs text-indigo-600 dark:text-indigo-300 break-all">Original notice ↗</a>@endif
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+                @if($article->post)
+                    <a href="/posts/{{ $article->post->id }}/edit" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 text-xs font-semibold text-gray-700 dark:text-gray-200">Open {{ $article->post->status === 'published' ? 'post' : 'draft' }}</a>
+                    <span class="text-xs text-gray-400">{{ $article->post->status }}@if($article->status === 'changed') · the notice has changed since; check the post @endif</span>
+                @elseif($article->status !== 'duplicate')
+                    <form method="POST" action="/admin/gov-sources/articles/{{ $article->id }}/draft" onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Writing…'">@csrf
+                        <button class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold disabled:opacity-60">Write Nepali post</button>
+                    </form>
+                    @if($article->draft_error)<span class="text-xs text-red-600">{{ $article->draft_error }}</span>@endif
+                @endif
+            </div>
         </li>
         @empty
         <li class="p-8 text-center text-gray-400 text-sm">Nothing collected yet. Test a source, switch it on, then press Collect now.</li>
