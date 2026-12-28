@@ -71,7 +71,15 @@ Files are in `docs/government-source-registry/`. 23 records; the two uploaded `s
 | Crawler candidates | 9 | immigration.go.kr, HiKorea, Soci-Net, TOPIK, EPS-TOPIK, Family Center, Nonsan, Chungnam, Daejeon | No board URL or selectors yet |
 | Manual | 2 | Visa portal, Danuri | Reference only |
 
-Verification: the development environment cannot reach these sites, so no endpoint, robots.txt or reuse term has been checked. All sources must start **disabled** until the live server has fetched and parsed them successfully.
+Verification, from the live server on the owner's run of `curl` (the development environment cannot reach these sites):
+
+| Feed | Result |
+|---|---|
+| MOEL notices (`/rss/notice.do`) | 200, `text/xml` |
+| MOIS press releases (`ctxCd=1012`) | 200, `text/xml` |
+| Korea.net policy news (`/rss/news/3`) | 200, `text/xml` |
+
+This shows the three hosts answer. It does not yet show that the XML parses, how fresh the items are, or what the reuse terms and robots.txt allow. The other five RSS feeds are untested. All sources still start **disabled** until a source test on the live server has fetched and parsed them.
 
 Changes needed before using the supplied files:
 - Rename the migration so it sorts after the latest one (`2027_01_10_*`).
@@ -84,7 +92,7 @@ Coverage gaps: no source yet for public welfare or education beyond the above.
 
 | Risk | Mitigation |
 |---|---|
-| Live cron not running, so nothing is collected or sent | Confirm before Milestone 3; show last scheduler run on the dashboard |
+| Live cron stops, so nothing is collected or sent | A `schedule:run` entry exists (checked 2026-12-28); show the last scheduler run on the dashboard |
 | Korean sites may block the host's network, or need JavaScript | Test from the live server first. No headless browser on shared hosting: such sources stay manual |
 | Wrong legal or immigration information | CRITICAL/HIGH always need approval; original Korean text and official link always kept; dates shown only when found in the source |
 | Instructions hidden in collected pages steering the AI | Content is data only; AI has no tools and returns a fixed JSON shape; fixed rules set the minimum risk level and AI can only raise it |
