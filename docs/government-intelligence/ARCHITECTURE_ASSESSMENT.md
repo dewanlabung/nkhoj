@@ -81,6 +81,14 @@ Verification, from the live server on the owner's run of `curl` (the development
 
 This shows the three hosts answer. It does not yet show that the XML parses, how fresh the items are, or what the reuse terms and robots.txt allow. The other five RSS feeds are untested. All sources still start **disabled** until a source test on the live server has fetched and parsed them.
 
+Exam sites, checked the same way (2026-12-28):
+
+| Site | Home page | robots.txt | Decision |
+|---|---|---|---|
+| topik.go.kr | 200 | Returned a "Request Blocked" page | Manual monitoring; do not try to get round the block |
+| kiiptest.org | 200 | None (404) | Candidate, after checking terms and that it is the official site |
+| socinet.go.kr | 200 | Disallows `/search/` and `/bbs/` for Googlebot only | Candidate, after checking terms; keep to a low rate |
+
 Changes needed before using the supplied files:
 - Rename the migration so it sorts after the latest one (`2027_01_10_*`).
 - The seeder must not overwrite admin edits or `enabled` on a second run, and must not reset `created_at`.
