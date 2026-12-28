@@ -37,6 +37,7 @@
             ['Static pages', 'doc', '/admin/pages'],
             ['Media library', 'image', '/admin/media'],
             ['RSS feeds', 'rss', '/admin/rss-feeds'],
+            ['Government sources', 'rss', '/admin/gov-sources'],
             ['AI content', 'spark', '/admin/ai-content'],
         ],
         'Money' => [

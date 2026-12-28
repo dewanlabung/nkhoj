@@ -200,6 +200,17 @@ Route::post('/announcements/{announcement}/dismiss', [\App\Domains\Announcement\
 
 // Admin panel
 Route::middleware('auth')->prefix('admin')->group(function () {
+    // Government information sources
+    Route::controller(\App\Domains\GovInfo\Http\Controllers\SourceAdminController::class)->prefix('gov-sources')->group(function () {
+        Route::get('/', 'index');
+        Route::get('/create', 'create');
+        Route::post('/', 'store');
+        Route::get('/{id}/edit', 'edit')->whereNumber('id');
+        Route::put('/{id}', 'update')->whereNumber('id');
+        Route::post('/{id}/toggle', 'toggle')->whereNumber('id');
+        Route::delete('/{id}', 'destroy')->whereNumber('id');
+    });
+
     Route::controller(\App\Domains\Announcement\Http\Controllers\Admin\AnnouncementAdminController::class)->prefix('announcements')->group(function () {
         Route::get('/', 'index');
         Route::get('/create', 'create');

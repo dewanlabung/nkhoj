@@ -1,0 +1,10 @@
+# Changelog
+
+## Milestone 2: source registry
+- Tables `information_sources` and `gov_activity_logs`; starter list of 23 sources, all switched off.
+- Admin screens to list, filter, add, edit, switch and delete sources, with recent changes.
+- `GET /api/v1/gov-sources`.
+- 7 tests in `tests/Feature/GovSourceTest.php`.
+
+## Milestone 1: assessment
+- Architecture assessment and the supplied source registry added under `docs/`.
