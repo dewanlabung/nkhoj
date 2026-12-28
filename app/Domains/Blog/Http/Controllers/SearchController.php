@@ -113,6 +113,9 @@ class SearchController extends Controller
                 'query'         => $query,
                 'results_count' => $counts['all'],
                 'ip'            => $request->ip(),
+                'country'       => \App\Services\GeoIp::countryFor($request->ip()),
+                'device_type'   => \App\Support\DeviceType::fromUserAgent($request->userAgent()),
+                'search_type'   => $type,
                 'created_at'    => now(),
             ]);
 
