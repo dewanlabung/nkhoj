@@ -52,11 +52,18 @@
             <div>
                 <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Model</label>
                 <select name="gemini_model" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                    <option value="gemini-1.5-flash" {{ $geminiModel === 'gemini-1.5-flash' ? 'selected' : '' }}>gemini-1.5-flash (fast, free)</option>
-                    <option value="gemini-1.5-pro" {{ $geminiModel === 'gemini-1.5-pro' ? 'selected' : '' }}>gemini-1.5-pro (better quality)</option>
-                    <option value="gemini-2.0-flash" {{ $geminiModel === 'gemini-2.0-flash' ? 'selected' : '' }}>gemini-2.0-flash (latest)</option>
+                    @foreach($geminiModels as $value => $label)
+                        <option value="{{ $value }}" {{ $geminiModel === $value ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
+                    @unless(array_key_exists($geminiModel, $geminiModels))
+                        <option value="{{ $geminiModel }}" selected>{{ $geminiModel }}</option>
+                    @endunless
                 </select>
             </div>
+            <label class="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-400">
+                <input type="checkbox" name="ai_generate_images" value="1" {{ $aiImages ? 'checked' : '' }} class="mt-0.5 rounded border-gray-300">
+                <span>Make a featured image for each draft with Gemini. Image generation is billed to this API key by Google.</span>
+            </label>
             <button class="w-full py-2 bg-gray-800 dark:bg-gray-600 text-white text-sm rounded-lg hover:bg-gray-700 font-medium">Save Settings</button>
         </form>
     </div>
@@ -84,6 +91,7 @@
 
             <select name="frequency" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
                 <option value="daily">Daily</option>
+                <option value="twice_daily">Twice a day (morning and evening)</option>
                 <option value="weekly">Weekly</option>
                 <option value="manual">Manual only</option>
             </select>
@@ -141,7 +149,7 @@
                             {{ strtoupper($topic->language) }}
                         </span>
                     </td>
-                    <td class="px-5 py-3 hidden md:table-cell text-gray-600 dark:text-gray-300 capitalize">{{ $topic->frequency }}</td>
+                    <td class="px-5 py-3 hidden md:table-cell text-gray-600 dark:text-gray-300 capitalize">{{ str_replace('_', ' ', $topic->frequency) }}</td>
                     <td class="px-5 py-3 hidden md:table-cell text-gray-400 text-xs">
                         {{ $topic->last_run_at ? $topic->last_run_at->diffForHumans() : 'Never' }}
                     </td>
