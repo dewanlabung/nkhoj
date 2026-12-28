@@ -55,6 +55,7 @@
             ['Newsletter', 'send', [['Send', '/admin/newsletter/campaigns'], ['Subscribers & templates', '/admin/newsletter']]],
         ],
         'Tools' => [
+            ['Search Index', 'search', '/admin/search-index'],
             ['Database backup', 'database', '/admin/backup'],
             ['Deploy', 'upload', '/admin/deploy'],
             ['System logs', 'clock', '/admin/logs'],
@@ -84,6 +85,7 @@
         'spark' => 'M12 3l2 6 6 2-6 2-2 8-2-8-6-2 6-2z',
         'wallet' => 'M4 6h14v3M4 6v12h16V9H5a1 1 0 01-1-1V6zm12 8h.01',
         'target' => 'M12 21a9 9 0 100-18 9 9 0 000 18zm0-4a5 5 0 100-10 5 5 0 000 10zm0-4a1 1 0 100-2 1 1 0 000 2z',
+        'search' => 'M11 19a8 8 0 100-16 8 8 0 000 16zm10 2l-6-6',
         'chat' => 'M4 5h16v11H9l-5 4zM8 9h8m-8 3h5',
         'alert' => 'M12 4l9 16H3zM12 10v4m0 3h.01',
         'shield' => 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z',

@@ -17,6 +17,7 @@ use App\Domains\Admin\Http\Controllers\DashboardController as AdminDashboard;
 use App\Domains\Admin\Http\Controllers\UserController as AdminUser;
 use App\Domains\Admin\Http\Controllers\ContentController as AdminContent;
 use App\Domains\Admin\Http\Controllers\SettingsController as AdminSettings;
+use App\Domains\Admin\Http\Controllers\SearchIndexController as AdminSearchIndex;
 use App\Domains\Admin\Http\Controllers\ReactionAdminController;
 use App\Domains\Admin\Http\Controllers\CustomFieldAdminController;
 use App\Domains\Admin\Http\Controllers\MembershipAdminController as AdminMembership;
@@ -214,6 +215,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/analytics', [AdminDashboard::class, 'analytics']);
     Route::get('/analytics/report', [AdminDashboard::class, 'analyticsReport']);
     Route::get('/search-analytics', [AdminDashboard::class, 'searchAnalytics']);
+    Route::get('/search-index',          [AdminSearchIndex::class, 'show']);
+    Route::post('/search-index/rebuild', [AdminSearchIndex::class, 'rebuild']);
 
     // Users
     Route::get('/users',                          [AdminUser::class, 'users']);
