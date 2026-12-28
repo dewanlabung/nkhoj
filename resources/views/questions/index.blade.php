@@ -46,10 +46,10 @@
 
         {{-- Tabs --}}
         <div class="flex gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl overflow-x-auto">
-            @foreach((auth()->check() ? ['following' => 'Following'] : []) + ['new' => 'Newest', 'top' => 'Top', 'trending' => 'Trending', 'hot' => 'Hot 🔥', 'must-read' => 'Must Read', 'unanswered' => 'Unanswered'] as $key => $label)
-            <a href="?tab={{ $key }}{{ $search ? '&q='.urlencode($search) : '' }}{{ request('category') ? '&category='.request('category') : '' }}{{ request('tag') ? '&tag='.request('tag') : '' }}"
-                class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg whitespace-nowrap transition-colors {{ $tab === $key ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700' }}">
-                {{ $label }}
+            @foreach($tabs as $t)
+            <a href="?tab={{ $t['key'] }}{{ $search ? '&q='.urlencode($search) : '' }}{{ request('category') ? '&category='.request('category') : '' }}{{ request('tag') ? '&tag='.request('tag') : '' }}"
+                class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg whitespace-nowrap transition-colors {{ $tab === $t['key'] ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700' }}">
+                {{ $t['label'] }}
             </a>
             @endforeach
         </div>

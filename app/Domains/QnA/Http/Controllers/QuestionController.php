@@ -22,13 +22,28 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use App\Services\SpamGuard\SpamGuardService;
+use App\Services\SiteSettingsService;
 
 class QuestionController extends Controller
 {
     use SavesOptimizedThumbnail;
 
-    public function __construct(private SpamGuardService $spamGuard)
+    public function __construct(private SpamGuardService $spamGuard, private SiteSettingsService $settings)
     {
+    }
+
+    /** Tabs shown on /questions, in their default order. Admin-configurable via /admin/questions-layout. */
+    public static function getDefaultTabs(): array
+    {
+        return [
+            ['key' => 'following',   'label' => 'Following',   'enabled' => true],
+            ['key' => 'new',         'label' => 'Newest',       'enabled' => true],
+            ['key' => 'top',         'label' => 'Top',          'enabled' => true],
+            ['key' => 'trending',    'label' => 'Trending',     'enabled' => true],
+            ['key' => 'hot',         'label' => 'Hot 🔥',       'enabled' => true],
+            ['key' => 'must-read',   'label' => 'Must Read',    'enabled' => true],
+            ['key' => 'unanswered',  'label' => 'Unanswered',   'enabled' => true],
+        ];
     }
 
     private function sidebarData(): array
@@ -90,7 +105,18 @@ class QuestionController extends Controller
 
     public function index(Request $request)
     {
-        $tab    = $request->get('tab', 'new');
+        $layout  = $this->settings->get();
+        $tabs    = $layout['question_tabs'] ?? self::getDefaultTabs();
+        $savedKeys = array_column($tabs, 'key');
+        foreach (self::getDefaultTabs() as $default) {
+            if (!in_array($default['key'], $savedKeys)) $tabs[] = $default;
+        }
+        $tabs = array_values(array_filter($tabs, fn($t) => $t['enabled'] && ($t['key'] !== 'following' || auth()->check())));
+
+        $defaultTab = $layout['question_default_tab'] ?? 'new';
+        $perPage    = (int) ($layout['question_per_page'] ?? 15);
+
+        $tab    = $request->get('tab', $defaultTab);
         $search = $request->get('q', '');
         $tags   = array_filter((array) $request->get('tag', []));
         $window = $request->get('window', 'all'); // today | week | month | all — only used by top/trending
@@ -163,19 +189,19 @@ class QuestionController extends Controller
         }
 
         $questions = match($tab) {
-            'trending'   => $query->orderByDesc($since ? 'windowed_views' : 'views_count')->paginate(15),
-            'must-read'  => $query->where('answers_count', '>', 0)->orderByDesc('answers_count')->paginate(15),
-            'top'        => $query->orderByDesc($since ? 'windowed_votes' : 'votes')->paginate(15),
-            'unanswered' => $query->latest()->paginate(15),
+            'trending'   => $query->orderByDesc($since ? 'windowed_views' : 'views_count')->paginate($perPage),
+            'must-read'  => $query->where('answers_count', '>', 0)->orderByDesc('answers_count')->paginate($perPage),
+            'top'        => $query->orderByDesc($since ? 'windowed_votes' : 'votes')->paginate($perPage),
+            'unanswered' => $query->latest()->paginate($perPage),
             // Hacker-News-style gravity decay, computed in SQL so pagination stays a LIMIT/OFFSET
             // query instead of loading every matching row into PHP to sort and slice by hand.
             'hot'        => $query->orderByRaw(
                                 'votes / POW(GREATEST(TIMESTAMPDIFF(HOUR, created_at, NOW()), 1) + 2, 1.5) DESC'
-                            )->paginate(15),
-            default      => $query->latest()->paginate(15),
+                            )->paginate($perPage),
+            default      => $query->latest()->paginate($perPage),
         };
 
-        return view('questions.index', array_merge(compact('questions', 'tab', 'search', 'window'), $this->sidebarData()));
+        return view('questions.index', array_merge(compact('questions', 'tab', 'search', 'window', 'tabs'), $this->sidebarData()));
     }
 
     public function show(\Illuminate\Http\Request $request, string $slug)

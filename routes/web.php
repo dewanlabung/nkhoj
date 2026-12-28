@@ -516,6 +516,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Blog hub section configurator
     Route::get('/blog-layout',  [\App\Http\Controllers\Admin\BlogLayoutController::class, 'index']);
     Route::post('/blog-layout', [\App\Http\Controllers\Admin\BlogLayoutController::class, 'update']);
+    Route::get('/questions-layout',  [\App\Http\Controllers\Admin\QuestionsLayoutController::class, 'index']);
+    Route::post('/questions-layout', [\App\Http\Controllers\Admin\QuestionsLayoutController::class, 'update']);
 
     // Themes
     Route::get('/themes',                    [\App\Http\Controllers\ThemeController::class, 'index']);

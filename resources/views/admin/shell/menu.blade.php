@@ -10,7 +10,7 @@
                 ['SEO', '/admin/seo'], ['Google News', '/admin/google-news'],
                 ['Security', '/admin/security'], ['Storage', '/admin/storage'], ['Cache', '/admin/cache'], ['Queue', '/admin/queue-settings'],
             ]],
-            ['Design', 'brush', [['Appearance', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Blog Layout', '/admin/blog-layout'], ['Navigation', '/admin/navigation'], ['Widgets', '/admin/widgets']]],
+            ['Design', 'brush', [['Appearance', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Blog Layout', '/admin/blog-layout'], ['Questions Layout', '/admin/questions-layout'], ['Navigation', '/admin/navigation'], ['Widgets', '/admin/widgets']]],
             ['Themes', 'monitor', '/admin/themes'],
             ['Languages', 'globe', '/admin/languages'],
         ],
