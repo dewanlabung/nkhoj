@@ -9,8 +9,10 @@
     $button = 'px-3 py-2 rounded-lg border text-xs font-semibold';
 @endphp
 <div class="space-y-4">
-    <div class="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/30 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-sm px-4 py-3">
-        This is the source list only. Nothing is collected or published yet; collection comes in the next stage.
+    <div class="{{ $card }} px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600 dark:text-gray-300">
+        <p>Notices are collected from switched-on RSS and Atom sources. Nothing is published.
+            <span class="block text-xs {{ $lastRun && \Illuminate\Support\Carbon::parse($lastRun)->gt(now()->subMinutes(15)) ? 'text-gray-400' : 'text-amber-600' }}">{{ $lastRun ? 'Scheduler last ran ' . \Illuminate\Support\Carbon::parse($lastRun)->diffForHumans() . '.' : 'The scheduler has not run the collector yet.' }}</span></p>
+        <a href="/admin/gov-sources/articles" class="px-4 py-2 rounded-lg border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-semibold">Collected notices ({{ $collected }})</a>
     </div>
 
     <div class="grid grid-cols-3 gap-2 sm:gap-3">
@@ -38,13 +40,24 @@
                 <p class="text-xs text-gray-500 break-words">{{ $source->name_ko }}</p>
                 <p class="text-xs text-gray-500 mt-1">{{ Source::CATEGORIES[$source->category] ?? $source->category }} · {{ Source::ADAPTERS[$source->adapter] ?? $source->adapter }} · {{ Source::MODES[$source->publishing_mode] ?? $source->publishing_mode }} · priority {{ $source->priority }}</p>
                 <p class="text-xs break-all {{ $source->endpoint_url ? 'text-gray-400' : 'text-amber-600' }}">{{ $source->endpoint_url ?: ($source->adapter === 'manual' ? $source->source_url : 'No collection address yet') }}</p>
-                <p class="text-xs text-gray-400">
+                <p class="text-xs text-gray-400 break-words">
+                    @if($source->verification_status === 'verified')<span class="text-green-600">Verified</span> · @endif
                     @if($source->last_error)<span class="text-red-600">Error: {{ \Illuminate\Support\Str::limit($source->last_error, 120) }}</span>
                     @elseif($source->last_success_at)Last collected {{ $source->last_success_at->diffForHumans() }}
                     @else Never collected @endif
                 </p>
             </div>
-            <div class="flex gap-1">
+            <div class="flex flex-wrap gap-1">
+                @if(\App\Domains\GovInfo\Services\Collector::supports($source))
+                <form method="POST" action="/admin/gov-sources/{{ $source->id }}/test">@csrf
+                    <button class="{{ $button }} border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300">Test</button>
+                </form>
+                @if($source->enabled)
+                <form method="POST" action="/admin/gov-sources/{{ $source->id }}/collect">@csrf
+                    <button class="{{ $button }} border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300">Collect now</button>
+                </form>
+                @endif
+                @endif
                 <form method="POST" action="/admin/gov-sources/{{ $source->id }}/toggle">@csrf
                     <button class="{{ $button }} border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200">{{ $source->enabled ? 'Switch off' : 'Switch on' }}</button>
                 </form>

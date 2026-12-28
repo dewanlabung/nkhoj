@@ -35,4 +35,17 @@
         <button class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Save</button>
     </div>
 </form>
+
+@if($source->exists)
+<div class="mt-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 text-sm text-gray-600 dark:text-gray-300">
+    <h2 class="font-bold text-gray-900 dark:text-white">Recent runs</h2>
+    <ul class="mt-2 space-y-1">
+        @forelse($runs as $run)
+        <li class="break-words"><span class="font-semibold {{ $run->status === 'failed' ? 'text-red-600' : '' }}">{{ ucfirst($run->status) }}</span> ({{ $run->trigger }}){{ $run->status === 'success' ? ": {$run->found} found, {$run->added} new, {$run->changed} changed, {$run->duplicates} duplicate" : '' }}{{ $run->message ? ': ' . $run->message : '' }} <span class="text-xs text-gray-400">{{ $run->created_at?->diffForHumans() }}</span></li>
+        @empty
+        <li class="text-gray-400">Not tested or collected yet.</li>
+        @endforelse
+    </ul>
+</div>
+@endif
 @endsection

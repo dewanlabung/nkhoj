@@ -2,12 +2,18 @@
 
 namespace App\Domains\GovInfo\Http\Controllers;
 
+use App\Domains\GovInfo\Commands\CollectSources;
+use App\Domains\GovInfo\Models\CollectedArticle;
+use App\Domains\GovInfo\Models\CollectionLog;
 use App\Domains\GovInfo\Models\GovActivityLog;
+use App\Domains\GovInfo\Services\Collector;
+use App\Domains\GovInfo\Services\FetchException;
 use App\Domains\GovInfo\Models\InformationSource;
 use App\Domains\GovInfo\Rules\SafeSourceUrl;
 use App\Http\Controllers\Controller;
 use App\Models\Blog\Category;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -41,6 +47,8 @@ class SourceAdminController extends Controller
                 'Switched on' => InformationSource::where('enabled', true)->count(),
                 'Failing' => InformationSource::whereNotNull('last_error')->count(),
             ],
+            'lastRun' => Cache::get(CollectSources::LAST_RUN),
+            'collected' => CollectedArticle::count(),
             'activity' => GovActivityLog::with('user')->latest('id')->limit(10)->get(),
         ]);
     }
@@ -59,11 +67,56 @@ class SourceAdminController extends Controller
         return $this->form(InformationSource::findOrFail($id));
     }
 
+    public function test(int $id, Collector $collector)
+    {
+        $this->allow();
+        $source = InformationSource::findOrFail($id);
+        try {
+            $titles = $collector->test($source);
+        } catch (FetchException $e) {
+            return back()->with('error', $source->displayName() . ': ' . $e->getMessage());
+        }
+
+        return back()->with('success', $source->displayName() . ' works. Latest: ' . implode(' | ', array_map(fn ($t) => Str::limit($t, 60), $titles)));
+    }
+
+    public function collect(int $id, Collector $collector)
+    {
+        $this->allow();
+        $source = InformationSource::findOrFail($id);
+        if (!$source->enabled) {
+            return back()->with('error', 'Switch the source on before collecting from it.');
+        }
+        $log = $collector->collect($source, 'manual');
+        GovActivityLog::record('collected', $source);
+
+        return $log->status === 'success'
+            ? back()->with('success', "{$source->displayName()}: {$log->added} new, {$log->changed} changed, {$log->duplicates} duplicate.")
+            : back()->with('error', $source->displayName() . ': ' . $log->message);
+    }
+
+    public function articles(Request $request)
+    {
+        $this->allow();
+        $q = trim((string) $request->query('q'));
+
+        return view('admin.gov-sources.articles', [
+            'q' => $q,
+            'sources' => InformationSource::whereIn('id', CollectedArticle::distinct()->pluck('source_id'))->orderBy('name_en')->get(),
+            'articles' => CollectedArticle::with('source')
+                ->when($q !== '', fn ($w) => $w->where('title', 'like', '%' . addcslashes($q, '%_\\') . '%'))
+                ->when($request->integer('source'), fn ($w, $v) => $w->where('source_id', $v))
+                ->when(array_key_exists((string) $request->query('status'), CollectedArticle::STATUSES), fn ($w) => $w->where('status', $request->query('status')))
+                ->orderByDesc('id')->paginate(25)->withQueryString(),
+        ]);
+    }
+
     private function form(InformationSource $source)
     {
         return view('admin.gov-sources.form', [
             'source' => $source,
             'categories' => Category::orderBy('name_en')->get(['id', 'name_en']),
+            'runs' => $source->exists ? CollectionLog::where('source_id', $source->id)->latest('id')->limit(10)->get() : collect(),
         ]);
     }
 
@@ -91,6 +144,7 @@ class SourceAdminController extends Controller
         // A new address or type has not been tested, and may not be able to stay on.
         if ($source->isDirty(['endpoint_url', 'adapter'])) {
             $source->verification_status = 'unverified';
+            $source->forceFill(['etag' => null, 'last_modified' => null, 'last_error' => null, 'consecutive_failures' => 0]);
             $source->enabled = $source->enabled && !$source->enableProblem();
         }
         $changes = [];

@@ -22,8 +22,7 @@ collection type (RSS, Atom, API, web page, by hand), collection address, publish
 adds missing keys. The original files are kept in `docs/government-source-registry/`.
 
 ## Not yet built
-Collection, "Test source", retries and health updates (Milestone 3); crawler selectors and API keys
-(Milestone 4). Moving rows from the old `rss_feeds` screen happens with Milestone 3, once collection works.
+Crawler selectors and API keys (Milestone 4).
 
 ## App API
 `GET /api/v1/gov-sources`: switched-on sources only, with names, category and website.

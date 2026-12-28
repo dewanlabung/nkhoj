@@ -36,7 +36,6 @@
             ['Pages', 'flag', [['All pages', '/admin/social-pages'], ['Verifications', '/admin/social-pages?status=pending_verification'], ['Categories', '/admin/page-categories']]],
             ['Static pages', 'doc', '/admin/pages'],
             ['Media library', 'image', '/admin/media'],
-            ['RSS feeds', 'rss', '/admin/rss-feeds'],
             ['Government sources', 'rss', '/admin/gov-sources'],
             ['AI content', 'spark', '/admin/ai-content'],
         ],

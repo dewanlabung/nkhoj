@@ -210,6 +210,9 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::get('/{id}/edit', 'edit')->whereNumber('id');
         Route::put('/{id}', 'update')->whereNumber('id');
         Route::post('/{id}/toggle', 'toggle')->whereNumber('id');
+        Route::get('/articles', 'articles');
+        Route::post('/{id}/test', 'test')->whereNumber('id')->middleware('throttle:20,1,gov-test');
+        Route::post('/{id}/collect', 'collect')->whereNumber('id')->middleware('throttle:20,1,gov-collect');
         Route::delete('/{id}', 'destroy')->whereNumber('id');
     });
 
@@ -577,13 +580,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/google-news',              [\App\Http\Controllers\GoogleNewsController::class, 'update']);
 
     // RSS Feeds
-    Route::get('/rss-feeds',                 [\App\Http\Controllers\RssFeedController::class, 'index']);
-    Route::get('/rss-feeds/create',          [\App\Http\Controllers\RssFeedController::class, 'create']);
-    Route::post('/rss-feeds',                [\App\Http\Controllers\RssFeedController::class, 'store']);
-    Route::get('/rss-feeds/{id}/edit',       [\App\Http\Controllers\RssFeedController::class, 'edit']);
-    Route::put('/rss-feeds/{id}',            [\App\Http\Controllers\RssFeedController::class, 'update']);
-    Route::delete('/rss-feeds/{id}',         [\App\Http\Controllers\RssFeedController::class, 'destroy']);
-    Route::post('/rss-feeds/{id}/import',    [\App\Http\Controllers\RssFeedController::class, 'importPosts']);
+    // The old RSS screen is now part of Government sources.
+    Route::redirect('/rss-feeds', '/admin/gov-sources');
 
     // Localized Settings
     Route::get('/localized-settings',        [\App\Http\Controllers\LocalizedSettingsController::class, 'index']);
