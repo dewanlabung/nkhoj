@@ -24,8 +24,10 @@ Schedule::command('newsletter:send')->everyMinute()->withoutOverlapping();
 
 Schedule::command('schedule:health')->everyMinute();
 
-// AI auto-post generation — runs daily at 6:00 AM server time
+// AI auto-post generation — 6:00 AM and 5:00 PM server time. Daily and weekly topics
+// run only once; "twice a day" topics run at both times.
 Schedule::command('ai:generate-posts')->dailyAt('06:00');
+Schedule::command('ai:generate-posts')->dailyAt('17:00')->name('ai-generate-posts-evening');
 
 // Auto-publish posts whose scheduled_at has passed
 Schedule::command('posts:publish-scheduled')->everyFiveMinutes();
