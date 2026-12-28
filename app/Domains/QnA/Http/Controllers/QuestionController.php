@@ -21,10 +21,31 @@ use App\Models\Core\Widget;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use App\Services\SpamGuard\SpamGuardService;
+use App\Services\SiteSettingsService;
 
 class QuestionController extends Controller
 {
     use SavesOptimizedThumbnail;
+
+    public function __construct(private SpamGuardService $spamGuard, private SiteSettingsService $settings)
+    {
+    }
+
+    /** Tabs shown on /questions, in their default order. Admin-configurable via /admin/questions-layout. */
+    public static function getDefaultTabs(): array
+    {
+        return [
+            ['key' => 'following',   'label' => 'Following',   'enabled' => true],
+            ['key' => 'new',         'label' => 'Newest',       'enabled' => true],
+            ['key' => 'top',         'label' => 'Top',          'enabled' => true],
+            ['key' => 'trending',    'label' => 'Trending',     'enabled' => true],
+            ['key' => 'hot',         'label' => 'Hot 🔥',       'enabled' => true],
+            ['key' => 'must-read',   'label' => 'Must Read',    'enabled' => true],
+            ['key' => 'unanswered',  'label' => 'Unanswered',   'enabled' => true],
+        ];
+    }
+
     private function sidebarData(): array
     {
         return [
@@ -60,19 +81,69 @@ class QuestionController extends Controller
         ];
     }
 
+    /**
+     * Live "questions like this already exist" lookup for the ask-question form, so an asker
+     * sees likely duplicates before posting instead of a moderator finding them after the fact.
+     */
+    public function similar(Request $request)
+    {
+        $q = trim((string) $request->get('q', ''));
+        if (mb_strlen($q) < 5) {
+            return response()->json([]);
+        }
+
+        $results = Question::select('title', 'slug', 'votes', 'answers_count')
+            ->selectRaw('MATCH(title) AGAINST (? IN NATURAL LANGUAGE MODE) as relevance', [$q])
+            ->where('status', '!=', 'pending')
+            ->whereRaw('MATCH(title) AGAINST(? IN NATURAL LANGUAGE MODE)', [$q])
+            ->orderByDesc('relevance')
+            ->limit(5)
+            ->get();
+
+        return response()->json($results);
+    }
+
     public function index(Request $request)
     {
-        $tab    = $request->get('tab', 'new');
+        $layout  = $this->settings->get();
+        $tabs    = $layout['question_tabs'] ?? self::getDefaultTabs();
+        $savedKeys = array_column($tabs, 'key');
+        foreach (self::getDefaultTabs() as $default) {
+            if (!in_array($default['key'], $savedKeys)) $tabs[] = $default;
+        }
+        $tabs = array_values(array_filter($tabs, fn($t) => $t['enabled'] && ($t['key'] !== 'following' || auth()->check())));
+
+        $defaultTab = $layout['question_default_tab'] ?? 'new';
+        $perPage    = (int) ($layout['question_per_page'] ?? 15);
+
+        $tab    = $request->get('tab', $defaultTab);
         $search = $request->get('q', '');
         $tags   = array_filter((array) $request->get('tag', []));
+        $window = $request->get('window', 'all'); // today | week | month | all — only used by top/trending
+
+        $since = match ($window) {
+            'today' => now()->subDay(),
+            'week'  => now()->subWeek(),
+            'month' => now()->subMonth(),
+            default => null,
+        };
 
         $query = Question::with(['user', 'category', 'tags'])
             ->withCount('answers')
+            ->select('questions.*')
             ->where('status', '!=', 'pending');
 
         if ($request->category) {
             $cat = Category::where('slug', $request->category)->first();
             if ($cat) $query->where('category_id', $cat->id);
+        }
+
+        // Quora-style personalized feed: only questions filed under a Topic this user follows.
+        if ($tab === 'following') {
+            $followedTopicIds = auth()->id()
+                ? DB::table('topic_follows')->where('user_id', auth()->id())->pluck('category_id')
+                : collect();
+            $query->whereIn('category_id', $followedTopicIds);
         }
 
         if ($tags) {
@@ -96,34 +167,56 @@ class QuestionController extends Controller
             $query->where('answers_count', 0);
         }
 
+        // Windowed trending/top count distinct viewers / net votes within the chosen window,
+        // computed as a correlated subquery so pagination stays a LIMIT/OFFSET query instead of
+        // loading every matching row into PHP (same reasoning as the "hot" gravity-decay fix below).
+        if ($since && $tab === 'trending') {
+            $query->selectSub(
+                DB::table('content_views')->selectRaw('COUNT(*)')
+                    ->whereColumn('viewable_id', 'questions.id')
+                    ->where('viewable_type', 'question')
+                    ->where('created_at', '>=', $since),
+                'windowed_views'
+            );
+        }
+        if ($since && $tab === 'top') {
+            $query->selectSub(
+                DB::table('question_votes')->selectRaw('COALESCE(SUM(vote), 0)')
+                    ->whereColumn('question_id', 'questions.id')
+                    ->where('created_at', '>=', $since),
+                'windowed_votes'
+            );
+        }
+
         $questions = match($tab) {
-            'trending'   => $query->orderByDesc('views_count')->paginate(15),
-            'must-read'  => $query->where('answers_count', '>', 0)->orderByDesc('answers_count')->paginate(15),
-            'top'        => $query->orderByDesc('votes')->paginate(15),
-            'unanswered' => $query->latest()->paginate(15),
-            'hot'        => $query->get()->sortByDesc(function ($q) {
-                                $ageHours = max(1, $q->created_at->diffInHours(now()));
-                                return $q->votes / pow($ageHours + 2, 1.5);
-                            })->values()->pipe(fn($col) => new \Illuminate\Pagination\LengthAwarePaginator(
-                                $col->forPage(\Illuminate\Pagination\Paginator::resolveCurrentPage(), 15),
-                                $col->count(), 15,
-                                \Illuminate\Pagination\Paginator::resolveCurrentPage(),
-                                ['path' => $request->url(), 'query' => $request->query()]
-                            )),
-            default      => $query->latest()->paginate(15),
+            'trending'   => $query->orderByDesc($since ? 'windowed_views' : 'views_count')->paginate($perPage),
+            'must-read'  => $query->where('answers_count', '>', 0)->orderByDesc('answers_count')->paginate($perPage),
+            'top'        => $query->orderByDesc($since ? 'windowed_votes' : 'votes')->paginate($perPage),
+            'unanswered' => $query->latest()->paginate($perPage),
+            // Hacker-News-style gravity decay, computed in SQL so pagination stays a LIMIT/OFFSET
+            // query instead of loading every matching row into PHP to sort and slice by hand.
+            'hot'        => $query->orderByRaw(
+                                'votes / POW(GREATEST(TIMESTAMPDIFF(HOUR, created_at, NOW()), 1) + 2, 1.5) DESC'
+                            )->paginate($perPage),
+            default      => $query->latest()->paginate($perPage),
         };
 
-        return view('questions.index', array_merge(compact('questions', 'tab', 'search'), $this->sidebarData()));
+        return view('questions.index', array_merge(compact('questions', 'tab', 'search', 'window', 'tabs'), $this->sidebarData()));
     }
 
-    public function show(string $slug)
+    public function show(\Illuminate\Http\Request $request, string $slug)
     {
-        $question = Question::with(['user', 'category', 'tags', 'answers.user', 'answers.comments.user', 'bestAnswer'])
+        $question = Question::with([
+                'user', 'category', 'tags', 'bestAnswer',
+                'answers' => fn ($q) => $q->visible()->with(['user', 'comments.user']),
+            ])
             ->where('slug', $slug)
             ->where('status', '!=', 'pending')
             ->firstOrFail();
 
-        $question->increment('views_count');
+        if (\App\Services\ContentViews::record('question', $question->id, $request)) {
+            $question->increment('views_count');
+        }
 
         // Related by shared tags, fall back to same category
         $tagIds = $question->tags->pluck('id');
@@ -262,6 +355,8 @@ class QuestionController extends Controller
         // +2 reputation for asking
         auth()->user()->increment('reputation', 2);
 
+        $this->spamGuard->checkQuestion($question);
+
         return redirect("/questions/{$question->slug}")->with('success', 'Your question has been published!');
     }
 
@@ -286,6 +381,8 @@ class QuestionController extends Controller
 
         // +1 reputation for answering
         auth()->user()->increment('reputation', 1);
+
+        $this->spamGuard->checkAnswer($answer);
 
         if ($request->expectsJson()) {
             return response()->json(['answers_count' => $question->fresh()->answers_count]);
@@ -435,11 +532,21 @@ class QuestionController extends Controller
 
     // ── Vote on question ─────────────────────────────────────────────────────
 
+    /**
+     * Minimum reputation to cast a downvote (Stack Overflow-style privilege gate), so a
+     * fresh/throwaway account can't pile on downvotes. Upvoting stays open to everyone.
+     */
+    private const MIN_REPUTATION_TO_DOWNVOTE = 15;
+
     public function voteQuestion(Request $request, int $questionId)
     {
         $question = Question::findOrFail($questionId);
         $newVote  = $request->input('vote') === 'up' ? 1 : -1;
         $userId   = auth()->id();
+
+        abort_if($question->user_id === $userId, 422, 'You cannot vote on your own question.');
+        abort_if($newVote < 0 && (auth()->user()->reputation ?? 0) < self::MIN_REPUTATION_TO_DOWNVOTE, 422,
+            'You need at least ' . self::MIN_REPUTATION_TO_DOWNVOTE . ' reputation to downvote.');
 
         $existing = DB::table('question_votes')
             ->where('question_id', $questionId)->where('user_id', $userId)->first();
@@ -471,6 +578,10 @@ class QuestionController extends Controller
         $answer  = Answer::findOrFail($answerId);
         $newVote = $request->input('vote') === 'up' ? 1 : -1;
         $userId  = auth()->id();
+
+        abort_if($answer->user_id === $userId, 422, 'You cannot vote on your own answer.');
+        abort_if($newVote < 0 && (auth()->user()->reputation ?? 0) < self::MIN_REPUTATION_TO_DOWNVOTE, 422,
+            'You need at least ' . self::MIN_REPUTATION_TO_DOWNVOTE . ' reputation to downvote.');
 
         $existing = DB::table('answer_votes')
             ->where('answer_id', $answerId)->where('user_id', $userId)->first();

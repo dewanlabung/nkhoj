@@ -2,6 +2,7 @@
 
 namespace App\Domains\Admin\Http\Controllers;
 
+use App\Domains\Blog\Commands\GenerateAiPost;
 use App\Models\QnA\AiPostTopic;
 use App\Models\Blog\Category;
 use App\Models\Blog\Post;
@@ -20,14 +21,18 @@ class AiController extends BaseAdminController
         $categories = Category::orderBy('sort_order')->get();
         $drafts     = Post::with(['author', 'category'])
                         ->where('status', 'draft')
-                        ->where('sources', 'like', 'AI generated%')
+                        ->where(fn ($q) => $q->where('sources', 'like', '%"label":"AI generated"%')
+                            // Drafts saved before the sources field held a list.
+                            ->orWhere('sources', 'like', '"AI generated%'))
                         ->latest()
                         ->paginate(20);
         $s           = $this->settings->get();
         $geminiKey   = $s['gemini_api_key'] ?? '';
-        $geminiModel = $s['gemini_model'] ?? 'gemini-1.5-flash';
+        $geminiModel = GenerateAiPost::resolveModel($s['gemini_model'] ?? null);
+        $geminiModels = GenerateAiPost::MODELS;
+        $aiImages    = !empty($s['ai_generate_images']);
 
-        return view('admin.ai-content', compact('topics', 'categories', 'drafts', 'geminiKey', 'geminiModel'));
+        return view('admin.ai-content', compact('topics', 'categories', 'drafts', 'geminiKey', 'geminiModel', 'geminiModels', 'aiImages'));
     }
 
     public function storeAiTopic(Request $request)
@@ -38,7 +43,7 @@ class AiController extends BaseAdminController
             'language'    => $request->language ?? 'both',
             'category_id' => $request->category_id ?: null,
             'rss_source'  => $request->rss_source ?: null,
-            'frequency'   => $request->frequency ?? 'daily',
+            'frequency'   => in_array($request->frequency, ['twice_daily', 'daily', 'weekly', 'manual'], true) ? $request->frequency : 'daily',
             'is_active'   => true,
         ]);
         return redirect('/admin/ai-content')->with('success', 'Topic added.');
@@ -86,7 +91,8 @@ class AiController extends BaseAdminController
         $this->requireAdmin();
         $s = $this->settings->get();
         $s['gemini_api_key'] = $request->gemini_api_key;
-        $s['gemini_model']   = $request->gemini_model ?? 'gemini-1.5-flash';
+        $s['gemini_model']   = GenerateAiPost::resolveModel($request->gemini_model);
+        $s['ai_generate_images'] = $request->boolean('ai_generate_images');
         $this->settings->save($s);
         return redirect('/admin/ai-content')->with('success', 'AI settings saved.');
     }

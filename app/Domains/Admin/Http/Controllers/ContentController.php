@@ -8,7 +8,10 @@ use App\Models\Blog\Comment;
 use App\Models\Core\ContactMessage;
 use App\Models\Core\NewsletterSubscriber;
 use App\Models\Core\NewsletterTemplate;
+use App\Domains\Blog\Models\Category as Topic;
 use App\Models\MediaContent\Poll;
+use App\Models\MediaContent\Story;
+use App\Domains\Blog\Concerns\DeletesStoryMedia;
 use App\Models\Blog\Post;
 use App\Models\QnA\Question;
 use App\Models\Blog\Tag;
@@ -22,6 +25,8 @@ use Illuminate\Support\Str;
 
 class ContentController extends BaseAdminController
 {
+    use DeletesStoryMedia;
+
     // Categories/Topics admin moved to TopicAdminController (Admin > Topics).
 
     // ── Posts ──────────────────────────────────────────────────
@@ -82,9 +87,30 @@ class ContentController extends BaseAdminController
         $this->requireAdmin();
         $query = Event::with('organizer');
         if ($request->filled('q')) $query->where('title', 'like', '%' . $request->q . '%');
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
         return view('admin.events', [
-            'events' => $query->latest('starts_at')->paginate(20)->withQueryString(),
+            'events' => $query->latest('starts_at')->paginate($perPage)->withQueryString(),
         ]);
+    }
+
+    public function bulkEventAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:publish,unpublish,feature,unfeature,delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        match ($data['action']) {
+            'publish'   => Event::whereIn('id', $data['ids'])->update(['is_published' => true]),
+            'unpublish' => Event::whereIn('id', $data['ids'])->update(['is_published' => false]),
+            'feature'   => Event::whereIn('id', $data['ids'])->update(['is_featured' => true]),
+            'unfeature' => Event::whereIn('id', $data['ids'])->update(['is_featured' => false]),
+            'delete'    => Event::whereIn('id', $data['ids'])->delete(),
+        };
+
+        return back()->with('success', 'Bulk action applied.');
     }
 
     public function toggleEventPublished(int $id)
@@ -270,9 +296,30 @@ class ContentController extends BaseAdminController
         $this->requireAdmin();
         $query = Recipe::with('user');
         if ($request->filled('q')) $query->where('title', 'like', '%' . $request->q . '%');
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
         return view('admin.recipes', [
-            'recipes' => $query->latest()->paginate(20)->withQueryString(),
+            'recipes' => $query->latest()->paginate($perPage)->withQueryString(),
         ]);
+    }
+
+    public function bulkRecipeAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:publish,unpublish,feature,unfeature,delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        match ($data['action']) {
+            'publish'   => Recipe::whereIn('id', $data['ids'])->update(['is_published' => true]),
+            'unpublish' => Recipe::whereIn('id', $data['ids'])->update(['is_published' => false]),
+            'feature'   => Recipe::whereIn('id', $data['ids'])->update(['is_featured' => true]),
+            'unfeature' => Recipe::whereIn('id', $data['ids'])->update(['is_featured' => false]),
+            'delete'    => Recipe::whereIn('id', $data['ids'])->delete(),
+        };
+
+        return back()->with('success', 'Bulk action applied.');
     }
 
     public function toggleRecipePublished(int $id)
@@ -576,7 +623,8 @@ class ContentController extends BaseAdminController
             $q = $request->q;
             $query->where(fn($s) => $s->where('title', 'like', "%$q%")->orWhere('content', 'like', "%$q%"));
         }
-        $questions = $query->paginate(20);
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
+        $questions = $query->paginate($perPage);
         $stats = [
             'total'    => Question::count(),
             'open'     => Question::where('status', 'open')->count(),
@@ -592,6 +640,28 @@ class ContentController extends BaseAdminController
         $this->requireAdmin();
         Question::findOrFail($id)->update(['status' => $request->status]);
         return back()->with('success', 'Question status updated.');
+    }
+
+    public function bulkQuestionAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:open,closed,pending,delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        if ($data['action'] === 'delete') {
+            foreach (Question::whereIn('id', $data['ids'])->get() as $question) {
+                Answer::where('question_id', $question->id)->delete();
+                $question->tags()->detach();
+                $question->delete();
+            }
+        } else {
+            Question::whereIn('id', $data['ids'])->update(['status' => $data['action']]);
+        }
+
+        return back()->with('success', 'Bulk action applied.');
     }
 
     public function deleteQuestion(int $id)
@@ -621,11 +691,31 @@ class ContentController extends BaseAdminController
 
     // ── Polls ──────────────────────────────────────────────────
 
-    public function polls()
+    public function polls(Request $request)
     {
         $this->requireAdmin();
-        $polls = Poll::with(['options', 'author', 'post'])->latest()->paginate(20);
-        return view('admin.polls', compact('polls'));
+
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
+
+        $polls = Poll::with(['options', 'author', 'post', 'topic'])
+            ->when($request->status === 'active', fn ($q) => $q->where(fn ($q2) => $q2->whereNull('expires_at')->orWhere('expires_at', '>', now())))
+            ->when($request->status === 'expired', fn ($q) => $q->whereNotNull('expires_at')->where('expires_at', '<=', now()))
+            ->when($request->category_id, fn ($q) => $q->where('category_id', $request->category_id))
+            ->latest()
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $topics = Topic::roots()->enabled()->orderBy('sort_order')
+            ->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get();
+
+        $stats = [
+            'total'   => Poll::count(),
+            'active'  => Poll::where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->count(),
+            'expired' => Poll::whereNotNull('expires_at')->where('expires_at', '<=', now())->count(),
+            'votes'   => (int) \Illuminate\Support\Facades\DB::table('poll_options')->sum('votes_count'),
+        ];
+
+        return view('admin.polls', compact('polls', 'topics', 'stats'));
     }
 
     public function storePoll(Request $request)
@@ -637,11 +727,13 @@ class ContentController extends BaseAdminController
             'options.*'      => 'required|string|max:200',
             'allow_multiple' => 'nullable|boolean',
             'expires_at'     => 'nullable|date|after:now',
+            'category_id'    => 'nullable|exists:categories,id',
         ]);
 
         $poll = Poll::create([
             'question'       => $data['question'],
             'author_id'      => auth()->id(),
+            'category_id'    => $data['category_id'] ?? null,
             'allow_multiple' => $request->boolean('allow_multiple'),
             'expires_at'     => $data['expires_at'] ?? null,
         ]);
@@ -653,11 +745,93 @@ class ContentController extends BaseAdminController
         return back()->with('success', 'Poll created. Use shortcode [poll:' . $poll->id . '] in any post.');
     }
 
+    public function closePollEarly(int $id)
+    {
+        $this->requireAdmin();
+        Poll::findOrFail($id)->update(['expires_at' => now()]);
+        return back()->with('success', 'Poll closed.');
+    }
+
     public function deletePoll(int $id)
     {
         $this->requireAdmin();
         Poll::findOrFail($id)->delete();
         return back()->with('success', 'Poll deleted.');
+    }
+
+    public function bulkPollAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:close,delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        match ($data['action']) {
+            'close'  => Poll::whereIn('id', $data['ids'])->update(['expires_at' => now()]),
+            'delete' => Poll::whereIn('id', $data['ids'])->delete(),
+        };
+
+        return back()->with('success', 'Bulk action applied.');
+    }
+
+    // ── Stories ──────────────────────────────────────────────────
+
+    public function stories(Request $request)
+    {
+        $this->requireAdmin();
+
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
+
+        $stories = Story::with(['user', 'post', 'highlights'])
+            ->withCount('reactions')
+            ->when($request->status === 'active', fn ($q) => $q->active())
+            ->when($request->status === 'expired', fn ($q) => $q->where('expires_at', '<=', now()))
+            ->when($request->media_type, fn ($q) => $q->where('media_type', $request->media_type))
+            ->latest()
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $counts = [
+            'total'   => Story::count(),
+            'active'  => Story::active()->count(),
+            'expired' => Story::where('expires_at', '<=', now())->count(),
+        ];
+
+        return view('admin.stories', compact('stories', 'counts'));
+    }
+
+    public function deleteStory(int $id)
+    {
+        $this->requireAdmin();
+        $story = Story::findOrFail($id);
+
+        if ($story->media_url && !$story->post_id) {
+            $this->deleteStoryMedia($story->media_url);
+        }
+
+        $story->delete();
+        return back()->with('success', 'Story deleted.');
+    }
+
+    public function bulkStoryAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        foreach (Story::whereIn('id', $data['ids'])->get() as $story) {
+            if ($story->media_url && !$story->post_id) {
+                $this->deleteStoryMedia($story->media_url);
+            }
+            $story->delete();
+        }
+
+        return back()->with('success', 'Bulk action applied.');
     }
 
     // ── Ad Zones ───────────────────────────────────────────────

@@ -132,6 +132,45 @@ same page rather than building a separate one:
 - Either way this is gated behind `requireAdmin()` the same way `DashboardController::analytics()`
   already is — never exposed on the public side.
 
+## 7a. Admin list page: bulk select, per-page, bulk actions
+
+Every module's own admin management list (`/admin/{module}s`, e.g. Admin Posts, Admin Questions,
+Admin Recipes) gets all three of these — not optional, and not just for new modules: if an
+existing module's admin list page is missing one, that's a bug to fix, the same as a missing
+`readonly.forbid` middleware (§9a). A 2026-12 pass found Questions had none of the three despite
+Posts already having two of them — check for this gap whenever touching an admin list page, new
+or old.
+
+- **Row checkboxes + select-all + a bulk action bar.** Copy `resources/views/admin/posts.blade.php`'s
+  `x-data` block verbatim (`selected: []`, `toggleAll(e)` reading `.{module}-checkbox` elements) —
+  a checkbox column in the `<thead>` (`id="check-all"`, `@change="toggleAll($event)"`) and one per
+  row (`class="{module}-checkbox"`, `x-model="selected"`). The bulk bar itself is `x-show="selected.length > 0"`,
+  posts hidden `ids[]` inputs built from the `selected` array via `x-for`, to a single
+  `POST /admin/{module}s/bulk` route — one `<select name="action">` (the module's own valid status
+  values, plus `delete`), gated behind `confirm(...)` only for `delete`. The controller side is a
+  single method, same shape every time (see `ContentController::bulkPostAction()` /
+  `bulkQuestionAction()`): validate `action` against an explicit `in:` list and `ids` as an integer
+  array, `whereIn('id', $ids)->update(['status' => $action])` for a status action, or a loop that
+  repeats the module's own single-delete cascade (detach tags, delete child rows) for `delete` —
+  never a bare `Model::destroy($ids)` if the single-item delete method does more than a plain
+  Eloquent delete.
+- **A per-page dropdown**, not a fixed `paginate(20)`. In the controller:
+  `$perPage = max(10, min(100, (int) $request->input('per_page', 20)));` then `->paginate($perPage)`.
+  In the view, a `<select name="per_page" onchange="this.form.submit()">` with options `[10,20,50,100]`
+  inside the same GET filter `<form>` as the search/status filters (so submitting it keeps the
+  current search/filter values) — see `admin/users.blade.php` or `admin/polls.blade.php`. Pagination
+  links need `->appends(request()->query())` (or the filters' values passed explicitly) so `per_page`
+  survives to page 2.
+- **Action buttons on the module's own content type** — whatever the module's content actually needs
+  beyond generic CRUD: Posts has per-row status-select + Pro-toggle + delete; Questions has
+  per-row status-select + view + delete. Don't invent a new action pattern per module; the existing
+  per-row action-button cluster (icon buttons or text links, `/admin/{module}s/{id}/...` routes) is
+  the convention — just confirm the module's three or four real actions are represented, not only
+  "view" and "delete".
+- This is specifically about the module's own **admin management list** (moderation/CRUD), not the
+  Layout-settings page from §11 (which configures the *public* hub page's tabs/sections) — the two
+  are separate pages with separate purposes; don't conflate them.
+
 ## 8. Badges
 
 Automatic badges are driven by one hardcoded `match` in `BadgeService::metric()`
@@ -146,7 +185,59 @@ metric key — no further code needed. `badges:check` (scheduled command) re-eva
 users against all active badges nightly; `BadgeService::notify()` sends the award via the same
 `CreateNotification` mechanism as §5 (`type: 'badge'`).
 
-## 9. Custom Fields
+## 9a. Spam Guard & read-only enforcement
+
+Every module that takes user-submitted content needs both of these — Q&A shipped without
+either for a long time, and that gap (not a schema problem) was the single highest-leverage
+finding of a 2026-12 audit.
+
+- **Read-only enforcement**: any store/update route for user content gets `'readonly.forbid'`
+  in its middleware list (`app/Http/Middleware/ForbidReadOnlyUser.php`, registered in
+  `bootstrap/app.php`), the same as Post/Comment. It 403s for any `is_read_only` account.
+  Don't add it to vote/follow/bookmark/flag-type routes — those only need `throttle:N,1`.
+- **AI Spam Guard**: add a typed wrapper to `SpamGuardService` (`app/Services/SpamGuard/SpamGuardService.php`)
+  mirroring `checkPost`/`checkComment` — reads a `check_{module}` settings flag (add it to
+  `settings()`'s defaults and to the checkbox loop in `resources/views/admin/spam-guard/settings.blade.php`),
+  calls `shouldHold($author)`, and if held, flips the module's own hide flag (add a boolean
+  `is_spam_hidden` column if the module has no moderation-hold mechanism yet — mirror the migration
+  for `answers.is_spam_hidden`) or sets a pending-style status. Call the wrapper right after create,
+  in the controller's `store()`. Extend `SpamCheck::CONTENT_TYPES` and `contentUrl()`
+  (`app/Domains/SpamGuard/Models/SpamCheck.php`) with the new type string so the admin Spam Guard
+  UI can link to it. Extend `SpamGuardAdminController::scanExisting()` with a backfill block for
+  the new table (chunked 200, `whereNotExists` against `spam_checks`) so pre-existing content gets
+  checked too, not just new content. `skipsCheck()` exempts mods/admins — don't "fix" a zero-result
+  test without checking who the test author is first.
+- Give any `is_spam_hidden` (or equivalent) column a `scopeVisible()`/`scopeApproved()` and apply
+  it at **eager-load time in the controller** (`$parent->with(['children' => fn($q) => $q->visible()...])`),
+  not baked into the base relation — that's the existing Post/Comment convention
+  (`PostController::show()` filters via `->comments()->approved()`, not inside `Post::comments()`),
+  so a moderator viewing the parent model elsewhere still sees everything.
+
+## 9b. View counts, ranking and vote integrity
+
+- **Never do `$model->increment('views_count')` unconditionally on every page load** — it both
+  invites trivial refresh-spam and makes any "trending" sort meaningless. Use
+  `App\Services\ContentViews::record(string $type, int $id, Request $request)` (a generic,
+  already-built log table keyed by `viewable_type`/`viewable_id`/`viewer_key`, deduping repeat
+  views from the same user/guest-fingerprint within 30 minutes) and only increment when it
+  returns `true`. `viewer_key` is `"user:{id}"` or `"guest:" + sha256(ip|user-agent)"` — if you
+  add a similar column elsewhere, size it 80 chars, not 64 (`"guest:"` + a 64-char hex digest
+  already overflows 64).
+- **A "hot"/"trending" ranking must be expressed as a single SQL query** (`orderByRaw(...)` or
+  a `selectSub()` correlated subquery + `orderByDesc(...)`), never `->get()->sortByDesc(...)`
+  followed by building pagination by hand — that loads the entire matching table into PHP on
+  every request. If you need a time window (today/week/month), use `selectSub()` against
+  `content_views` or the module's own votes/activity table with a `whereColumn` + `where('created_at', '>=', $since)`,
+  not a PHP-side filter.
+- **Self-vote and low-reputation-downvote guards belong in the controller, not just as a UI
+  affordance** — `abort_if($model->user_id === auth()->id(), 422, '...')` before recording a vote.
+  If you gate downvotes behind reputation, remember the frontend: any JS that blindly does
+  `const d = await res.json(); this.votes = d.votes` will corrupt the displayed count (or crash
+  entirely if the fetch lacks an `Accept: application/json` header) the first time a real user
+  hits a 422. Check `res.ok` and show the error before touching reactive state — test this with
+  an actual blocked vote in a browser, not just a 200-path test.
+
+## 10. Custom Fields
 
 This one already is a clean polymorphic contract — use it as-is, don't reinvent it:
 
@@ -161,6 +252,35 @@ Copy the `customFieldValueMap()` accessor from `Recipe`/`Post` too (keyed array 
 for cheap lookups in Blade). Custom Fields are scoped per content type via `field_for` in the admin
 UI (`Admin\CustomFieldAdminController`) — an admin adds fields for the new module there; no new
 code needed beyond the two relations above.
+
+## 11. Admin-configurable hub layout (sections, tabs, item counts)
+
+A reusable pattern now exists for letting an admin control a hub page's layout without touching
+code — built for `/blog` (`BlogLayoutController` + `admin/blog-layout.blade.php`), and the shape
+to copy for any new module's hub:
+
+- Store a `{module}_sections` (or `{module}_tabs`) array in `SiteSettingsService` (`app/Services/SiteSettingsService.php`),
+  each item `['key' => ..., 'label' => ..., 'enabled' => bool]`. A controller defines the real
+  default list in code (e.g. `BlogController::getDefaultSections()`) — the settings blob only
+  stores overrides, and on load, any default key missing from the saved list gets appended so a
+  newly-added section doesn't silently vanish for sites that saved before it existed.
+- Admin controller: `index()` loads saved-or-default list; `update()` rebuilds the ordered array
+  from the posted `sections[i][key/label/enabled]` fields and re-saves — see
+  `app/Http/Controllers/Admin/BlogLayoutController.php` verbatim.
+- Admin view: one drag-to-reorder, toggle-to-show/hide row per section (native HTML5 drag, no JS
+  library — see `admin/blog-layout.blade.php`'s `<script>` block), hidden inputs rebuilt on submit
+  so order and enabled-state both post. Add the page to `resources/views/admin/shell/menu.blade.php`.
+- The hub controller reads the saved list and renders only the enabled sections, in saved order —
+  don't hardcode the section list in the blade once this exists.
+- **Separate, per-tab settings** (default tab, items-per-page, list-vs-grid display mode) are a
+  different, smaller concern than section visibility — don't force them into the same
+  array-of-sections shape. A few flat keys in the same `SiteSettingsService` blob
+  (`{module}_default_tab`, `{module}_per_page`, `{module}_view_mode`) read directly by the
+  controller's `index()` is enough; building a second generalized "layout config" abstraction for
+  two or three scalar settings is over-engineering.
+- Sidebar widgets for the hub are **not** part of this settings blob at all — they're the existing
+  Widgets admin (§6), scoped to the module's own `{module}_sidebar` position. Link to `/admin/widgets`
+  from the layout page's info panel rather than reimplementing widget assignment here.
 
 ## Also still true, from the main CLAUDE.md (don't skip these just because this file exists)
 

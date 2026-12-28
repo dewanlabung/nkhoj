@@ -290,12 +290,14 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Events
     Route::get('/events',                       [AdminContent::class, 'events']);
+    Route::post('/events/bulk',                 [AdminContent::class, 'bulkEventAction']);
     Route::post('/events/{id}/toggle-published',[AdminContent::class, 'toggleEventPublished']);
     Route::post('/events/{id}/toggle-featured', [AdminContent::class, 'toggleEventFeatured']);
     Route::delete('/events/{id}',               [AdminContent::class, 'deleteEvent']);
 
     // Recipes
     Route::get('/recipes',                       [AdminContent::class, 'recipes']);
+    Route::post('/recipes/bulk',                 [AdminContent::class, 'bulkRecipeAction']);
     Route::post('/recipes/{id}/toggle-published',[AdminContent::class, 'toggleRecipePublished']);
     Route::post('/recipes/{id}/toggle-featured', [AdminContent::class, 'toggleRecipeFeatured']);
     Route::delete('/recipes/{id}',               [AdminContent::class, 'deleteRecipe']);
@@ -346,6 +348,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Questions
     Route::get('/questions',                       [AdminContent::class, 'questions']);
+    Route::post('/questions/bulk',                 [AdminContent::class, 'bulkQuestionAction']);
     Route::post('/questions/{id}/status',          [AdminContent::class, 'updateQuestionStatus']);
     Route::delete('/questions/{id}',               [AdminContent::class, 'deleteQuestion']);
     Route::delete('/answers/{id}',                 [AdminContent::class, 'deleteAnswer']);
@@ -353,7 +356,14 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Polls
     Route::get('/polls',                     [AdminContent::class, 'polls']);
     Route::post('/polls',                    [AdminContent::class, 'storePoll']);
+    Route::post('/polls/bulk',               [AdminContent::class, 'bulkPollAction']);
+    Route::post('/polls/{id}/close',         [AdminContent::class, 'closePollEarly']);
     Route::delete('/polls/{id}',             [AdminContent::class, 'deletePoll']);
+
+    // Stories
+    Route::get('/stories',                   [AdminContent::class, 'stories']);
+    Route::post('/stories/bulk',             [AdminContent::class, 'bulkStoryAction']);
+    Route::delete('/stories/{id}',           [AdminContent::class, 'deleteStory']);
 
     // Ads
     Route::get('/ads',                       [AdminContent::class, 'ads']);
@@ -514,6 +524,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Blog hub section configurator
     Route::get('/blog-layout',  [\App\Http\Controllers\Admin\BlogLayoutController::class, 'index']);
     Route::post('/blog-layout', [\App\Http\Controllers\Admin\BlogLayoutController::class, 'update']);
+    Route::get('/questions-layout',  [\App\Http\Controllers\Admin\QuestionsLayoutController::class, 'index']);
+    Route::post('/questions-layout', [\App\Http\Controllers\Admin\QuestionsLayoutController::class, 'update']);
 
     // Themes
     Route::get('/themes',                    [\App\Http\Controllers\ThemeController::class, 'index']);
@@ -716,21 +728,22 @@ Route::get('/series/{series:slug}', [\App\Http\Controllers\PostSeriesController:
 // Questions (public)
 Route::get('/questions',                          [\App\Http\Controllers\QuestionController::class, 'index']);
 Route::get('/ask-question',                       [\App\Http\Controllers\QuestionController::class, 'create']);
-Route::post('/ask-question',                      [\App\Http\Controllers\QuestionController::class, 'store'])->middleware('auth');
+Route::post('/ask-question',                      [\App\Http\Controllers\QuestionController::class, 'store'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
+Route::get('/questions/similar',                  [\App\Http\Controllers\QuestionController::class, 'similar'])->middleware('throttle:30,1');
 Route::get('/questions/{slug}',                   [\App\Http\Controllers\QuestionController::class, 'show']);
-Route::post('/questions/{id}/answers',            [\App\Http\Controllers\QuestionController::class, 'storeAnswer'])->middleware('auth');
-Route::post('/questions/{id}/best/{answer}',      [\App\Http\Controllers\QuestionController::class, 'markBestAnswer'])->middleware('auth');
-Route::post('/questions/{id}/vote',               [\App\Http\Controllers\QuestionController::class, 'voteQuestion'])->middleware('auth');
-Route::post('/questions/{id}/follow',             [\App\Http\Controllers\QuestionController::class, 'toggleFollow'])->middleware('auth');
-Route::post('/questions/{id}/bookmark',           [\App\Http\Controllers\QuestionController::class, 'toggleBookmark'])->middleware('auth');
-Route::post('/questions/{id}/flag',               [\App\Http\Controllers\QuestionController::class, 'flagQuestion'])->middleware('auth');
-Route::post('/questions/{id}/close',              [\App\Http\Controllers\QuestionController::class, 'closeQuestion'])->middleware('auth');
-Route::post('/questions/{id}/reopen',             [\App\Http\Controllers\QuestionController::class, 'reopenQuestion'])->middleware('auth');
+Route::post('/questions/{id}/answers',            [\App\Http\Controllers\QuestionController::class, 'storeAnswer'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/questions/{id}/best/{answer}',      [\App\Http\Controllers\QuestionController::class, 'markBestAnswer'])->middleware('auth', 'throttle:30,1');
+Route::post('/questions/{id}/vote',               [\App\Http\Controllers\QuestionController::class, 'voteQuestion'])->middleware('auth', 'throttle:60,1');
+Route::post('/questions/{id}/follow',             [\App\Http\Controllers\QuestionController::class, 'toggleFollow'])->middleware('auth', 'throttle:30,1');
+Route::post('/questions/{id}/bookmark',           [\App\Http\Controllers\QuestionController::class, 'toggleBookmark'])->middleware('auth', 'throttle:30,1');
+Route::post('/questions/{id}/flag',               [\App\Http\Controllers\QuestionController::class, 'flagQuestion'])->middleware('auth', 'throttle:15,1');
+Route::post('/questions/{id}/close',              [\App\Http\Controllers\QuestionController::class, 'closeQuestion'])->middleware('auth', 'throttle:30,1');
+Route::post('/questions/{id}/reopen',             [\App\Http\Controllers\QuestionController::class, 'reopenQuestion'])->middleware('auth', 'throttle:30,1');
 Route::get('/questions/{id}/edit',                [\App\Http\Controllers\QuestionController::class, 'edit'])->middleware('auth');
-Route::put('/questions/{id}',                     [\App\Http\Controllers\QuestionController::class, 'update'])->middleware('auth');
-Route::post('/answers/{id}/vote',                 [\App\Http\Controllers\QuestionController::class, 'voteAnswer'])->middleware('auth');
-Route::post('/answers/{id}/comments',             [\App\Http\Controllers\QuestionController::class, 'storeComment'])->middleware('auth');
-Route::put('/answers/{id}',                       [\App\Http\Controllers\QuestionController::class, 'updateAnswer'])->middleware('auth');
+Route::put('/questions/{id}',                     [\App\Http\Controllers\QuestionController::class, 'update'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/answers/{id}/vote',                 [\App\Http\Controllers\QuestionController::class, 'voteAnswer'])->middleware('auth', 'throttle:60,1');
+Route::post('/answers/{id}/comments',             [\App\Http\Controllers\QuestionController::class, 'storeComment'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::put('/answers/{id}',                       [\App\Http\Controllers\QuestionController::class, 'updateAnswer'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
 
 // Social Pages (Facebook-style pages)
 Route::get('/pages',                                [SocialPageController::class, 'index']);
@@ -926,6 +939,8 @@ Route::middleware('auth')->group(function () {
 });
 // Wildcard after static segments so /stories/create and /stories/highlights are not swallowed
 Route::get('/stories/{story}',                              [\App\Http\Controllers\StoryController::class, 'show']);
+// Reactions (works guest + auth, like Post's)
+Route::post('/stories/{storyId}/react',                     [\App\Domains\Blog\Http\Controllers\StoryReactionController::class, 'store'])->middleware('throttle:30,1');
 
 // ─── Trending Topics ──────────────────────────────────────────────────────────
 Route::get('/trending',                                     [\App\Http\Controllers\TrendingController::class, 'index']);

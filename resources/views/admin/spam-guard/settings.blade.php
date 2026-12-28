@@ -90,7 +90,7 @@
         <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-1">What to Check</h2>
         <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">Admins and moderators are never checked.</p>
         <div class="space-y-3 mb-4">
-            @foreach(['check_posts' => 'Posts & Blogs', 'check_comments' => 'Comments', 'check_profiles' => 'Profiles (bio & website)'] as $field => $label)
+            @foreach(['check_posts' => 'Posts & Blogs', 'check_comments' => 'Comments', 'check_profiles' => 'Profiles (bio & website)', 'check_questions' => 'Questions & Answers'] as $field => $label)
             <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
                 <input type="hidden" name="{{ $field }}" value="0">
                 <input type="checkbox" name="{{ $field }}" value="1" {{ $settings[$field] ? 'checked' : '' }} class="rounded">

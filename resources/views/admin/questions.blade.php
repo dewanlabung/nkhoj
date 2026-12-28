@@ -2,7 +2,14 @@
 @section('title', 'Questions')
 
 @section('content')
-<div class="space-y-6">
+<div class="space-y-6" x-data="{
+    selected: [],
+    bulkAction: '',
+    toggleAll(e) {
+        const boxes = document.querySelectorAll('.question-checkbox');
+        this.selected = e.target.checked ? [...boxes].map(b => parseInt(b.value)) : [];
+    }
+}">
 
     {{-- Header --}}
     <div class="flex items-center justify-between">
@@ -33,6 +40,37 @@
         @endforeach
     </div>
 
+    {{-- Bulk action bar --}}
+    <div x-show="selected.length > 0" x-cloak
+         class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3">
+        <span class="text-sm font-semibold text-blue-700 dark:text-blue-400" x-text="`${selected.length} question(s) selected`"></span>
+        <form method="POST" action="/admin/questions/bulk" class="flex flex-wrap items-center gap-2" id="bulk-form">
+            @csrf
+            <template x-for="id in selected" :key="id">
+                <input type="hidden" name="ids[]" :value="id">
+            </template>
+            <select name="action" x-model="bulkAction"
+                    class="text-sm border border-blue-300 dark:border-blue-700 rounded-lg px-3 py-1.5 bg-white dark:bg-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400">
+                <option value="">— choose action —</option>
+                <option value="open">Mark Open</option>
+                <option value="closed">Mark Closed</option>
+                <option value="pending">Mark Pending</option>
+                <option value="delete">Delete</option>
+            </select>
+            <button type="submit"
+                    @click.prevent="
+                        if (!bulkAction) return;
+                        if (bulkAction === 'delete' && !confirm('Delete ' + selected.length + ' question(s) and all their answers, permanently?')) return;
+                        $el.closest('form').submit();
+                    "
+                    class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors">
+                Apply
+            </button>
+            <button type="button" @click="selected = []; document.querySelectorAll('.question-checkbox, #check-all').forEach(b => b.checked = false)"
+                    class="text-sm text-gray-500 hover:text-gray-700 px-2 py-1.5">Clear</button>
+        </form>
+    </div>
+
     {{-- Filters --}}
     <form method="GET" class="flex flex-wrap gap-3 items-center">
         <input type="text" name="q" value="{{ request('q') }}" placeholder="Search questions…"
@@ -48,6 +86,14 @@
         @if(request('q') || request('status'))
         <a href="/admin/questions" class="text-sm text-gray-400 hover:text-gray-600">Clear</a>
         @endif
+        <div class="ml-auto">
+            <select name="per_page" onchange="this.form.submit()"
+                class="text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-lg px-2 py-1.5 focus:outline-none">
+                @foreach([10,20,50,100] as $pp)
+                <option value="{{ $pp }}" {{ request('per_page', 20) == $pp ? 'selected' : '' }}>{{ $pp }} / page</option>
+                @endforeach
+            </select>
+        </div>
     </form>
 
     @if(session('success'))
@@ -60,6 +106,9 @@
             <table class="w-full text-sm">
                 <thead class="bg-gray-50 dark:bg-gray-700/50 text-xs uppercase tracking-wide text-gray-500">
                     <tr>
+                        <th class="px-4 py-3 w-10">
+                            <input type="checkbox" id="check-all" @change="toggleAll($event)" class="rounded border-gray-300">
+                        </th>
                         <th class="px-5 py-3 text-left">Question</th>
                         <th class="px-4 py-3 text-left">Author</th>
                         <th class="px-4 py-3 text-center">Answers</th>
@@ -71,7 +120,10 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     @forelse($questions as $q)
-                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors" :class="selected.includes({{ $q->id }}) ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''">
+                        <td class="px-4 py-4">
+                            <input type="checkbox" class="question-checkbox rounded border-gray-300" value="{{ $q->id }}" x-model="selected">
+                        </td>
                         <td class="px-5 py-4 max-w-xs">
                             <div class="flex items-start gap-2">
                                 @if($q->best_answer_id)
@@ -133,7 +185,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="px-5 py-12 text-center text-gray-400">
+                        <td colspan="8" class="px-5 py-12 text-center text-gray-400">
                             <svg class="w-10 h-10 mx-auto mb-2 text-gray-200 dark:text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                             No questions found.
                         </td>

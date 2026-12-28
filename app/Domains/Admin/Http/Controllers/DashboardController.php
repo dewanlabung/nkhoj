@@ -8,6 +8,7 @@ use App\Models\Core\ContactMessage;
 use App\Models\Core\NewsletterSubscriber;
 use App\Models\Blog\Post;
 use App\Models\Blog\Tag;
+use App\Models\MediaContent\Poll;
 use App\Models\EmailCampaign;
 use App\Models\UserEngagement\User;
 use Illuminate\Http\Request;
@@ -159,11 +160,22 @@ class DashboardController extends BaseAdminController
         $totalUsers    = User::count();
         $newUsersMonth = User::where('created_at', '>=', now()->startOfMonth())->count();
 
+        // ── Polls (admin-only; the public side has no analytics view) ──────
+        $totalPolls  = Poll::count();
+        $activePolls = Poll::where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->count();
+        $closedPolls = $totalPolls - $activePolls;
+        $totalPollVotes = (int) DB::table('poll_options')->sum('votes_count');
+        $topPolls = Poll::withSum('options', 'votes_count')
+            ->with('topic')
+            ->orderByDesc('options_sum_votes_count')
+            ->limit(8)->get();
+
         return view('admin.analytics', compact(
             'chartLabels', 'chartViews', 'chartUsers',
             'topPosts', 'topUsers', 'topCategories', 'topTags',
             'statusBreakdown', 'postFormatBreakdown',
-            'totalViews', 'totalPosts', 'avgViews', 'totalUsers', 'newUsersMonth'
+            'totalViews', 'totalPosts', 'avgViews', 'totalUsers', 'newUsersMonth',
+            'totalPolls', 'activePolls', 'closedPolls', 'totalPollVotes', 'topPolls'
         ));
     }
 }

@@ -3,7 +3,33 @@
 @section('title', $story->user->name . "'s Story — नखोज")
 @section('content')
 <div class="max-w-sm mx-auto relative bg-black rounded-2xl overflow-hidden" style="height: 85vh; max-height: 720px;"
-     x-data="{paused: false, showShare: false}">
+     x-data="{
+        paused: false, showShare: false,
+        reactions: {{ json_encode($reactionCounts) }},
+        active: '{{ $userReaction ?? '' }}',
+        loading: false,
+        emojis: {{ json_encode($reactionTypes->map(fn ($r) => ['key' => $r->key, 'icon' => $r->emoji, 'label' => $r->label_ne ?: $r->label_en]), JSON_UNESCAPED_UNICODE) }},
+        react(key) {
+            if (this.loading) return;
+            this.loading = true;
+            fetch('/stories/{{ $story->id }}/react', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
+                },
+                body: JSON.stringify({ emoji: key })
+            })
+            .then(r => r.json())
+            .then(d => {
+                this.reactions = d.counts;
+                this.active = d.action === 'removed' ? '' : key;
+                this.loading = false;
+            })
+            .catch(() => this.loading = false);
+        },
+        count(key) { return this.reactions[key] || 0; }
+     }">
 
     @if($story->media_url && $story->media_type === 'video')
     <video src="{{ $story->media_url }}" class="w-full h-full object-cover" autoplay playsinline loop
@@ -12,7 +38,7 @@
     <img src="{{ $story->media_url }}" alt="" class="w-full h-full object-cover">
     @else
     <div class="w-full h-full bg-gradient-to-br from-brand-500 to-indigo-700 flex items-center justify-center p-6">
-        <p class="text-white text-lg font-bold font-nepali text-center leading-snug">{{ $story->caption }}</p>
+        <p class="text-white text-lg font-bold font-nepali text-center leading-snug [&_a]:underline">{!! \App\Services\Hashtags::linkify($story->caption) !!}</p>
     </div>
     @endif
 
@@ -61,15 +87,62 @@
                 </button>
             </div>
         </div>
+        @auth
+        @if(auth()->id() !== $story->user_id)
+        <div class="relative" x-data="{ open: false, done: false, reason: '', sending: false }">
+            <button @click="open = !open" title="Report this story" class="text-white/70 hover:text-red-400 text-xl">🚩</button>
+            <div x-show="open" x-cloak @click.outside="open = false"
+                class="absolute right-0 top-8 bg-gray-900 border border-gray-700 rounded-xl shadow-xl p-4 w-60 z-10">
+                <template x-if="done">
+                    <p class="text-sm text-green-400 text-center py-2">✓ Report submitted. Thank you.</p>
+                </template>
+                <template x-if="!done">
+                    <div>
+                        <p class="text-xs font-semibold text-white mb-2">Why are you reporting this story?</p>
+                        <select x-model="reason" class="w-full text-xs border border-gray-700 rounded-lg px-2 py-1.5 mb-3 bg-gray-800 text-gray-200">
+                            <option value="">Select a reason…</option>
+                            <option value="spam">Spam or misleading</option>
+                            <option value="misinformation">Misinformation</option>
+                            <option value="hate_speech">Hate speech / harassment</option>
+                            <option value="violence">Violence / dangerous content</option>
+                            <option value="copyright">Copyright violation</option>
+                            <option value="other">Other</option>
+                        </select>
+                        <button :disabled="!reason || sending" @click="
+                            sending = true;
+                            fetch('/report', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }, body: JSON.stringify({ type: 'story', id: {{ $story->id }}, reason }) })
+                            .then(r => r.json()).then(() => { done = true; sending = false; }).catch(() => { sending = false; });
+                        "
+                        class="w-full text-xs bg-red-600 text-white rounded-lg py-1.5 font-semibold disabled:opacity-50 hover:bg-red-700 transition-colors">
+                            Submit Report
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </div>
+        @endif
+        @endauth
         <a href="/stories" class="text-white/70 hover:text-white text-xl">✕</a>
     </div>
 
-    {{-- Caption --}}
-    @if($story->caption)
-    <div class="absolute bottom-0 left-0 right-0 p-5 bg-gradient-to-t from-black/80 to-transparent">
-        <p class="text-white text-sm">{{ $story->caption }}</p>
+    {{-- Caption + reactions --}}
+    <div class="absolute bottom-0 left-0 right-0 p-5 pt-10 bg-gradient-to-t from-black/80 to-transparent">
+        @if($story->caption)
+        <p class="text-white text-sm mb-3 break-words [&_a]:text-brand-200 [&_a:hover]:text-white">{!! \App\Services\Hashtags::linkify($story->caption) !!}</p>
+        @endif
+        <div class="flex items-center gap-1.5 overflow-x-auto">
+            <template x-for="e in emojis" :key="e.key">
+                <button
+                    @click="react(e.key)"
+                    :disabled="loading"
+                    :class="active === e.key ? 'bg-white/90 text-gray-900' : 'bg-white/10 text-white hover:bg-white/20'"
+                    class="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all duration-150 disabled:opacity-50 flex-shrink-0">
+                    <span x-text="e.icon" class="leading-none"></span>
+                    <span x-show="count(e.key) > 0" x-text="count(e.key)" class="font-bold"></span>
+                </button>
+            </template>
+        </div>
     </div>
-    @endif
 
     @if($story->media_type === 'video')
     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">

@@ -9,9 +9,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SpamCheck extends Model
 {
     public const CONTENT_TYPES = [
-        'post'    => 'Post',
-        'comment' => 'Comment',
-        'profile' => 'Profile',
+        'post'     => 'Post',
+        'comment'  => 'Comment',
+        'profile'  => 'Profile',
+        'question' => 'Question',
+        'answer'   => 'Answer',
     ];
 
     public const VERDICTS = [
@@ -84,6 +86,16 @@ class SpamCheck extends Model
         if ($this->content_type === 'comment' && $this->checkable_id) {
             $comment = \App\Domains\Blog\Models\Comment::find($this->checkable_id);
             return $comment && $comment->post ? "/posts/{$comment->post->slug}#comments" : null;
+        }
+
+        if ($this->content_type === 'question' && $this->checkable_id) {
+            $question = \App\Domains\QnA\Models\Question::find($this->checkable_id);
+            return $question ? "/questions/{$question->slug}" : null;
+        }
+
+        if ($this->content_type === 'answer' && $this->checkable_id) {
+            $answer = \App\Domains\QnA\Models\Answer::find($this->checkable_id);
+            return $answer && $answer->question ? "/questions/{$answer->question->slug}#answer-{$answer->id}" : null;
         }
 
         return null;

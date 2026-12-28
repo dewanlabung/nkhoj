@@ -46,13 +46,25 @@
 
         {{-- Tabs --}}
         <div class="flex gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl overflow-x-auto">
-            @foreach(['new' => 'Newest', 'top' => 'Top', 'trending' => 'Trending', 'hot' => 'Hot 🔥', 'must-read' => 'Must Read', 'unanswered' => 'Unanswered'] as $key => $label)
-            <a href="?tab={{ $key }}{{ $search ? '&q='.urlencode($search) : '' }}{{ request('category') ? '&category='.request('category') : '' }}{{ request('tag') ? '&tag='.request('tag') : '' }}"
-                class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg whitespace-nowrap transition-colors {{ $tab === $key ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700' }}">
+            @foreach($tabs as $t)
+            <a href="?tab={{ $t['key'] }}{{ $search ? '&q='.urlencode($search) : '' }}{{ request('category') ? '&category='.request('category') : '' }}{{ request('tag') ? '&tag='.request('tag') : '' }}"
+                class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg whitespace-nowrap transition-colors {{ $tab === $t['key'] ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700' }}">
+                {{ $t['label'] }}
+            </a>
+            @endforeach
+        </div>
+
+        {{-- Time window, only meaningful for Top/Trending --}}
+        @if(in_array($tab, ['top', 'trending']))
+        <div class="flex gap-1 text-xs">
+            @foreach(['today' => 'Today', 'week' => 'This week', 'month' => 'This month', 'all' => 'All time'] as $key => $label)
+            <a href="?tab={{ $tab }}&window={{ $key }}{{ $search ? '&q='.urlencode($search) : '' }}{{ request('category') ? '&category='.request('category') : '' }}{{ request('tag') ? '&tag='.request('tag') : '' }}"
+                class="px-2.5 py-1 rounded-full font-medium transition-colors {{ $window === $key ? 'bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-200' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 hover:text-gray-700' }}">
                 {{ $label }}
             </a>
             @endforeach
         </div>
+        @endif
 
         {{-- Active tag filter banner --}}
         @if(request('tag'))
@@ -139,6 +151,9 @@
             @if($search)
             <p class="text-gray-500 dark:text-gray-400 font-medium">No results for "{{ $search }}"</p>
             <p class="text-sm text-gray-400 mt-1">Try a different search term or ask a new question.</p>
+            @elseif($tab === 'following')
+            <p class="text-gray-500 dark:text-gray-400 font-medium">No questions from topics you follow yet</p>
+            <p class="text-sm text-gray-400 mt-1"><a href="/topics" class="text-brand-500 hover:underline">Follow some Topics</a> to see their questions here.</p>
             @else
             <p class="text-gray-500 dark:text-gray-400 font-medium">No questions yet</p>
             <p class="text-sm text-gray-400 mt-1">Be the first to ask a question!</p>

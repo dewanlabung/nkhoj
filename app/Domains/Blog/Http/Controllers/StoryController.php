@@ -5,6 +5,7 @@ namespace App\Domains\Blog\Http\Controllers;
 use App\Http\Controllers\Controller;
 
 use App\Domains\Blog\Models\Post;
+use App\Domains\Blog\Models\ReactionType;
 use App\Models\MediaContent\Story;
 use App\Models\MediaContent\StoryHighlight;
 use App\Traits\SavesOptimizedThumbnail;
@@ -80,7 +81,8 @@ class StoryController extends Controller
 
     public function show(Story $story)
     {
-        abort_if($story->isExpired(), 404);
+        // Expired is fine if it's been saved to a Highlight — those outlive the 24h window.
+        abort_if($story->isExpired() && !$story->highlights()->exists(), 404);
 
         if ($story->post_id) {
             $story->load('post');
@@ -89,7 +91,13 @@ class StoryController extends Controller
             }
         }
 
-        return view('stories.show', compact('story'));
+        $reactionCounts = $story->reactionCounts();
+        $reactionTypes  = ReactionType::options();
+        $userReaction   = auth()->check()
+            ? $story->reactions()->where('user_id', auth()->id())->value('emoji')
+            : null;
+
+        return view('stories.show', compact('story', 'reactionCounts', 'reactionTypes', 'userReaction'));
     }
 
     public function destroy(Story $story)
@@ -143,7 +151,9 @@ class StoryController extends Controller
 
     public function highlightsIndex()
     {
-        $highlights = StoryHighlight::with(['stories' => fn($q) => $q->active()])
+        // A highlight's saved stories are meant to outlive the 24h window, so don't
+        // filter them by active() here — only the "pick a story to add" list below is.
+        $highlights = StoryHighlight::with('stories')
             ->where('user_id', auth()->id())
             ->latest()
             ->get();
