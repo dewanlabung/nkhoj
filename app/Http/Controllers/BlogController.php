@@ -52,9 +52,9 @@ class BlogController extends Controller
         // same reasoning as the homepage's hero strip/editor's pick.
         [$topStories, $picks] = Cache::remember($cacheKey, 300, fn () => [
             $base()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
-                ->orderByDesc('is_featured')->orderByDesc('view_count')->limit(3)->get(),
+                ->orderByDesc('is_featured')->orderByDesc('view_count')->limit(5)->get(),
             $base()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
-                ->orderByDesc('view_count')->offset(3)->limit(5)->get(),
+                ->orderByDesc('view_count')->offset(5)->limit(5)->get(),
         ]);
 
         // Not cached — safe to personalize per viewer.
