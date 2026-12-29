@@ -4,7 +4,7 @@
     @php app(\App\Services\Badges\BadgeService::class)->preload($posts->pluck('author_id')); @endphp
     @forelse($posts as $post)
     @if($postsLayout === 'grid')
-    <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+    <article class="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
         <a href="/posts/{{ $post->slug }}" class="group block">
             <div class="relative" style="aspect-ratio:16/9; overflow:hidden;">
                 @if($post->thumbnail_url)
@@ -29,6 +29,9 @@
                 </div>
             </div>
         </a>
+        <div class="absolute top-1.5 right-1.5">
+            <x-post-menu :post="$post" :light="true" />
+        </div>
     </article>
     @else
     <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
@@ -48,6 +51,7 @@
                 <p class="text-xs text-gray-500">{{ $post->published_at->diffForHumans() }}@if($post->category) · <a href="/topics/{{ $post->category->slug }}" class="font-nepali">{{ $post->category->name_ne ?? $post->category->name_en }}</a>@endif
                 @if(!empty($followedTags) && ($_from = $post->tags->first(fn ($t) => in_array($t->id, $followedTags)))) · <a href="/hashtags/{{ $_from->slug }}" class="text-brand-600 font-semibold">#{{ $_from->name }}</a>@endif</p>
             </div>
+            <x-post-menu :post="$post" class="ml-auto" />
         </div>
         <a href="/posts/{{ $post->slug }}" class="block">
             <div class="px-4 pb-3">
