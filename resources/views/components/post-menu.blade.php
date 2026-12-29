@@ -1,9 +1,9 @@
 {{--
   Shared "..." action menu, reused across post format modules (Post, Recipe,
-  Question so far — Event is NOT wired in yet, see note below). Owner branch:
-  Edit/Edit privacy/Copy link/Move to trash or Delete. Everyone else: Save/
-  Copy link/Report (owner can Save too). Per $type, only options the backend
-  actually supports are shown — nothing here is a UI-only stub:
+  Question, Event). Owner branch: Edit/Edit privacy/Copy link/Move to trash
+  or Delete. Everyone else: Save/Copy link/Report (owner can Save too). Per
+  $type, only options the backend actually supports are shown — nothing here
+  is a UI-only stub:
     - post:     full set. Soft-deleted (Post uses SoftDeletes) -> "Move to
                 trash". Has an audience column -> "Edit privacy" shown.
     - recipe:   Edit/Delete/Save/Copy link/Report. No audience column, so no
@@ -13,6 +13,10 @@
                 already had a bookmarks() relation on the same polymorphic
                 table; BookmarkService/ContentReportController's type maps
                 were extended with 'recipe' alongside this component).
+    - event:    Edit/Delete/Save/Copy link/Report. Same shape as recipe (no
+                audience column, hard delete, shared bookmarks/reports table
+                — EventController gained edit/update/destroy and Event
+                gained a bookmarks() relation alongside this component).
     - question: Edit/Save/Copy link/Report, but NO Delete — QuestionController
                 has no author-facing delete route (only admin can act via a
                 separate "close question" flow), so Delete is left out rather
@@ -20,34 +24,40 @@
                 endpoints (/questions/{id}/bookmark, /questions/{id}/flag)
                 instead of the generic ones, since those already exist with
                 their own response shape and (for flag) their own reason set
-                — not worth forcing through a different contract.
-  Event posts have no owner-facing edit/delete/save/report endpoints at all
-  yet, so this component is not used for them.
+                — not worth forcing through a different contract. On the
+                question's own show page (not its index cards), pass
+                $following (bool) and $canClose (bool, already resolved by
+                the caller from the admin/editor role check) to also fold in
+                Follow/Unfollow and an admin-only Close, consolidating what
+                used to be a separate scattered action row on that page.
   $light - true on a photo/gradient card background (white icon + dark menu).
 --}}
-@props(['post', 'type' => 'post', 'light' => false])
+@props(['post', 'type' => 'post', 'light' => false, 'following' => null, 'canClose' => false])
 @php
-$_ownerColumn = in_array($type, ['recipe', 'question']) ? 'user_id' : 'author_id';
+$_ownerColumn = in_array($type, ['recipe', 'question', 'event']) ? 'user_id' : 'author_id';
 $_isOwner = auth()->check() && auth()->id() === $post->{$_ownerColumn};
 
 $_editUrl = match ($type) {
     'recipe'   => "/recipe/{$post->id}/edit",
     'question' => "/questions/{$post->id}/edit",
+    'event'    => "/events/{$post->id}/edit",
     default    => "/posts/{$post->id}/edit",
 };
 $_showUrl = match ($type) {
     'recipe'   => url('/recipe/' . $post->slug),
     'question' => url('/questions/' . $post->slug),
+    'event'    => url('/events/' . $post->slug),
     default    => url('/posts/' . $post->slug),
 };
 $_deleteUrl = match ($type) {
     'recipe'   => "/recipe/{$post->id}",
+    'event'    => "/events/{$post->id}",
     'question' => null,
     default    => "/posts/{$post->id}",
 };
 $_deleteIsSoft = $type === 'post';
 $_hasPrivacy = $type === 'post';
-$_label = match ($type) { 'recipe' => 'recipe', 'question' => 'question', default => 'post' };
+$_label = match ($type) { 'recipe' => 'recipe', 'question' => 'question', 'event' => 'event', default => 'post' };
 
 $_bookmarkableType = $type === 'post' ? \App\Models\Blog\Post::class : get_class($post);
 $_isSaved = auth()->check() && auth()->user()->bookmarks()
@@ -57,12 +67,25 @@ $_isSaved = auth()->check() && auth()->user()->bookmarks()
 $_reportReasons = $type === 'question'
     ? ['spam' => 'Spam', 'off-topic' => 'Off-topic', 'duplicate' => 'Duplicate', 'inappropriate' => 'Inappropriate']
     : ['spam' => 'Spam', 'misinformation' => 'Misinformation', 'hate_speech' => 'Hate speech', 'violence' => 'Violence', 'copyright' => 'Copyright', 'other' => 'Other'];
+
+$_showFollow = $type === 'question' && $following !== null && auth()->check();
+$_showClose  = $type === 'question' && $canClose;
 @endphp
 <div {{ $attributes->class(['relative']) }} x-data="{
     open: false,
     saved: {{ $_isSaved ? 'true' : 'false' }},
     reporting: false,
     settingPrivacy: false,
+    @if($type === 'question')
+    following: {{ $following ? 'true' : 'false' }},
+    closing: false,
+    toggleFollow() {
+        fetch('/questions/{{ $post->id }}/follow', {
+            method: 'POST',
+            headers: {'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content}
+        }).then(r => r.json()).then(d => { this.following = d.following; });
+    },
+    @endif
     toggleSave() {
         @if($type === 'question')
         fetch('/questions/{{ $post->id }}/bookmark', {
@@ -96,7 +119,7 @@ $_reportReasons = $type === 'question'
         }).then(r => r.json()).then(d => { alert(d.message); this.reporting = false; this.open = false; });
         @endif
     }
-}" @click.outside="open = false; reporting = false; settingPrivacy = false">
+}" @click.outside="open = false; reporting = false; settingPrivacy = false; @if($type === 'question')closing = false;@endif"
     <button @click="open = !open" type="button"
         class="w-8 h-8 flex items-center justify-center rounded-full transition-colors {{ $light ? 'text-white hover:bg-white/20' : 'text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-300' }}"
         aria-label="More options">
@@ -106,7 +129,7 @@ $_reportReasons = $type === 'question'
     <div x-show="open" x-cloak @click.stop
          class="absolute right-0 mt-1 w-56 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700 py-1.5 z-20">
 
-        <div x-show="!reporting && !settingPrivacy">
+        <div x-show="!reporting && !settingPrivacy{{ $type === 'question' ? ' && !closing' : '' }}">
             @if($_isOwner)
             <a href="{{ $_editUrl }}" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
                 ✏️ Edit
@@ -122,9 +145,19 @@ $_reportReasons = $type === 'question'
                 <span x-text="saved ? '🔖 Saved' : '🔖 Save {{ $_label }}'"></span>
             </button>
             @endauth
+            @if($_showFollow)
+            <button @click="toggleFollow()" type="button" class="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
+                <span x-text="following ? '🔕 Unfollow' : '🔔 Follow'"></span>
+            </button>
+            @endif
             <button @click="copyLink()" type="button" class="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
                 🔗 Copy link
             </button>
+            @if($_showClose)
+            <button @click="closing = true" type="button" class="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
+                ⛔ Close question
+            </button>
+            @endif
             @if($_isOwner && $_deleteUrl)
             <form method="POST" action="{{ $_deleteUrl }}" onsubmit="return confirm('{{ $_deleteIsSoft ? 'Move this post to trash? This cannot be undone from here.' : "Delete this {$_label}? This permanently removes it." }}');">
                 @csrf @method('DELETE')
@@ -165,5 +198,20 @@ $_reportReasons = $type === 'question'
             @endforeach
             <button @click="reporting = false" type="button" class="w-full text-left px-2 py-1.5 text-xs text-gray-400 hover:text-gray-600 mt-1">← Back</button>
         </div>
+
+        @if($_showClose)
+        <div x-show="closing" x-cloak class="px-3 py-2">
+            <p class="text-xs font-semibold text-gray-500 mb-2 px-1">Close this question</p>
+            <form method="POST" action="/questions/{{ $post->id }}/close" class="space-y-2">
+                @csrf
+                <input type="text" name="reason" placeholder="Reason (e.g. off-topic, duplicate)" required
+                       class="w-full text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-400">
+                <input type="number" name="duplicate_of" placeholder="Duplicate of question ID (optional)"
+                       class="w-full text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-400">
+                <button type="submit" class="w-full px-3 py-1.5 bg-gray-700 text-white text-xs font-semibold rounded-lg hover:bg-gray-800">Close Question</button>
+            </form>
+            <button @click="closing = false" type="button" class="w-full text-left px-2 py-1.5 text-xs text-gray-400 hover:text-gray-600 mt-1">← Back</button>
+        </div>
+        @endif
     </div>
 </div>

@@ -129,11 +129,16 @@
                 <div class="flex-1 min-w-0">
                     <div class="flex items-start justify-between gap-2">
                         <h3 class="font-bold text-gray-900 dark:text-white text-sm group-hover:text-indigo-500 transition-colors line-clamp-2">{{ $event->title }}</h3>
-                        @if($event->is_free)
-                            <span class="flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-bold bg-green-50 text-green-600">Free</span>
-                        @else
-                            <span class="flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-600">Rs {{ number_format($event->ticket_price, 0) }}</span>
-                        @endif
+                        <div class="flex items-center gap-1 flex-shrink-0">
+                            @if($event->is_free)
+                                <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-green-50 text-green-600">Free</span>
+                            @else
+                                <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-600">Rs {{ number_format($event->ticket_price, 0) }}</span>
+                            @endif
+                            <span @click.stop.prevent>
+                                <x-post-menu :post="$event" type="event" />
+                            </span>
+                        </div>
                     </div>
                     <div class="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                         <span class="flex items-center gap-1">

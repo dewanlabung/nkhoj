@@ -252,15 +252,10 @@ class QuestionController extends Controller
                 ->pluck('vote', 'answer_id')->toArray();
         }
 
-        // Follow / bookmark / flag state
+        // Follow state (bookmark/flag state is now resolved by <x-post-menu> itself)
         $isFollowing = $userId && DB::table('question_follows')
             ->where('question_id', $question->id)->where('user_id', $userId)->exists();
-        $isBookmarked = $userId && DB::table('bookmarks')
-            ->where('bookmarkable_type', Question::class)
-            ->where('bookmarkable_id', $question->id)
-            ->where('user_id', $userId)->exists();
-        $hasFlagged = $userId && DB::table('question_flags')
-            ->where('question_id', $question->id)->where('user_id', $userId)->exists();
+        $canClose = $userId && in_array(auth()->user()->role ?? null, ['admin', 'editor']) && $question->status !== 'closed';
 
         $customFields = CustomFieldValues::forDisplay($question, 'question');
 
@@ -269,7 +264,7 @@ class QuestionController extends Controller
 
         return view('questions.show', array_merge(
             compact('question', 'relatedQuestions', 'userQuestionVote', 'userAnswerVotes',
-                    'isFollowing', 'isBookmarked', 'hasFlagged', 'customFields', 'sidebarWidgets', 'widgetData'),
+                    'isFollowing', 'canClose', 'customFields', 'sidebarWidgets', 'widgetData'),
             $this->sidebarData()
         ));
     }

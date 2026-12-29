@@ -100,10 +100,13 @@
 
                 {{-- Content --}}
                 <div class="flex-1 min-w-0">
-                    <a href="/questions/{{ $q->slug }}"
-                        class="text-base font-semibold text-gray-900 dark:text-white hover:text-brand-600 dark:hover:text-brand-400 leading-snug block mb-2">
-                        {{ $q->title }}
-                    </a>
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <a href="/questions/{{ $q->slug }}"
+                            class="text-base font-semibold text-gray-900 dark:text-white hover:text-brand-600 dark:hover:text-brand-400 leading-snug min-w-0">
+                            {{ $q->title }}
+                        </a>
+                        <x-post-menu :post="$q" type="question" class="flex-shrink-0" />
+                    </div>
                     @if($q->content)
                     <p class="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 mb-3">{{ strip_tags($q->content) }}</p>
                     @endif
@@ -141,7 +144,6 @@
                             @endif
                             · {{ $q->created_at->diffForHumans() }}
                         </span>
-                        <x-post-menu :post="$q" type="question" />
                     </div>
                 </div>
             </div>
