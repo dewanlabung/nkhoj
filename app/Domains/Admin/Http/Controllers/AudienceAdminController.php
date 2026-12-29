@@ -14,11 +14,13 @@ class AudienceAdminController extends BaseAdminController
     private const COLUMNS = [
         'post' => 'audience',
         'user' => 'email_visibility',
+        'user-last-seen' => 'last_seen_visibility',
     ];
 
     private const MODELS = [
         'post' => Post::class,
         'user' => User::class,
+        'user-last-seen' => User::class,
     ];
 
     public function update(Request $request, string $type, int $id)

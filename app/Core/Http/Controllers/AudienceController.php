@@ -23,11 +23,13 @@ class AudienceController extends Controller
     private const COLUMNS = [
         'post' => 'audience',
         'user' => 'email_visibility', // the signed-in user's own profile
+        'user-last-seen' => 'last_seen_visibility',
     ];
 
     private const MODELS = [
         'post' => Post::class,
         'user' => User::class,
+        'user-last-seen' => User::class,
     ];
 
     public function update(Request $request, string $type, int $id)
@@ -39,7 +41,7 @@ class AudienceController extends Controller
         ]);
 
         $model = self::MODELS[$type]::findOrFail($id);
-        $ownerId = $type === 'user' ? $model->id : $model->author_id;
+        $ownerId = $model instanceof User ? $model->id : $model->author_id;
 
         abort_unless($ownerId === auth()->id(), 403);
 

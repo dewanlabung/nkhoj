@@ -35,6 +35,7 @@ class User extends Authenticatable
         'is_read_only',
         'behaviour_score',
         'last_seen_at',
+        'last_seen_visibility',
         'email_verified_at',
         'ai_credits_used',
         'ai_credits_reset_at',
@@ -175,6 +176,11 @@ class User extends Authenticatable
     public function canEmailBeViewedBy(?User $viewer): bool
     {
         return \App\Core\Services\AudienceVisibility::canView($this->email_visibility, $this->id, $viewer);
+    }
+
+    public function canLastSeenBeViewedBy(?User $viewer): bool
+    {
+        return \App\Core\Services\AudienceVisibility::canView($this->last_seen_visibility, $this->id, $viewer);
     }
 
     public function comments()
