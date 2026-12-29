@@ -141,6 +141,7 @@
                             @endif
                             · {{ $q->created_at->diffForHumans() }}
                         </span>
+                        <x-post-menu :post="$q" type="question" />
                     </div>
                 </div>
             </div>

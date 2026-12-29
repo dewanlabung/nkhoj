@@ -122,6 +122,9 @@
                     @if($recipe->cuisine_type)
                     <div class="absolute top-2 right-2 bg-black/50 text-white text-xs font-medium px-2 py-0.5 rounded-full backdrop-blur-sm">{{ $recipe->cuisine_type }}</div>
                     @endif
+                    <div class="absolute bottom-2 right-2 bg-black/30 hover:bg-black/50 rounded-full backdrop-blur-sm" @click.stop.prevent>
+                        <x-post-menu :post="$recipe" type="recipe" :light="true" />
+                    </div>
                 </div>
                 <div class="p-3">
                     <h3 class="font-bold text-gray-900 dark:text-white text-sm line-clamp-2 mb-1 group-hover:text-orange-500 transition-colors">{{ $recipe->title }}</h3>
