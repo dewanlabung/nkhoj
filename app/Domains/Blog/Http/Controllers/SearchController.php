@@ -28,6 +28,7 @@ class SearchController extends Controller
         }
 
         $results = null;
+        $searchLogId = null;
         $counts  = [
             'all'      => 0,
             'posts'    => 0,
