@@ -45,7 +45,7 @@ class BookmarkController extends Controller
     public function toggle(Request $request)
     {
         $request->validate([
-            'type' => 'required|in:post,page',
+            'type' => 'required|in:post,page,recipe',
             'id'   => 'required|integer',
         ]);
 

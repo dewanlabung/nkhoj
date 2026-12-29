@@ -2,6 +2,7 @@
 
 namespace App\Domains\Blog\Services;
 
+use App\Domains\Recipes\Models\Recipe;
 use App\Models\Blog\Bookmark;
 use App\Models\Blog\BookmarkCollection;
 use App\Models\Blog\Post;
@@ -11,8 +12,9 @@ use Illuminate\Database\Eloquent\Model;
 class BookmarkService
 {
     private array $typeMap = [
-        'post' => Post::class,
-        'page' => SocialPage::class,
+        'post'   => Post::class,
+        'page'   => SocialPage::class,
+        'recipe' => Recipe::class,
     ];
 
     public function getTypeMap(): array
