@@ -20,7 +20,7 @@ class PollController extends Controller
         }
 
         $data = $request->validate([
-            'option_id' => 'required|integer|exists:poll_options,id',
+            'option_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('poll_options', 'id')->where('poll_id', $poll->id)],
         ]);
 
         $sessionKey = $request->session()->getId();
@@ -29,7 +29,11 @@ class PollController extends Controller
         // Check already voted
         $existing = PollVote::where('poll_id', $pollId)
             ->where(function ($q) use ($userId, $sessionKey) {
-                $q->where('user_id', $userId)->orWhere('session_key', $sessionKey);
+                $q->where('session_key', $sessionKey);
+                // A visitor has no user id; matching on "no user" would count every other visitor's vote.
+                if ($userId) {
+                    $q->orWhere('user_id', $userId);
+                }
             })->exists();
 
         if ($existing) {
