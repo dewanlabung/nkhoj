@@ -21,6 +21,8 @@ class PostController extends Controller
     {
         $post = Post::with(['author', 'category', 'tags', 'series'])->published()->where('slug', $slug)->firstOrFail();
 
+        abort_unless($post->isVisibleTo(auth()->user()), 404);
+
         // Recipes moved to their own module; an old post-backed recipe now lives at /recipe/{slug}.
         if ($post->post_format === 'recipe' && \App\Domains\Recipes\Models\Recipe::where('slug', $slug)->where('is_published', true)->exists()) {
             return redirect("/recipe/{$slug}", 301);

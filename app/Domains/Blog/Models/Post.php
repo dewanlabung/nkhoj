@@ -21,7 +21,7 @@ class Post extends Model
 
     protected $fillable = [
         'uuid', 'author_id', 'category_id', 'slug',
-        'title', 'excerpt', 'body', 'status',
+        'title', 'excerpt', 'body', 'status', 'audience',
         'is_featured', 'is_pro', 'view_count', 'published_at',
         'seo_title', 'seo_desc', 'thumbnail_url',
         'scheduled_at', 'post_format',
@@ -92,6 +92,44 @@ class Post extends Model
                      ->where('is_spam_hidden', false)
                      ->whereNotNull('published_at')
                      ->where('published_at', '<=', now());
+    }
+
+    /**
+     * Social audience filter (public/friends/only_me), as a single SQL query — safe to chain
+     * into any feed/listing query. Separate from the unrelated "visibility" (public/members/
+     * private) field DashboardController::update() already validates for a membership-gating
+     * concept that doesn't have a column yet; this one is "audience".
+     */
+    public function scopeVisibleTo($query, ?\App\Models\UserEngagement\User $viewer)
+    {
+        $viewerId = $viewer?->id;
+
+        return $query->where(function ($q) use ($viewerId) {
+            $q->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_);
+
+            if ($viewerId) {
+                $q->orWhere('author_id', $viewerId)
+                  ->orWhere(function ($q2) use ($viewerId) {
+                      $q2->where('audience', \App\Core\Services\AudienceVisibility::FRIENDS)
+                         ->whereExists(function ($sub) use ($viewerId) {
+                             $sub->selectRaw(1)->from('followers as f1')
+                                 ->whereColumn('f1.follower_id', 'posts.author_id')
+                                 ->where('f1.following_id', $viewerId);
+                         })
+                         ->whereExists(function ($sub) use ($viewerId) {
+                             $sub->selectRaw(1)->from('followers as f2')
+                                 ->where('f2.follower_id', $viewerId)
+                                 ->whereColumn('f2.following_id', 'posts.author_id');
+                         });
+                  });
+            }
+        });
+    }
+
+    /** Single-row check for a show()-style controller action; use scopeVisibleTo for lists. */
+    public function isVisibleTo(?\App\Models\UserEngagement\User $viewer): bool
+    {
+        return \App\Core\Services\AudienceVisibility::canView($this->audience, $this->author_id, $viewer);
     }
 
     /** For post lists: every column except the (large) article body. */
