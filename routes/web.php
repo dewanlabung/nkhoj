@@ -162,7 +162,7 @@ Route::post('/react/{postId}', [\App\Http\Controllers\ReactionController::class,
 // Audience/privacy — one shared endpoint for "who can see this" across content types (post, user's own email)
 Route::patch('/privacy/{type}/{id}', [\App\Core\Http\Controllers\AudienceController::class, 'update'])
     ->middleware('auth', 'throttle:30,1')
-    ->whereIn('type', ['post', 'user'])
+    ->whereIn('type', ['post', 'user', 'user-last-seen'])
     ->whereNumber('id');
 
 // Bookmarks + following feed (auth only)
@@ -357,7 +357,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Privacy/audience override — same shared type=>column map as the user-facing endpoint
     Route::patch('/privacy/{type}/{id}', [\App\Domains\Admin\Http\Controllers\AudienceAdminController::class, 'update'])
-        ->whereIn('type', ['post', 'user'])
+        ->whereIn('type', ['post', 'user', 'user-last-seen'])
         ->whereNumber('id');
 
     // Custom Fields (Customization)
