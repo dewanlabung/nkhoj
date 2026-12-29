@@ -18,7 +18,7 @@ $_isSaved = auth()->check() && auth()->user()->bookmarks()
     ->where('bookmarkable_type', \App\Models\Blog\Post::class)
     ->where('bookmarkable_id', $post->id)->exists();
 @endphp
-<div class="relative" x-data="{
+<div {{ $attributes->class(['relative']) }} x-data="{
     open: false,
     saved: {{ $_isSaved ? 'true' : 'false' }},
     reporting: false,
