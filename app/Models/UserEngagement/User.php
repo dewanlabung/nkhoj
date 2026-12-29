@@ -20,6 +20,7 @@ class User extends Authenticatable
         'name',
         'username',
         'email',
+        'email_visibility',
         'password',
         'avatar_url',
         'cover_url',
@@ -147,6 +148,33 @@ class User extends Authenticatable
     public function following()
     {
         return $this->belongsToMany(User::class, 'followers', 'follower_id', 'following_id');
+    }
+
+    /** True if this user and $otherUserId follow each other (not just one-directional). */
+    public function isMutualFollowOf(int $otherUserId): bool
+    {
+        if ($this->id === $otherUserId) {
+            return true;
+        }
+
+        $thisFollowsOther = \DB::table('followers')
+            ->where('follower_id', $this->id)
+            ->where('following_id', $otherUserId)
+            ->exists();
+
+        if (!$thisFollowsOther) {
+            return false;
+        }
+
+        return \DB::table('followers')
+            ->where('follower_id', $otherUserId)
+            ->where('following_id', $this->id)
+            ->exists();
+    }
+
+    public function canEmailBeViewedBy(?User $viewer): bool
+    {
+        return \App\Core\Services\AudienceVisibility::canView($this->email_visibility, $this->id, $viewer);
     }
 
     public function comments()

@@ -49,7 +49,8 @@ class TopicController extends Controller
         $ids = $topic->children->pluck('id')->push($topic->id);
         $sort = $request->query('sort') === 'top' ? 'top' : 'latest';
         $format = $request->query('type');
-        $base = fn () => Post::published()->whereIn('category_id', $ids);
+        // Not cached — safe to personalize per viewer; $members stays consistent with $posts.
+        $base = fn () => Post::published()->visibleTo(auth()->user())->whereIn('category_id', $ids);
 
         $posts = $base()->with(['author', 'category'])
             ->when($format, fn ($q) => $q->where('post_format', $format))

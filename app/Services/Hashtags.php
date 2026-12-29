@@ -128,6 +128,7 @@ class Hashtags
         $muted = $this->mutedIds($userId);
 
         return Post::with(['author', 'category', 'tags'])->published()
+            ->visibleTo(\App\Models\UserEngagement\User::find($userId))
             ->whereHas('tags', fn ($q) => $q->whereIn('tags.id', $followed))
             ->whereDoesntHave('tags', fn ($q) => $q->whereIn('tags.id', $muted))
             ->latest('published_at');

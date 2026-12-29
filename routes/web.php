@@ -159,6 +159,12 @@ Route::post('/follow/{id}', [\App\Http\Controllers\ProfileController::class, 'fo
 // Reactions (works guest + auth)
 Route::post('/react/{postId}', [\App\Http\Controllers\ReactionController::class, 'store'])->middleware('throttle:30,1');
 
+// Audience/privacy — one shared endpoint for "who can see this" across content types (post, user's own email)
+Route::patch('/privacy/{type}/{id}', [\App\Core\Http\Controllers\AudienceController::class, 'update'])
+    ->middleware('auth', 'throttle:30,1')
+    ->whereIn('type', ['post', 'user'])
+    ->whereNumber('id');
+
 // Bookmarks + following feed (auth only)
 // User media library (TinyMCE image browser + upload)
 Route::middleware('auth')->prefix('user/media')->group(function () {
@@ -348,6 +354,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::patch('/reactions/{id}',          [ReactionAdminController::class, 'update'])->whereNumber('id');
     Route::post('/reactions/{id}/toggle',    [ReactionAdminController::class, 'toggle'])->whereNumber('id');
     Route::delete('/reactions/{id}',         [ReactionAdminController::class, 'destroy'])->whereNumber('id');
+
+    // Privacy/audience override — same shared type=>column map as the user-facing endpoint
+    Route::patch('/privacy/{type}/{id}', [\App\Domains\Admin\Http\Controllers\AudienceAdminController::class, 'update'])
+        ->whereIn('type', ['post', 'user'])
+        ->whereNumber('id');
 
     // Custom Fields (Customization)
     Route::get('/custom-fields',                 [CustomFieldAdminController::class, 'index']);

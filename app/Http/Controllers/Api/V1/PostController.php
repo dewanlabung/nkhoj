@@ -17,6 +17,7 @@ class PostController extends ContentController
         $query = Post::published()
             // Not every install has the column; without it every published post is public.
             ->when(Schema::hasColumn('posts', 'visibility'), fn ($q) => $q->where(fn ($w) => $w->whereNull('visibility')->orWhere('visibility', 'public')))
+            ->visibleTo($request->user())
             ->with('author:id,name,username')
             ->select('id', 'title', 'slug', 'excerpt', 'thumbnail_url', 'view_count', 'author_id', 'published_at');
 
@@ -50,6 +51,7 @@ class PostController extends ContentController
         $viewer = auth('sanctum')->user();
         $isAuthor = $viewer && $viewer->id === $post->author_id;
         abort_if(!$isAuthor && $post->visibility === 'private', 404);
+        abort_unless($post->isVisibleTo($viewer), 404);
         $locked = !$isAuthor && (($post->is_pro && !$viewer?->hasPro()) || ($post->visibility === 'members' && !$viewer));
         if ($locked) {
             $post->setAttribute('body', []);

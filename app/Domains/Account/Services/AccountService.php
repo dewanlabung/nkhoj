@@ -16,6 +16,7 @@ class AccountService
     {
         $user->update(array_intersect_key($data, array_flip([
             'name', 'first_name', 'last_name', 'username', 'bio', 'website', 'country_code',
+            'email_visibility',
         ])));
     }
 
