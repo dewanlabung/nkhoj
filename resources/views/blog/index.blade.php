@@ -49,11 +49,7 @@
 @elseif($section['key'] === 'top_stories')
 @if($topStories->isNotEmpty())
 <h2 class="font-bold text-lg text-gray-900 dark:text-white mb-3">Top Stories</h2>
-<div class="space-y-3 mb-6">
-    @foreach($topStories as $post)
-        @include('blog._post-card', ['post' => $post, 'compact' => false])
-    @endforeach
-</div>
+@include('blog._hero-strip', ['topStories' => $topStories])
 @endif
 
 @elseif($section['key'] === 'picks_for_you')
@@ -101,9 +97,9 @@
 
 @elseif($section['key'] === 'latest_feed')
 <h2 class="font-bold text-lg text-gray-900 dark:text-white mb-3">{{ $activeTopic ? $activeTopic->displayName() . ' — Latest' : 'Latest' }}</h2>
-<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-2">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-2">
     @forelse($latest as $post)
-        @include('blog._post-card', ['post' => $post, 'compact' => true])
+        @include('blog._magazine-card', ['post' => $post])
     @empty
     <div class="col-span-full text-center py-16 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700">
         <p class="text-gray-400 font-nepali">यस श्रेणीमा कुनै लेख छैन।</p>

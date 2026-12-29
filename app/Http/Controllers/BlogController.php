@@ -43,7 +43,7 @@ class BlogController extends Controller
             $request->attributes->set('page_cache_skip', true);
         }
 
-        $base = fn () => Post::withoutBody()->with(['author', 'category'])->published()
+        $base = fn () => Post::withoutBody()->with(['author', 'category'])->withCount('comments')->published()
             ->when($activeTopic, fn ($q) => $q->where('category_id', $activeTopic->id));
 
         $cacheKey = 'blog_top_picks_' . ($activeTopic->slug ?? 'all');
