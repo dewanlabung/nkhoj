@@ -128,6 +128,9 @@
                             </button>
                         </div>
 
+                    @elseif($item instanceof \App\Domains\Blog\Models\Poll)
+                        @if($item->canBeSeenBy(auth()->user()))@include('partials.poll-card', ['poll' => $item])@endif
+
                     @elseif($bookmark->bookmarkable_type === 'App\Models\SocialPage')
                         {{-- Page card --}}
                         <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden relative">

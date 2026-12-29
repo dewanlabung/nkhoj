@@ -370,6 +370,19 @@ class Widget extends Model
             ->values()->all();
     }
 
+    /** The poll a Voting Poll widget shows: a chosen one, a random one, or the newest. Public polls only. */
+    public function poll(array $data = []): ?\Illuminate\Database\Eloquent\Model
+    {
+        $open = fn () => Poll::with('options')->where('audience', 'public')
+            ->where(fn ($w) => $w->whereNull('expires_at')->orWhere('expires_at', '>', now()));
+
+        return match ($this->config['poll_mode'] ?? 'latest') {
+            'chosen' => Poll::with('options')->where('audience', 'public')->find($this->config['poll_id'] ?? 0),
+            'random' => $open()->inRandomOrder()->first(),
+            default => $data['voting_poll'] ?? $open()->latest()->first(),
+        };
+    }
+
     /** Pre-fetches whatever data the given widgets need, shared by every page that renders widgets. */
     public static function dataFor(\Illuminate\Support\Collection $widgets): array
     {
@@ -400,7 +413,7 @@ class Widget extends Model
         }
         if ($types->contains('voting_poll')) {
             $data['voting_poll'] = Cache::remember('widget_voting_poll', 300, fn () =>
-                Poll::with('options')->latest()->first());
+                Poll::with('options')->where('audience', 'public')->latest()->first());
         }
         if ($types->contains('follow_us') || $types->contains('about_us') || $types->contains('social_proof')) {
             $path = storage_path('app/site_settings.json');

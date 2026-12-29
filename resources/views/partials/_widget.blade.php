@@ -64,30 +64,8 @@
     </div>
 </div>
 
-@elseif($type === 'voting_poll' && !empty($data['voting_poll']))
-@php $poll = $data['voting_poll']; $total = $poll->options->sum('votes_count'); @endphp
-<div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
-    <h3 class="font-bold text-gray-900 dark:text-white mb-1 text-sm">📊 {{ $title }}</h3>
-    <p class="text-xs text-gray-500 dark:text-gray-400 mb-3 font-nepali">{{ $poll->question }}</p>
-    <div class="space-y-2">
-        @foreach($poll->options as $opt)
-        @php $pct = $total > 0 ? round($opt->votes_count / $total * 100) : 0; @endphp
-        <form method="POST" action="/polls/{{ $poll->id }}/vote">
-            @csrf
-            <button name="option_id" value="{{ $opt->id }}" class="w-full text-left group">
-                <div class="flex justify-between text-xs text-gray-700 dark:text-gray-300 mb-0.5">
-                    <span class="font-nepali">{{ $opt->text }}</span>
-                    <span class="font-bold text-brand-500">{{ $pct }}%</span>
-                </div>
-                <div class="h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                    <div class="h-full bg-brand-500 group-hover:bg-brand-600 rounded-full transition-all" style="width: {{ $pct }}%"></div>
-                </div>
-            </button>
-        </form>
-        @endforeach
-    </div>
-    <p class="text-xs text-gray-400 mt-2 text-right">{{ number_format($total) }} votes</p>
-</div>
+@elseif($type === 'voting_poll' && ($_widgetPoll = $widget->poll($data)))
+@include('partials.poll-card', ['poll' => $_widgetPoll, 'heading' => $title])
 
 @elseif($type === 'follow_us')
 @php $settings = $data['settings'] ?? []; @endphp

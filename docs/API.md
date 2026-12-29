@@ -31,6 +31,11 @@ on the website: one call returns `data.topics` (the tab bar), `data.active_topic
 |---|---|---|
 | GET | `/gov-sources` | Switched-on official sources: key, names, category and website. Read limit 120 a minute. Sources are managed only in the admin panel. |
 
+## Polls
+| Method | Path | What it returns |
+|---|---|---|
+| GET | `/polls` | The 30 newest public polls with their answers and vote counts. Read limit 120 a minute. |
+
 ## Reactions
 
 `GET reaction-types` lists the admin-managed reaction package (Admin > Customization >

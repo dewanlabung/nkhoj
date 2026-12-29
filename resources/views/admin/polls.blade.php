@@ -176,6 +176,8 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-3 flex-shrink-0">
+                    <a href="/polls/{{ $poll->id }}" class="text-xs text-gray-500 hover:text-gray-700">View</a>
+                    <a href="/polls/{{ $poll->id }}/edit" class="text-xs text-brand-600 hover:underline">Edit</a>
                     @if(!$poll->isExpired())
                     <form method="POST" action="/admin/polls/{{ $poll->id }}/close" onsubmit="return confirm('Close this poll now?')">
                         @csrf

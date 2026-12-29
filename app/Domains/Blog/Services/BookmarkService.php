@@ -17,6 +17,7 @@ class BookmarkService
         'page'   => SocialPage::class,
         'recipe' => Recipe::class,
         'event'  => Event::class,
+        'poll'   => \App\Domains\Blog\Models\Poll::class,
     ];
 
     public function getTypeMap(): array
@@ -33,6 +34,7 @@ class BookmarkService
     {
         $modelClass = $this->resolveModel($type);
         $model      = $modelClass::findOrFail($id);
+        abort_if($model instanceof \App\Domains\Blog\Models\Poll && !$model->canBeSeenBy(\App\Models\UserEngagement\User::find($userId)), 404);
 
         $existing = Bookmark::where('user_id', $userId)
             ->where('bookmarkable_type', $modelClass)

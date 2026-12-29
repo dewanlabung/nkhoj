@@ -166,7 +166,10 @@
                 <x-content-locker :post="$post">
                     @if(is_array($post->body))
                         @foreach($post->body as $block)
-                            @if(($block['type'] ?? '') === 'paragraph')
+                            @if(is_string($block['content'] ?? null) && preg_match('/^\s*\[poll:(\d+)\]\s*$/', $block['content'], $_m))
+                                @php $_poll = \App\Domains\Blog\Models\Poll::with('options')->find($_m[1]); @endphp
+                                @if($_poll && $_poll->canBeSeenBy(auth()->user()))<div class="not-prose my-4">@include('partials.poll-card', ['poll' => $_poll])</div>@endif
+                            @elseif(($block['type'] ?? '') === 'paragraph')
                                 <p>{{ $block['content'] ?? '' }}</p>
                             @elseif(($block['type'] ?? '') === 'heading')
                                 <h2>{{ $block['content'] ?? '' }}</h2>

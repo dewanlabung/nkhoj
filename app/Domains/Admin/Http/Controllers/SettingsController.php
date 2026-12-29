@@ -322,6 +322,8 @@ class SettingsController extends BaseAdminController
             'config.tile_source'                => 'nullable|string|in:manual,topics',
             'config.sort_mode'                  => 'nullable|string|in:manual,trending',
             'config.limit'                       => 'nullable|integer|min:1|max:24',
+            'config.poll_mode'                   => 'nullable|string|in:latest,chosen,random',
+            'config.poll_id'                     => 'nullable|integer|exists:polls,id',
             'config.categories'                 => 'nullable|array',
             'config.categories.*.icon'          => 'nullable|string|max:20',
             'config.categories.*.label'         => 'nullable|string|max:60',
@@ -370,6 +372,9 @@ class SettingsController extends BaseAdminController
                 'window_hours' => (int) ($posted['window_hours'] ?? 24),
                 'limit'        => (int) ($posted['limit'] ?? 5),
             ];
+        } elseif ($type === 'voting_poll') {
+            $mode = $posted['poll_mode'] ?? 'latest';
+            $data['config'] = ['poll_mode' => $mode, 'poll_id' => $mode === 'chosen' ? (int) ($posted['poll_id'] ?? 0) : null];
         } elseif ($type === 'social_proof') {
             $data['config'] = [
                 'reader_count' => $posted['reader_count'] ?? null,

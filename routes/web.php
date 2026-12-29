@@ -93,6 +93,14 @@ Route::post('/account/newsletter',      [\App\Http\Controllers\NewsletterPrefere
 // Polls (public JSON endpoints)
 Route::post('/polls/{pollId}/vote',    [PollController::class, 'vote'])->middleware('throttle:10,1');
 Route::get('/polls/{pollId}/results',  [PollController::class, 'results']);
+Route::get('/polls',                   [PollController::class, 'index']);
+Route::get('/polls/{pollId}',          [PollController::class, 'show'])->whereNumber('pollId');
+Route::middleware('auth')->group(function () {
+    Route::get('/polls/{pollId}/edit',      [PollController::class, 'edit'])->whereNumber('pollId');
+    Route::put('/polls/{pollId}',           [PollController::class, 'update'])->whereNumber('pollId');
+    Route::patch('/polls/{pollId}/privacy', [PollController::class, 'privacy'])->whereNumber('pollId');
+    Route::delete('/polls/{pollId}',        [PollController::class, 'destroy'])->whereNumber('pollId');
+});
 
 // Comments (auth or guest)
 Route::post('/posts/{slug}/comments', [CommentController::class, 'store'])->middleware('throttle:15,1', 'readonly.forbid');
