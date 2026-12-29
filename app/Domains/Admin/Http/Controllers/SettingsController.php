@@ -322,6 +322,7 @@ class SettingsController extends BaseAdminController
             'config.tile_source'                => 'nullable|string|in:manual,topics',
             'config.sort_mode'                  => 'nullable|string|in:manual,trending',
             'config.limit'                       => 'nullable|integer|min:1|max:24',
+            'config.discover'                    => 'nullable|integer|min:0|max:6',
             'config.poll_mode'                   => 'nullable|string|in:latest,chosen,random',
             'config.poll_id'                     => 'nullable|integer|exists:polls,id',
             'config.categories'                 => 'nullable|array',
@@ -361,6 +362,7 @@ class SettingsController extends BaseAdminController
                 'tile_source'        => $posted['tile_source'] ?? 'manual',
                 'sort_mode'          => $posted['sort_mode'] ?? 'manual',
                 'limit'              => (int) ($posted['limit'] ?? 9),
+                'discover'           => (int) ($posted['discover'] ?? 0),
                 'categories'         => collect($posted['categories'] ?? [])
                     ->filter(fn ($c) => !empty($c['label']))
                     ->map(fn ($c) => $c + ['pinned' => !empty($c['pinned'])])

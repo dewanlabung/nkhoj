@@ -111,6 +111,7 @@
             $cgTileSource = old('config.tile_source', $widget->config['tile_source'] ?? 'manual');
             $cgSortMode = old('config.sort_mode', $widget->config['sort_mode'] ?? 'manual');
             $cgLimit = old('config.limit', $widget->config['limit'] ?? 9);
+            $cgDiscover = old('config.discover', $widget->config['discover'] ?? 0);
         @endphp
         @include('admin.partials._category_grid_editor')
 

@@ -24,7 +24,7 @@ class TopicController extends Controller
         $q = trim((string) $request->query('q'));
 
         $topics = Topic::enabled()->roots()
-            ->withCount(['posts', 'followers'])
+            ->withCount(['posts' => fn ($query) => $query->published(), 'followers'])
             ->with(['children' => fn ($query) => $query->enabled()])
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
                 ->where('name_en', 'like', "%{$q}%")
@@ -32,6 +32,10 @@ class TopicController extends Controller
             ->when($tab === 'following', fn ($query) => $query->whereIn('id', $followedIds))
             ->orderBy('sort_order')
             ->get();
+
+        // Same order as the topic widgets: what is being read comes first, empty topics last.
+        $scores = \App\Models\Core\Widget::topicTrendingScores();
+        $topics = $topics->sortByDesc(fn ($topic) => $scores[$topic->id] ?? 0)->values();
 
         return view('topics.index', [
             'topics' => $topics, 'tab' => $tab, 'q' => $q,

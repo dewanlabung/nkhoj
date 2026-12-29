@@ -38,6 +38,7 @@
                 <div class="min-w-0">
                     <a href="/topics/{{ $topic->slug }}" class="font-bold text-gray-900 dark:text-white hover:text-brand-600 block truncate">{{ $topic->displayName() }}</a>
                     <p class="text-xs text-gray-400">{{ $topic->followers_count }} followers · {{ $topic->posts_count }} posts</p>
+                    @include('partials.topic-movement', ['move' => \App\Models\Core\Widget::topicMovement($topic->id)])
                 </div>
             </div>
             @if($topic->description)

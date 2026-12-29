@@ -115,30 +115,102 @@ class Widget extends Model
         ];
     }
 
-    /**
-     * Content-activity score per Topic (category_id), used to sort category_grid
-     * tiles when a widget is set to "Trending" rather than a fixed manual order.
-     * Short-lived cache so the ranking actually reshuffles over time instead of
-     * staying frozen at whatever was trending when it was first computed.
-     */
-    public static function topicTrendingScores(int $days = 7): array
-    {
-        return Cache::remember("widget_topic_trending_{$days}d", 900, function () use ($days) {
-            $since = now()->subDays($days);
+    /** Days after which points are worth half. */
+    public const TOPIC_HALF_LIFE_DAYS = 14;
 
-            return Category::query()
-                ->withCount([
-                    'posts'     => fn ($q) => $q->where('created_at', '>=', $since),
-                    'questions' => fn ($q) => $q->where('created_at', '>=', $since),
-                    'events'    => fn ($q) => $q->where('created_at', '>=', $since),
-                    'recipes'   => fn ($q) => $q->where('created_at', '>=', $since),
-                ])
-                ->get(['id'])
-                ->mapWithKeys(fn ($c) => [
-                    $c->id => $c->posts_count + $c->questions_count + $c->events_count + $c->recipes_count,
-                ])
-                ->all();
+    /**
+     * Popularity of each topic, shared by the topic tiles, the homepage topic tabs, the blog hub and /topics.
+     *
+     * Publishing earns 5 points plus the item's views. What readers do earns points on the day they do it:
+     * comment 3, reaction 2, answer 4, question up-vote 1, recipe like 2, event sign-up 3, topic follow 3.
+     * Points halve every two weeks, so a topic rises while it is busy and sinks when it goes quiet.
+     * A sub-topic's points count for its parent too. A topic with nothing scores nothing.
+     *
+     * "week" and "before" are the same points without views (views carry no date) for the last seven days
+     * and the seven before them; they drive the rising and falling marks.
+     *
+     * @return array<int, array{score: float, week: float, before: float}>
+     */
+    public static function topicStats(): array
+    {
+        return Cache::remember('widget_topic_trending_7d', 600, function () {
+            $now = now();
+            $db = fn (string $table) => \Illuminate\Support\Facades\DB::table($table);
+            $posts = fn () => $db('posts as p')->where('p.status', 'published')->whereNull('p.deleted_at')
+                ->where('p.audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                ->where(fn ($w) => $w->whereNull('p.published_at')->orWhere('p.published_at', '<=', $now));
+            $questions = fn () => $db('questions as q')->whereNull('q.deleted_at');
+            $recipes = fn () => $db('recipes as r')->where('r.is_published', true);
+            $events = fn () => $db('events as e')->where('e.is_published', true);
+
+            // [query, topic column, date column, points, extra points that carry no date (views)]
+            $sources = [
+                [$posts(), 'p.category_id', 'COALESCE(p.published_at, p.created_at)', 5, 'p.view_count'],
+                [$questions(), 'q.category_id', 'q.created_at', 5, 'q.views_count'],
+                [$recipes(), 'r.category_id', 'r.created_at', 5, 'r.views_count'],
+                [$events(), 'e.category_id', 'e.created_at', 5, '0'],
+                [$posts()->join('comments as c', 'c.post_id', '=', 'p.id')->where('c.is_approved', true)->whereNull('c.deleted_at'), 'p.category_id', 'c.created_at', 3, '0'],
+                [$posts()->join('reactions as x', 'x.post_id', '=', 'p.id'), 'p.category_id', 'x.created_at', 2, '0'],
+                [$questions()->join('answers as a', 'a.question_id', '=', 'q.id')->where('a.is_spam_hidden', false), 'q.category_id', 'a.created_at', 4, '0'],
+                [$questions()->join('question_votes as v', 'v.question_id', '=', 'q.id')->where('v.vote', '>', 0), 'q.category_id', 'v.created_at', 1, '0'],
+                [$recipes()->join('recipe_likes as l', 'l.recipe_id', '=', 'r.id'), 'r.category_id', 'l.created_at', 2, '0'],
+                [$events()->join('event_attendees as t', 't.event_id', '=', 'e.id'), 'e.category_id', 't.created_at', 3, '0'],
+                [$db('topic_follows as f'), 'f.category_id', 'f.created_at', 3, '0'],
+            ];
+
+            $week = $now->copy()->subDays(7);
+            $fortnight = $now->copy()->subDays(14);
+            $stats = [];
+            foreach ($sources as [$query, $topic, $date, $points, $extra]) {
+                // Events and recipes gained a topic column later than the rest.
+                [$alias, $column] = explode('.', $topic);
+                $table = ['p' => 'posts', 'q' => 'questions', 'r' => 'recipes', 'e' => 'events', 'f' => 'topic_follows'][$alias];
+                if (!\Illuminate\Support\Facades\Schema::hasColumn($table, $column)) {
+                    continue;
+                }
+                $rows = $query->whereNotNull($topic)->groupBy($topic)->selectRaw(
+                    "{$topic} as topic,
+                     SUM(({$points} + {$extra}) * POW(0.5, GREATEST(TIMESTAMPDIFF(DAY, {$date}, ?), 0) / ?)) as score,
+                     SUM(CASE WHEN {$date} >= ? THEN {$points} ELSE 0 END) as week,
+                     SUM(CASE WHEN {$date} >= ? AND {$date} < ? THEN {$points} ELSE 0 END) as earlier",
+                    [$now, self::TOPIC_HALF_LIFE_DAYS, $week, $fortnight, $week]
+                )->get();
+                foreach ($rows as $row) {
+                    $was = $stats[$row->topic] ?? ['score' => 0, 'week' => 0, 'before' => 0];
+                    $stats[$row->topic] = ['score' => $was['score'] + (float) $row->score,
+                        'week' => $was['week'] + (float) $row->week, 'before' => $was['before'] + (float) $row->earlier];
+                }
+            }
+
+            foreach (Category::whereNotNull('parent_id')->pluck('parent_id', 'id') as $child => $parent) {
+                if (isset($stats[$child])) {
+                    foreach ($stats[$child] as $key => $value) {
+                        $stats[$parent][$key] = ($stats[$parent][$key] ?? 0) + $value;
+                    }
+                }
+            }
+
+            return $stats;
         });
+    }
+
+    /** @return array<int, float> */
+    public static function topicTrendingScores(): array
+    {
+        return array_map(fn ($s) => $s['score'], self::topicStats());
+    }
+
+    /** 'new', 'up', 'down' or null: how this week's activity compares with the week before. */
+    public static function topicMovement(?int $topicId): ?string
+    {
+        $s = self::topicStats()[$topicId] ?? null;
+
+        return match (true) {
+            !$s || $s['week'] == $s['before'] => null,
+            $s['before'] == 0 => 'new',
+            $s['week'] > $s['before'] => 'up',
+            default => 'down',
+        };
     }
 
     /**
@@ -198,15 +270,35 @@ class Widget extends Model
                 }
             }
             usort($rest, fn ($a, $b) => $scoreFor($b) <=> $scoreFor($a));
+            // Topics nobody has published in drop out, unless that would leave the box empty.
+            $live = array_values(array_filter($rest, fn ($tile) => $scoreFor($tile) > 0));
+            if ($live) {
+                $rest = $live;
+            }
             $tiles = array_merge($pinned, $rest);
+
+            // Optional: the last few places rotate hourly among the topics that did not make it.
+            $spots = min(max(0, (int) ($cfg['discover'] ?? 0)), max(0, $limit - count($pinned) - 1));
+            if ($spots > 0 && count($tiles) > $limit) {
+                $others = array_slice($tiles, $limit - $spots);
+                $hour = now()->format('YmdH');
+                usort($others, fn ($a, $b) => crc32($hour . ($a['link'] ?? $a['label'])) <=> crc32($hour . ($b['link'] ?? $b['label'])));
+                $tiles = array_merge(array_slice($tiles, 0, $limit - $spots), array_slice($others, 0, $spots));
+            }
         }
 
         $tiles = array_slice($tiles, 0, $limit);
+        $slugs = Cache::remember('widget_topic_slug_ids', 600, fn () => Category::pluck('id', 'slug')->all());
 
-        return array_map(function ($tile) use ($presets) {
+        return array_map(function ($tile) use ($presets, $sortMode, $slugs) {
+            $topicId = $tile['_category_id'] ?? null;
+            if (!$topicId && preg_match('#^/(?:topics|category)/([a-z0-9\-]+)#', $tile['link'] ?? '', $m)) {
+                $topicId = $slugs[$m[1]] ?? null;
+            }
             $preset = $presets[$tile['color_key'] ?? null] ?? null;
 
             return [
+                'move'  => $sortMode === 'trending' ? self::topicMovement($topicId) : null,
                 'icon'  => $tile['icon'] ?? '🔖',
                 'label' => $tile['label'] ?? '',
                 'href'  => $tile['link'] ?? (isset($tile['slug']) ? '/category/' . $tile['slug'] : '#'),

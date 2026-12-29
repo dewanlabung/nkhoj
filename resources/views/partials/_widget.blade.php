@@ -138,6 +138,7 @@ $cats = $widget->resolveCategoryGridTiles();
            class="flex flex-col items-center gap-1.5 p-2.5 rounded-xl transition-colors cursor-pointer {{ $cat['bg'] }}">
             <span class="text-2xl leading-none">{{ $cat['icon'] }}</span>
             <span class="text-[10px] font-semibold leading-tight text-center {{ $cat['text'] }}">{{ $cat['label'] }}</span>
+            @include('partials.topic-movement', ['move' => $cat['move'] ?? null])
         </a>
         @endforeach
     </div>
