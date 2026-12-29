@@ -6,7 +6,8 @@
   changes anything outside /blog.
   $post - Post model (withoutBody, author+category loaded, comments_count)
 --}}
-<a href="/posts/{{ $post->slug }}" class="group relative block rounded-xl overflow-hidden bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow">
+<div class="group relative block rounded-xl overflow-hidden bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow">
+    <a href="/posts/{{ $post->slug }}" class="absolute inset-0 z-[1]" aria-label="{{ $post->title }}"></a>
     <div class="relative" style="aspect-ratio:4/3; overflow:hidden;">
         @if($post->thumbnail_url)
         <img src="{{ $post->thumbnail_url }}" alt="{{ $post->title }}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
@@ -18,9 +19,9 @@
         @if($post->category)
         <span class="absolute top-2 left-2 text-xs px-2 py-0.5 rounded-full font-semibold text-white" style="background-color: {{ $post->category->color ?? '#6366f1' }}">{{ $post->category->displayName() }}</span>
         @endif
-        <div class="absolute top-1.5 right-1.5 bg-black/30 hover:bg-black/50 rounded-full backdrop-blur-sm" @click.stop.prevent>
-            <x-post-menu :post="$post" :light="true" />
-        </div>
+    </div>
+    <div class="absolute top-1.5 right-1.5 z-10 bg-black/30 hover:bg-black/50 rounded-full backdrop-blur-sm">
+        <x-post-menu :post="$post" :light="true" />
     </div>
     <div class="p-3">
         <h3 class="font-bold text-sm text-gray-900 dark:text-white leading-snug font-nepali line-clamp-2 group-hover:text-brand-600 transition-colors">{{ $post->title }}</h3>
@@ -32,4 +33,4 @@
             </span>
         </div>
     </div>
-</a>
+</div>

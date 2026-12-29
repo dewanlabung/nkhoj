@@ -107,7 +107,8 @@
         @if($recipes->count())
         <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
             @foreach($recipes as $recipe)
-            <a href="/recipe/{{ $recipe->slug }}" class="group bg-white dark:bg-gray-800 rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all">
+            <div class="group relative bg-white dark:bg-gray-800 rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all">
+                <a href="/recipe/{{ $recipe->slug }}" class="absolute inset-0 z-[1]" aria-label="{{ $recipe->title }}"></a>
                 <div class="relative aspect-[4/3] bg-gray-100 dark:bg-gray-700 overflow-hidden">
                     @if($recipe->thumbnail_url)
                         <img src="{{ $recipe->thumbnail_url }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" alt="{{ $recipe->title }}">
@@ -120,11 +121,11 @@
                     </div>
                     @endif
                     @if($recipe->cuisine_type)
-                    <div class="absolute top-2 right-2 bg-black/50 text-white text-xs font-medium px-2 py-0.5 rounded-full backdrop-blur-sm">{{ $recipe->cuisine_type }}</div>
+                    <div class="absolute bottom-2 right-2 bg-black/50 text-white text-xs font-medium px-2 py-0.5 rounded-full backdrop-blur-sm">{{ $recipe->cuisine_type }}</div>
                     @endif
-                    <div class="absolute bottom-2 right-2 bg-black/30 hover:bg-black/50 rounded-full backdrop-blur-sm" @click.stop.prevent>
-                        <x-post-menu :post="$recipe" type="recipe" :light="true" />
-                    </div>
+                </div>
+                <div class="absolute top-2 right-2 z-10 bg-black/30 hover:bg-black/50 rounded-full backdrop-blur-sm">
+                    <x-post-menu :post="$recipe" type="recipe" :light="true" />
                 </div>
                 <div class="p-3">
                     <h3 class="font-bold text-gray-900 dark:text-white text-sm line-clamp-2 mb-1 group-hover:text-orange-500 transition-colors">{{ $recipe->title }}</h3>
@@ -150,7 +151,7 @@
                         <span class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ $recipe->user->name }}</span>
                     </div>
                 </div>
-            </a>
+            </div>
             @endforeach
         </div>
 

@@ -461,13 +461,12 @@ class QuestionController extends Controller
     {
         if (!auth()->check()) return response()->json(['error' => 'Login required'], 401);
 
-        $existing = DB::table('bookmarks')
-            ->where('bookmarkable_type', Question::class)
+        $removed = DB::table('bookmarks')
+            ->whereIn('bookmarkable_type', Bookmark::typesFor(Question::class))
             ->where('bookmarkable_id', $questionId)
-            ->where('user_id', auth()->id())->first();
+            ->where('user_id', auth()->id())->delete();
 
-        if ($existing) {
-            DB::table('bookmarks')->where('id', $existing->id)->delete();
+        if ($removed) {
             return response()->json(['bookmarked' => false]);
         }
 

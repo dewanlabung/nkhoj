@@ -8,7 +8,7 @@ $_mine = auth()->check()
 $_popular = \Illuminate\Support\Facades\Cache::remember('shell_hashtags', 600, fn () =>
     $_h->withNumbers()->where('is_blocked', false)->orderByDesc('week_total')->limit(8)->get()->where('week_total', '>', 0)->values());
 $_read = \Illuminate\Support\Facades\Cache::remember('home_trending', 600, fn () =>
-    \App\Models\Blog\Post::withoutBody()->published()->orderByDesc('view_count')->limit(5)->get());
+    \App\Models\Blog\Post::withoutBody()->published()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)->orderByDesc('view_count')->limit(5)->get());
 @endphp
 @if($_mine->isNotEmpty())
 <div class="{{ $_box }}">

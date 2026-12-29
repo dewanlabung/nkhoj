@@ -61,7 +61,7 @@ $_label = match ($type) { 'recipe' => 'recipe', 'question' => 'question', 'event
 
 $_bookmarkableType = $type === 'post' ? \App\Models\Blog\Post::class : get_class($post);
 $_isSaved = auth()->check() && auth()->user()->bookmarks()
-    ->where('bookmarkable_type', $_bookmarkableType)
+    ->whereIn('bookmarkable_type', \App\Models\Blog\Bookmark::typesFor($_bookmarkableType))
     ->where('bookmarkable_id', $post->id)->exists();
 
 $_reportReasons = $type === 'question'
@@ -91,13 +91,13 @@ $_showClose  = $type === 'question' && $canClose;
         fetch('/questions/{{ $post->id }}/bookmark', {
             method: 'POST',
             headers: {'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content}
-        }).then(r => r.json()).then(d => { this.saved = d.bookmarked; this.open = false; });
+        }).then(r => r.ok ? r.json() : Promise.reject()).then(d => { this.saved = d.bookmarked; }).catch(() => alert('Could not save. Refresh the page and try again.'));
         @else
         fetch('/bookmarks/toggle', {
             method: 'POST',
             headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content},
             body: JSON.stringify({ type: '{{ $type }}', id: {{ $post->id }} })
-        }).then(r => r.json()).then(d => { this.saved = d.saved; this.open = false; });
+        }).then(r => r.ok ? r.json() : Promise.reject()).then(d => { this.saved = d.saved; }).catch(() => alert('Could not save. Refresh the page and try again.'));
         @endif
     },
     copyLink() {
@@ -119,7 +119,7 @@ $_showClose  = $type === 'question' && $canClose;
         }).then(r => r.json()).then(d => { alert(d.message); this.reporting = false; this.open = false; });
         @endif
     }
-}" @click.outside="open = false; reporting = false; settingPrivacy = false; @if($type === 'question')closing = false;@endif"
+}" @click.outside="open = false; reporting = false; settingPrivacy = false; @if($type === 'question')closing = false;@endif">
     <button @click="open = !open" type="button"
         class="w-8 h-8 flex items-center justify-center rounded-full transition-colors {{ $light ? 'text-white hover:bg-white/20' : 'text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-300' }}"
         aria-label="More options">
@@ -142,8 +142,9 @@ $_showClose  = $type === 'question' && $canClose;
             @endif
             @auth
             <button @click="toggleSave()" type="button" class="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
-                <span x-text="saved ? '🔖 Saved' : '🔖 Save {{ $_label }}'"></span>
+                <span x-text="saved ? '✅ Saved (tap to remove)' : '🔖 Save {{ $_label }}'"></span>
             </button>
+            <a x-show="saved" x-cloak href="/bookmarks" class="block px-4 py-1 text-xs font-semibold text-brand-600">View saved items →</a>
             @endauth
             @if($_showFollow)
             <button @click="toggleFollow()" type="button" class="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">

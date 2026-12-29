@@ -112,7 +112,8 @@
         @if($events->count())
         <div class="space-y-4">
             @foreach($events as $event)
-            <a href="/events/{{ $event->slug }}" class="group flex gap-4 bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-4 hover:shadow-md transition-all">
+            <div class="group relative flex gap-4 bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-4 hover:shadow-md transition-all">
+                <a href="/events/{{ $event->slug }}" class="absolute inset-0 z-[1]" aria-label="{{ $event->title }}"></a>
                 {{-- Date badge --}}
                 <div class="flex-shrink-0 w-14 h-14 rounded-xl flex flex-col items-center justify-center text-white font-bold" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
                     <span class="text-lg leading-none">{{ $event->starts_at->format('j') }}</span>
@@ -135,7 +136,7 @@
                             @else
                                 <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-600">Rs {{ number_format($event->ticket_price, 0) }}</span>
                             @endif
-                            <span @click.stop.prevent>
+                            <span class="relative z-10">
                                 <x-post-menu :post="$event" type="event" />
                             </span>
                         </div>
@@ -163,7 +164,7 @@
                     </div>
                     @endif
                 </div>
-            </a>
+            </div>
             @endforeach
         </div>
 

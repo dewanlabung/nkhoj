@@ -9,12 +9,15 @@
 @if($topStories->isNotEmpty())
 @php $lead = $topStories->first(); $rest = $topStories->slice(1)->values(); @endphp
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-6">
-    <a href="/posts/{{ $lead->slug }}" class="group relative rounded-2xl overflow-hidden flex flex-col justify-end p-5 min-h-[320px] lg:min-h-[420px] bg-gradient-to-br from-brand-500 to-indigo-800">
+    <div class="group relative rounded-2xl flex flex-col justify-end p-5 min-h-[320px] lg:min-h-[420px] bg-gradient-to-br from-brand-500 to-indigo-800">
+        <a href="/posts/{{ $lead->slug }}" class="absolute inset-0 z-[1]" aria-label="{{ $lead->title }}"></a>
+        <span class="absolute inset-0 overflow-hidden rounded-2xl">
         @if($lead->thumbnail_url)
         <img src="{{ $lead->thumbnail_url }}" alt="" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
         @endif
         <span class="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/40 to-transparent"></span>
-        <div class="absolute top-2 right-2 z-10" @click.stop.prevent>
+        </span>
+        <div class="absolute top-2 right-2 z-10">
             <x-post-menu :post="$lead" :light="true" />
         </div>
         @if($lead->category)
@@ -28,16 +31,19 @@
                 <span>👁 {{ number_format($lead->view_count) }}</span>
             </span>
         </span>
-    </a>
+    </div>
     @if($rest->isNotEmpty())
     <div class="grid grid-cols-2 gap-3">
         @foreach($rest as $i => $story)
-        <a href="/posts/{{ $story->slug }}" class="group relative rounded-2xl overflow-hidden flex flex-col justify-end p-3.5 min-h-[150px] lg:min-h-[200px] bg-gradient-to-br {{ ['from-teal-600 to-cyan-800', 'from-orange-600 to-pink-800', 'from-purple-600 to-indigo-900', 'from-rose-600 to-red-900'][$i % 4] }}">
-            @if($story->thumbnail_url)
+        <div class="group relative rounded-2xl flex flex-col justify-end p-3.5 min-h-[150px] lg:min-h-[200px] bg-gradient-to-br {{ ['from-teal-600 to-cyan-800', 'from-orange-600 to-pink-800', 'from-purple-600 to-indigo-900', 'from-rose-600 to-red-900'][$i % 4] }}">
+        <a href="/posts/{{ $story->slug }}" class="absolute inset-0 z-[1]" aria-label="{{ $story->title }}"></a>
+            <span class="absolute inset-0 overflow-hidden rounded-2xl">
+        @if($story->thumbnail_url)
             <img src="{{ $story->thumbnail_url }}" alt="" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
             @endif
             <span class="absolute inset-x-0 bottom-0 h-3/4 bg-gradient-to-t from-black/90 via-black/40 to-transparent"></span>
-            <div class="absolute top-1.5 right-1.5 z-10" @click.stop.prevent>
+        </span>
+            <div class="absolute top-1.5 right-1.5 z-10">
                 <x-post-menu :post="$story" :light="true" />
             </div>
             @if($story->category)
@@ -45,7 +51,7 @@
             @endif
             <h3 class="relative font-bold text-white text-sm leading-snug font-nepali line-clamp-2">{{ $story->title }}</h3>
             <span class="relative text-[11px] text-white/70 mt-1">{{ $story->author->name }} · 👁 {{ number_format($story->view_count) }}</span>
-        </a>
+        </div>
         @endforeach
     </div>
     @endif
