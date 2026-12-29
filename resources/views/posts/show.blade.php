@@ -144,18 +144,7 @@
                     <div class="ml-auto flex items-center gap-4 text-xs text-gray-400">
                         <span>{{ $post->readingTimeMinutes() }} min read</span>
                         <span>{{ number_format($post->view_count) }} views</span>
-                        @if(auth()->check() && auth()->id() === $post->author_id)
-                        <a href="/posts/{{ $post->id }}/edit"
-                            class="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded-lg hover:bg-amber-100 transition-colors font-medium">
-                            ✏️ Edit
-                        </a>
-                        <form method="POST" action="/posts/{{ $post->id }}" onsubmit="return confirm('Delete this post? This cannot be undone.');">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1 bg-red-50 text-red-600 border border-red-200 rounded-lg hover:bg-red-100 transition-colors font-medium">
-                                🗑️ Delete
-                            </button>
-                        </form>
-                        @endif
+                        <x-post-menu :post="$post" />
                     </div>
                 </div>
 
