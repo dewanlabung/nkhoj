@@ -71,9 +71,12 @@ class HomeController extends Controller
         $editorLayout = self::sectionLayout($homepageSections, 'editors_pick');
         $postsLayout  = self::sectionLayout($homepageSections, 'posts_feed');
 
-        // Hero strip (featured or top by views)
+        // Hero strip, editor's pick and trending are cached sitewide (not per-viewer), so they
+        // may only ever show public posts — a friends-only/only-me post must never be the thing
+        // that gets cached and shown to every other visitor for the next 10 minutes.
         $heroStrip = Cache::remember("home_hero_strip_{$heroCount}", 600, fn() =>
             Post::withoutBody()->with(['author', 'category'])->published()
+                ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
                 ->orderByDesc('is_featured')->orderByDesc('view_count')
                 ->limit($heroCount)->get()
         );
@@ -82,17 +85,22 @@ class HomeController extends Controller
         $heroIds     = $heroStrip->pluck('id');
         $editorsPick = Cache::remember("home_editors_pick_{$heroCount}_{$editorCount}", 600, fn() =>
             Post::withoutBody()->with(['author', 'category'])->published()
+                ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
                 ->whereNotIn('id', $heroIds)
                 ->orderByDesc('view_count')
                 ->limit($editorCount)->get()
         );
 
+        // Not cached — safe to personalize per viewer.
         $posts = Post::withoutBody()->with(['author', 'category', 'tags'])->published()
+                    ->visibleTo(auth()->user())
                     ->latest('published_at')->paginate($postsPerPage);
 
-        // Fallback sidebar data (used when no matching widget exists)
+        // Fallback sidebar data (used when no matching widget exists) — same sitewide-cache caveat.
         $trending   = Cache::remember('home_trending', 600, fn() =>
-            Post::withoutBody()->published()->orderByDesc('view_count')->limit(5)->get()
+            Post::withoutBody()->published()
+                ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                ->orderByDesc('view_count')->limit(5)->get()
         );
         $categories = Cache::remember('home_categories', 900, fn() =>
             Category::withCount(['posts' => fn($q) => $q->published()])->orderBy('sort_order')->get()
@@ -154,6 +162,7 @@ class HomeController extends Controller
 
         $posts = Post::with(['author', 'category', 'tags'])
             ->published()
+            ->visibleTo(auth()->user())
             ->whereIn('author_id', $followingIds)
             ->latest('published_at')
             ->paginate(12);

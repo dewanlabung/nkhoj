@@ -25,7 +25,8 @@ class HashtagController extends Controller
         $tag = Tag::where('slug', $slug)->firstOrFail();
 
         return response()->json(['hashtag' => $tag->only('id', 'slug', 'name'),
-            'posts' => Post::published()->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
+            'posts' => Post::published()->visibleTo(auth('sanctum')->user())
+                ->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
                 ->latest('published_at')->paginate(15, self::FIELDS)]);
     }
 

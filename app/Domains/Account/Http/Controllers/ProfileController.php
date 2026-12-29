@@ -22,6 +22,7 @@ class ProfileController extends Controller
             ->withoutBody()
             ->with(['category', 'tags'])
             ->published()
+            ->visibleTo(auth()->user())
             ->latest('published_at')
             ->paginate(12);
 

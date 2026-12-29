@@ -282,7 +282,8 @@ class Widget extends Model
         $items = collect();
 
         if (in_array('post', $types)) {
-            $q = Post::withoutBody()->published();
+            // Cached sitewide (not per-viewer) — public only.
+            $q = Post::withoutBody()->published()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_);
             if ($since) {
                 $q->where('published_at', '>=', $since);
             }
@@ -377,8 +378,11 @@ class Widget extends Model
 
         if ($types->contains('popular_posts')) {
             $limit = self::limitFor($widgets, 'popular_posts');
+            // Cached sitewide (not per-viewer) — public only.
             $data['popular_posts'] = Cache::remember("widget_popular_posts_{$limit}", 600, fn () =>
-                Post::withoutBody()->with(['author', 'category'])->published()->orderByDesc('view_count')->limit($limit)->get());
+                Post::withoutBody()->with(['author', 'category'])->published()
+                    ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                    ->orderByDesc('view_count')->limit($limit)->get());
         }
         if ($types->contains('popular_tags') || $types->contains('related_searches')) {
             $limit = max(self::limitFor($widgets, 'popular_tags'), self::limitFor($widgets, 'related_searches'));
@@ -388,8 +392,11 @@ class Widget extends Model
         }
         if ($types->contains('recommended_posts')) {
             $limit = self::limitFor($widgets, 'recommended_posts');
+            // Cached sitewide (not per-viewer) — public only.
             $data['recommended_posts'] = Cache::remember("widget_recommended_posts_{$limit}", 600, fn () =>
-                Post::withoutBody()->with(['author', 'category'])->published()->latest('published_at')->limit($limit)->get());
+                Post::withoutBody()->with(['author', 'category'])->published()
+                    ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                    ->latest('published_at')->limit($limit)->get());
         }
         if ($types->contains('voting_poll')) {
             $data['voting_poll'] = Cache::remember('widget_voting_poll', 300, fn () =>
@@ -401,11 +408,14 @@ class Widget extends Model
         }
         if ($types->contains('comment_highlights')) {
             $limit = self::limitFor($widgets, 'comment_highlights');
+            // Cached sitewide — a comment on a friends-only/only-me post must not surface here
+            // (it would leak that post's title/slug to every visitor via this widget).
             $data['comment_highlights'] = Cache::remember("widget_comment_highlights_{$limit}", 300, fn () =>
                 Comment::with(['post:id,slug,title', 'author:id,name,username'])
                     ->approved()
                     ->whereNotNull('body')
                     ->where('body', '!=', '')
+                    ->whereHas('post', fn ($q) => $q->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_))
                     ->latest()
                     ->limit($limit)
                     ->get());

@@ -30,12 +30,17 @@ class BlogController extends ContentController
 
         $cacheKey = 'api_blog_top_picks_' . ($activeTopic->slug ?? 'all');
 
+        // Cached sitewide (one key per topic, not per viewer) — public only.
         [$topStories, $picks] = Cache::remember($cacheKey, 300, fn () => [
-            $base()->orderByDesc('is_featured')->orderByDesc('view_count')->limit(3)->get(),
-            $base()->orderByDesc('view_count')->offset(3)->limit(5)->get(),
+            $base()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                ->orderByDesc('is_featured')->orderByDesc('view_count')->limit(3)->get(),
+            $base()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                ->orderByDesc('view_count')->offset(3)->limit(5)->get(),
         ]);
 
+        // Not cached — safe to personalize per viewer.
         $latest = $base()
+            ->visibleTo($request->user())
             ->whereNotIn('id', $topStories->pluck('id')->merge($picks->pluck('id')))
             ->latest('published_at')->paginate(20)->withQueryString();
 
