@@ -2,6 +2,7 @@
 
 namespace App\Domains\Blog\Services;
 
+use App\Domains\Events\Models\Event;
 use App\Domains\Recipes\Models\Recipe;
 use App\Models\Blog\Bookmark;
 use App\Models\Blog\BookmarkCollection;
@@ -15,6 +16,7 @@ class BookmarkService
         'post'   => Post::class,
         'page'   => SocialPage::class,
         'recipe' => Recipe::class,
+        'event'  => Event::class,
     ];
 
     public function getTypeMap(): array

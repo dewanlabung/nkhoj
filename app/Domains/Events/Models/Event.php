@@ -70,6 +70,11 @@ class Event extends Model
         return $this->morphMany(\App\Domains\Admin\Models\CustomFieldValue::class, 'valuable');
     }
 
+    public function bookmarks()
+    {
+        return $this->morphMany(\App\Models\Blog\Bookmark::class, 'bookmarkable');
+    }
+
     /**
      * Some controllers still type-hint the deprecated App\Models\MediaContent\Event proxy.
      * Without this, a value saved through a proxy-typed instance and one read through this

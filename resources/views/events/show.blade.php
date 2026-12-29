@@ -80,7 +80,10 @@
                 @else<span class="px-3 py-1 rounded-full text-xs font-bold bg-yellow-50 text-yellow-700">Rs {{ number_format($event->ticket_price, 0) }}</span>@endif
             </div>
 
-            <h1 class="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-6">{{ $event->title }}</h1>
+            <div class="flex items-start justify-between gap-2 mb-6">
+                <h1 class="text-2xl md:text-3xl font-black text-gray-900 dark:text-white">{{ $event->title }}</h1>
+                <x-post-menu :post="$event" type="event" class="flex-shrink-0 mt-1" />
+            </div>
 
             {{-- Event info cards --}}
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">

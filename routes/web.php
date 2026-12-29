@@ -892,6 +892,9 @@ Route::get('/events',                    [\App\Http\Controllers\EventController:
 Route::get('/events/create',             [\App\Http\Controllers\EventController::class, 'create'])->middleware('auth');
 Route::post('/events',                   [\App\Http\Controllers\EventController::class, 'store'])->middleware('auth');
 Route::get('/events/{slug}',             [\App\Http\Controllers\EventController::class, 'show']);
+Route::get('/events/{event}/edit',       [\App\Http\Controllers\EventController::class, 'edit'])->whereNumber('event')->middleware('auth');
+Route::put('/events/{event}',            [\App\Http\Controllers\EventController::class, 'update'])->whereNumber('event')->middleware('auth');
+Route::delete('/events/{event}',         [\App\Http\Controllers\EventController::class, 'destroy'])->whereNumber('event')->middleware('auth');
 Route::post('/events/{event}/attend',    [\App\Http\Controllers\EventController::class, 'attend'])->middleware('auth');
 Route::get('/events/{event}/attendees/export', [\App\Http\Controllers\EventController::class, 'exportAttendees'])->middleware('auth');
 
