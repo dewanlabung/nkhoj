@@ -114,24 +114,13 @@
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <a href="/posts/{{ $post->id }}/edit"
-                    class="px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
-                    Edit
-                </a>
                 @if($post->status === 'published')
                 <a href="/posts/{{ $post->slug }}"
                     class="px-3 py-1.5 text-xs font-medium text-brand-600 bg-brand-50 hover:bg-brand-100 rounded-lg transition-colors">
                     View
                 </a>
                 @endif
-                <form method="POST" action="/posts/{{ $post->id }}"
-                    onsubmit="return confirm('Delete this post? This cannot be undone.');">
-                    @csrf @method('DELETE')
-                    <button type="submit"
-                        class="px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors">
-                        Delete
-                    </button>
-                </form>
+                <x-post-menu :post="$post" />
             </div>
         </div>
         @empty

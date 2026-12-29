@@ -14,6 +14,9 @@
         <img src="{{ $lead->thumbnail_url }}" alt="" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
         @endif
         <span class="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/40 to-transparent"></span>
+        <div class="absolute top-2 right-2 z-10" @click.stop.prevent>
+            <x-post-menu :post="$lead" :light="true" />
+        </div>
         @if($lead->category)
         <span class="relative inline-block w-fit text-xs px-2 py-0.5 rounded-full font-semibold text-white mb-2" style="background-color: {{ $lead->category->color ?? '#6366f1' }}">{{ $lead->category->displayName() }}</span>
         @endif
@@ -34,6 +37,9 @@
             <img src="{{ $story->thumbnail_url }}" alt="" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
             @endif
             <span class="absolute inset-x-0 bottom-0 h-3/4 bg-gradient-to-t from-black/90 via-black/40 to-transparent"></span>
+            <div class="absolute top-1.5 right-1.5 z-10" @click.stop.prevent>
+                <x-post-menu :post="$story" :light="true" />
+            </div>
             @if($story->category)
             <span class="relative inline-block w-fit text-[10px] px-1.5 py-0.5 rounded-full font-semibold text-white mb-1" style="background-color: {{ $story->category->color ?? '#6366f1' }}">{{ $story->category->displayName() }}</span>
             @endif
