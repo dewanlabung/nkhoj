@@ -58,19 +58,22 @@
     <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-1">Picks for you</h2>
     <div class="divide-y divide-gray-100 dark:divide-gray-700">
         @foreach($picks as $post)
-        <a href="/posts/{{ $post->slug }}" class="flex items-center gap-3 py-2.5">
-            <div class="shrink-0 w-14 h-14 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-700">
-                @if($post->thumbnail_url)
-                <img src="{{ $post->thumbnail_url }}" alt="" loading="lazy" class="w-full h-full object-cover">
-                @else
-                <div class="w-full h-full flex items-center justify-center text-sm font-black text-gray-300 dark:text-gray-500">{{ strtoupper(substr($post->title, 0, 1)) }}</div>
-                @endif
-            </div>
-            <div class="min-w-0 flex-1">
-                <p class="text-xs text-gray-400 truncate">{{ $post->author->name }} · {{ $post->published_at?->diffForHumans() }}</p>
-                <p class="text-sm font-semibold text-gray-800 dark:text-gray-200 font-nepali line-clamp-2">{{ $post->title }}</p>
-            </div>
-        </a>
+        <div class="flex items-center gap-3 py-2.5">
+            <a href="/posts/{{ $post->slug }}" class="flex items-center gap-3 flex-1 min-w-0">
+                <div class="shrink-0 w-14 h-14 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-700">
+                    @if($post->thumbnail_url)
+                    <img src="{{ $post->thumbnail_url }}" alt="" loading="lazy" class="w-full h-full object-cover">
+                    @else
+                    <div class="w-full h-full flex items-center justify-center text-sm font-black text-gray-300 dark:text-gray-500">{{ strtoupper(substr($post->title, 0, 1)) }}</div>
+                    @endif
+                </div>
+                <div class="min-w-0 flex-1">
+                    <p class="text-xs text-gray-400 truncate">{{ $post->author->name }} · {{ $post->published_at?->diffForHumans() }}</p>
+                    <p class="text-sm font-semibold text-gray-800 dark:text-gray-200 font-nepali line-clamp-2">{{ $post->title }}</p>
+                </div>
+            </a>
+            <x-post-menu :post="$post" />
+        </div>
         @endforeach
     </div>
 </div>
@@ -92,10 +95,13 @@
             </div>
             <div class="divide-y divide-gray-100 dark:divide-gray-700">
                 @foreach($group['posts'] as $post)
-                <a href="/posts/{{ $post->slug }}" class="block py-2">
-                    <p class="text-xs text-gray-400 truncate">{{ $post->author->name }} · {{ $post->published_at?->diffForHumans() }}</p>
-                    <p class="text-sm font-semibold text-gray-800 dark:text-gray-200 font-nepali line-clamp-2">{{ $post->title }}</p>
-                </a>
+                <div class="flex items-center gap-2 py-2">
+                    <a href="/posts/{{ $post->slug }}" class="flex-1 min-w-0">
+                        <p class="text-xs text-gray-400 truncate">{{ $post->author->name }} · {{ $post->published_at?->diffForHumans() }}</p>
+                        <p class="text-sm font-semibold text-gray-800 dark:text-gray-200 font-nepali line-clamp-2">{{ $post->title }}</p>
+                    </a>
+                    <x-post-menu :post="$post" />
+                </div>
                 @endforeach
             </div>
         </div>

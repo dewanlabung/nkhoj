@@ -18,6 +18,9 @@
         @if($post->category)
         <span class="absolute top-2 left-2 text-xs px-2 py-0.5 rounded-full font-semibold text-white" style="background-color: {{ $post->category->color ?? '#6366f1' }}">{{ $post->category->displayName() }}</span>
         @endif
+        <div class="absolute top-1.5 right-1.5 bg-black/30 hover:bg-black/50 rounded-full backdrop-blur-sm" @click.stop.prevent>
+            <x-post-menu :post="$post" :light="true" />
+        </div>
     </div>
     <div class="p-3">
         <h3 class="font-bold text-sm text-gray-900 dark:text-white leading-snug font-nepali line-clamp-2 group-hover:text-brand-600 transition-colors">{{ $post->title }}</h3>
