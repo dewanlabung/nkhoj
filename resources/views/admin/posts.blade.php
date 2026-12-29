@@ -134,6 +134,7 @@
                 <th class="text-left px-5 py-3 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide hidden lg:table-cell">Format</th>
                 <th class="text-left px-5 py-3 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">Views</th>
                 <th class="text-left px-5 py-3 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">Status</th>
+                <th class="text-left px-5 py-3 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide hidden lg:table-cell">Audience</th>
                 <th class="px-5 py-3"></th>
             </tr>
         </thead>
@@ -167,6 +168,17 @@
                         <button class="text-xs px-2 py-1.5 bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-lg hover:bg-brand-100 font-medium">Set</button>
                     </form>
                 </td>
+                <td class="px-5 py-3 hidden lg:table-cell">
+                    <form method="POST" action="/admin/privacy/post/{{ $post->id }}" class="flex items-center gap-1">
+                        @csrf @method('PATCH')
+                        <select name="visibility" class="text-xs border border-gray-200 dark:border-gray-600 rounded-lg px-2 py-1.5 bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="public"  {{ ($post->audience ?? 'public') === 'public'  ? 'selected' : '' }}>Public</option>
+                            <option value="friends" {{ ($post->audience ?? '') === 'friends' ? 'selected' : '' }}>Friends</option>
+                            <option value="only_me" {{ ($post->audience ?? '') === 'only_me' ? 'selected' : '' }}>Only me</option>
+                        </select>
+                        <button class="text-xs px-2 py-1.5 bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-lg hover:bg-brand-100 font-medium">Set</button>
+                    </form>
+                </td>
                 <td class="px-5 py-3">
                     <div class="flex items-center gap-2">
                         <a href="/posts/{{ $post->id }}/edit" class="text-xs text-blue-500 hover:text-blue-700 font-medium">Edit</a>
@@ -184,7 +196,7 @@
                 </td>
             </tr>
             @empty
-            <tr><td colspan="7" class="text-center py-12 text-gray-400 dark:text-gray-500">No posts found.</td></tr>
+            <tr><td colspan="8" class="text-center py-12 text-gray-400 dark:text-gray-500">No posts found.</td></tr>
             @endforelse
         </tbody>
     </table>
