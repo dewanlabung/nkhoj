@@ -213,7 +213,9 @@ $socialDefs = [
                         <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                         Member since {{ $user->created_at->format('M d, Y') }}
                     </div>
-                    @if($isOwn || $user->role === 'admin')
+                    {{-- Admins' emails stay visible to everyone (existing contact-the-admin behavior,
+                         kept as-is); everyone else's follows their own email_visibility setting. --}}
+                    @if($isOwn || $user->role === 'admin' || $user->canEmailBeViewedBy(auth()->user()))
                     <div class="flex items-center gap-2">
                         <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                         {{ $user->email }}
