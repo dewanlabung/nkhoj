@@ -76,6 +76,22 @@ class PollPagesTest extends TestCase
         $this->assertNull(Poll::find($poll->id));
     }
 
+    public function test_voting_from_the_page(): void
+    {
+        $poll = $this->poll($this->user());
+        $option = $poll->options()->value('id');
+        $this->get("/polls/{$poll->id}")->assertOk()->assertSee('View results')->assertSee('type="radio"', false);
+
+        // Without scripts the reader goes back to the page rather than to raw data.
+        $this->from("/polls/{$poll->id}")->post("/polls/{$poll->id}/vote", ['option_id' => $option])->assertRedirect("/polls/{$poll->id}");
+
+        $reader = $this->user();
+        $this->actingAs($reader)->postJson("/polls/{$poll->id}/vote", ['option_id' => $option])->assertOk();
+        $this->actingAs($reader)->postJson("/polls/{$poll->id}/vote", ['option_id' => $option])
+            ->assertStatus(422)->assertJson(['voted' => true, 'error' => 'Already voted.'])->assertJsonStructure(['results', 'total']);
+        $this->actingAs($reader)->get("/polls/{$poll->id}")->assertSee("voted: true", false);
+    }
+
     public function test_saving_and_the_sidebar_widget(): void
     {
         $admin = $this->user('admin');

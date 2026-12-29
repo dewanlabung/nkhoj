@@ -54,7 +54,8 @@ class PollController extends Controller
             })->exists();
 
         if ($existing) {
-            return $this->refuse($request, 'Already voted.');
+            // Sends the counts too, so a reader who voted earlier sees them instead of the form.
+            return $this->refuse($request, 'Already voted.', $this->tally($poll) + ['voted' => true]);
         }
 
         PollVote::create([
@@ -155,9 +156,9 @@ class PollController extends Controller
         return $poll;
     }
 
-    private function refuse(Request $request, string $message)
+    private function refuse(Request $request, string $message, array $extra = [])
     {
-        return $request->expectsJson() ? response()->json(['error' => $message], 422) : back()->with('error', $message);
+        return $request->expectsJson() ? response()->json(['error' => $message] + $extra, 422) : back()->with('error', $message);
     }
 
     private function tally(Poll $poll): array
