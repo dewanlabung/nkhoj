@@ -5,7 +5,6 @@ namespace App\Domains\Blog\Http\Controllers;
 use App\Http\Controllers\Controller;
 
 use App\Domains\Blog\Models\ReactionType;
-use App\Models\Blog\Bookmark;
 use App\Models\Blog\Comment;
 use App\Models\LoggingAnalytics\DailyAnalytic;
 use App\Models\Blog\Post;
@@ -70,13 +69,8 @@ class PostController extends Controller
         $customFields   = collect();
 
         $userReaction = null;
-        $isBookmarked = false;
         if (auth()->check()) {
             $userReaction = $post->reactions()->where('user_id', auth()->id())->value('emoji');
-            $isBookmarked = Bookmark::where('user_id', auth()->id())
-                ->where('bookmarkable_type', \App\Models\Blog\Post::class)
-                ->where('bookmarkable_id', $post->id)
-                ->exists();
         }
 
         // Load sidebar widgets for post page
@@ -111,7 +105,7 @@ class PostController extends Controller
             $widgetData['settings'] = File::exists($path) ? (json_decode(File::get($path), true) ?? []) : [];
         }
 
-        return view('posts.show', compact('post', 'related', 'tagRecommended', 'comments', 'reactionCounts', 'reactionTypes', 'userReaction', 'isBookmarked', 'sidebarWidgets', 'widgetData', 'customFields'));
+        return view('posts.show', compact('post', 'related', 'tagRecommended', 'comments', 'reactionCounts', 'reactionTypes', 'userReaction', 'sidebarWidgets', 'widgetData', 'customFields'));
     }
 
     public function share(string $slug)
