@@ -14,13 +14,29 @@ class NotificationPreference extends Model
         'push'   => 'boolean',
     ];
 
+    /** The notification types the app actually dispatches, with a user-facing label each. */
+    public static function types(): array
+    {
+        return [
+            'follow'            => 'Someone follows you',
+            'new_post'          => 'Someone you follow publishes a new post',
+            'comment'           => 'Someone comments on your post',
+            'reaction'          => 'Someone reacts to a comment on your post',
+            'badge'             => 'You earn a badge',
+            'hashtags'          => 'Digest of new posts in hashtags you follow',
+            'page_message'      => 'You get a message on a page you manage',
+            'page_admin_invite' => 'You are invited to help manage a page',
+        ];
+    }
+
     public static function defaultsFor(int $userId): void
     {
-        $types = ['comment', 'follow', 'new_post', 'like', 'mention'];
-        foreach ($types as $type) {
+        $defaults = app(\App\Services\SiteSettingsService::class)->get()['notifications']['defaults'] ?? [];
+        foreach (array_keys(static::types()) as $type) {
+            $d = $defaults[$type] ?? ['in_app' => true, 'email' => false, 'push' => false];
             static::firstOrCreate(
                 ['user_id' => $userId, 'type' => $type],
-                ['in_app' => true, 'email' => false, 'push' => false]
+                ['in_app' => (bool) ($d['in_app'] ?? true), 'email' => (bool) ($d['email'] ?? false), 'push' => (bool) ($d['push'] ?? false)]
             );
         }
     }

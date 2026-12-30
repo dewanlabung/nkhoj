@@ -11,13 +11,7 @@ class NotificationPreferenceController extends Controller
     public function index()
     {
         $user  = auth()->user();
-        $types = [
-            'comment'  => 'Someone comments on your post',
-            'follow'   => 'Someone follows you',
-            'new_post' => 'Author you follow publishes',
-            'like'     => 'Someone likes your post',
-            'mention'  => 'Someone mentions you',
-        ];
+        $types = NotificationPreference::types();
         try {
             NotificationPreference::defaultsFor($user->id);
             $prefs = $user->notificationPreferences()->get()->keyBy('type');
@@ -34,7 +28,7 @@ class NotificationPreferenceController extends Controller
         }
 
         $user  = auth()->user();
-        $types = ['comment', 'follow', 'new_post', 'like', 'mention'];
+        $types = array_keys(NotificationPreference::types());
 
         try {
             foreach ($types as $type) {
