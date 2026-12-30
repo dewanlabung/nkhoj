@@ -17,6 +17,7 @@ confirmation is required, `auth/register` returns `verification_required` and no
 
 ## Public reading
 `posts`, `posts/{slug}`, `categories`, `events`, `events/{slug}`, `recipes`, `recipes/{slug}`,
+`communities`, `communities/{slug}`, `communities/{slug}/posts`,
 `questions`, `questions/{slug}`, `pages`, `pages/{slug}`, `pages/{slug}/posts`,
 `stories`, `stories/{id}`, `hashtags`, `hashtags/{slug}`, `search`, `users/{username}`, `blog`,
 `reaction-types`, `custom-fields`
@@ -128,6 +129,25 @@ mandatory custom field value is rejected and the ticket is never created.
 
 Recipes are their own module again as of 2026-12-30 (they were briefly stored as a `post`
 with `post_format=recipe`); the `/recipes*` JSON fields above are unchanged either way.
+
+## Communities
+
+Groups members join and post into together — public, closed (join needs approval) or
+secret (members-only). Not part of the generic "Your own content" table above since
+membership, not ownership, is what gates reading and posting.
+
+| Call | Does |
+|---|---|
+| `GET communities` (`?q=`) | public communities, most members first |
+| `GET communities/{slug}` | one community (403 if private and you're not an approved member/admin) |
+| `GET communities/{slug}/posts` | its posts (published only, plus your own pending ones) |
+| `GET me/communities` (token) | communities you've joined |
+| `POST communities` (`name`, `privacy`, `category_id?`, `description?`, `require_post_approval?`, `cover?`) | create — you become its first admin |
+| `POST communities/{slug}/join` | join (pending if closed/secret) — limited to 20 a minute |
+| `POST communities/{slug}/leave` | leave (admins can't leave if they're the only one) |
+| `POST communities/{slug}/posts` (`body`) | post into a community you've joined — limited to 15 a minute; held for approval if the community requires it |
+
+Moderation (approving members/posts, settings, admin roles) is website-only for now.
 
 ## AI Spam Guard
 `GET spam-guard/status` (signed in) returns the caller's own moderation status —

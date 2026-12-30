@@ -177,6 +177,7 @@ class Widget extends Model
             $questions = fn () => $db('questions as q')->whereNull('q.deleted_at');
             $recipes = fn () => $db('recipes as r')->where('r.is_published', true);
             $events = fn () => $db('events as e')->where('e.is_published', true);
+            $communities = fn () => $db('communities as cm')->whereNull('cm.deleted_at')->where('cm.privacy', 'public');
 
             // [query, topic column, date column, points, extra points that carry no date (views)]
             $sources = [
@@ -184,6 +185,7 @@ class Widget extends Model
                 [$questions(), 'q.category_id', 'q.created_at', 5, 'q.views_count'],
                 [$recipes(), 'r.category_id', 'r.created_at', 5, 'r.views_count'],
                 [$events(), 'e.category_id', 'e.created_at', 5, '0'],
+                [$communities(), 'cm.category_id', 'cm.created_at', 5, '0'],
                 [$posts()->join('comments as c', 'c.post_id', '=', 'p.id')->where('c.is_approved', true)->whereNull('c.deleted_at'), 'p.category_id', 'c.created_at', 3, '0'],
                 [$posts()->join('reactions as x', 'x.post_id', '=', 'p.id'), 'p.category_id', 'x.created_at', 2, '0'],
                 [$questions()->join('answers as a', 'a.question_id', '=', 'q.id')->where('a.is_spam_hidden', false), 'q.category_id', 'a.created_at', 4, '0'],
@@ -199,7 +201,7 @@ class Widget extends Model
             foreach ($sources as [$query, $topic, $date, $points, $extra]) {
                 // Events and recipes gained a topic column later than the rest.
                 [$alias, $column] = explode('.', $topic);
-                $table = ['p' => 'posts', 'q' => 'questions', 'r' => 'recipes', 'e' => 'events', 'f' => 'topic_follows'][$alias];
+                $table = ['p' => 'posts', 'q' => 'questions', 'r' => 'recipes', 'e' => 'events', 'cm' => 'communities', 'f' => 'topic_follows'][$alias];
                 if (!\Illuminate\Support\Facades\Schema::hasColumn($table, $column)) {
                     continue;
                 }

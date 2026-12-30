@@ -39,6 +39,7 @@ class AdminMenu
             ],
             'Modules' => [
                 ['Posts', 'file', [['All posts', '/admin/posts'], ['Pending', '/admin/posts?status=draft'], ['Scheduled', '/admin/posts?status=scheduled'], ['Archived', '/admin/posts?status=archived']]],
+                ['Communities', 'users', '/admin/communities'],
                 ['Events', 'calendar', [['All events', '/admin/events'], ['Categories', '/admin/event-categories']]],
                 ['Recipes', 'bowl', [['All recipes', '/admin/recipes'], ['Categories', '/admin/recipe-categories']]],
                 ['Questions', 'help', '/admin/questions'],
@@ -124,6 +125,7 @@ class AdminMenu
             'calendar' => 'M8 2v4M16 2v4M3 10h18M5 6h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z',
             'bowl' => 'M4 12h16a8 8 0 01-16 0zM9 4.5L10.5 7M15 4.5L13.5 7M12 3v5',
             'help' => 'M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9a2.5 2.5 0 114.9.8c0 1.7-2.4 1.7-2.4 3.2M12 17h.01',
+            'users' => 'M17 21v-2a4 4 0 00-3-3.87M14 7a4 4 0 010 7.75M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2M9 11a4 4 0 100-8 4 4 0 000 8z',
         ];
     }
 

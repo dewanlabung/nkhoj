@@ -114,6 +114,11 @@ class Category extends Model
         return $this->hasMany(Poll::class);
     }
 
+    public function communities()
+    {
+        return $this->hasMany(\App\Domains\Community\Models\Community::class);
+    }
+
     public function parent()
     {
         return $this->belongsTo(Category::class, 'parent_id');
