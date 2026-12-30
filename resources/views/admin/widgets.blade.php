@@ -53,6 +53,8 @@
             @include('admin.partials._trending_now_editor')
             @php $spReaderCount = '12,400+'; $spReaderLabel = 'Get fresh content from नखोज'; $spLinks = []; @endphp
             @include('admin.partials._social_proof_editor')
+            @php $nlThemes = \App\Models\Core\Widget::newsletterThemes(); $nlDescription = null; $nlPlaceholder = null; $nlButtonLabel = null; $nlPrivacyNote = null; $nlThemeKey = 'gradient'; @endphp
+            @include('admin.partials._newsletter_editor')
             <button class="w-full py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg transition-colors">
                 + Add Widget
             </button>

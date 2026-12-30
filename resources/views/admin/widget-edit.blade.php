@@ -129,6 +129,16 @@
         @endphp
         @include('admin.partials._social_proof_editor')
 
+        @php
+            $nlThemes = \App\Models\Core\Widget::newsletterThemes();
+            $nlDescription = old('config.description', $widget->config['description'] ?? null);
+            $nlPlaceholder = old('config.placeholder', $widget->config['placeholder'] ?? null);
+            $nlButtonLabel = old('config.button_label', $widget->config['button_label'] ?? null);
+            $nlPrivacyNote = old('config.privacy_note', $widget->config['privacy_note'] ?? null);
+            $nlThemeKey = old('config.theme', $widget->config['theme'] ?? 'gradient');
+        @endphp
+        @include('admin.partials._newsletter_editor')
+
         <div class="flex justify-end">
             <button class="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg transition-colors">
                 Save Changes

@@ -97,17 +97,34 @@
 </div>
 
 @elseif($type === 'newsletter')
-<div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
-    <h3 class="font-bold text-gray-900 dark:text-white mb-1 text-sm">📧 {{ $title }}</h3>
-    <p class="text-xs text-gray-400 dark:text-gray-500 mb-3 font-nepali">नयाँ समाचार सिधै इमेलमा पाउनुहोस्।</p>
+@php
+$nlCfg = $widget->config ?? [];
+$nlThemes = \App\Models\Core\Widget::newsletterThemes();
+$nlTheme = $nlThemes[$nlCfg['theme'] ?? 'gradient'] ?? $nlThemes['gradient'];
+$nlDescription = $nlCfg['description'] ?? 'नयाँ समाचार सिधै इमेलमा पाउनुहोस्।';
+$nlPlaceholder = $nlCfg['placeholder'] ?? 'Your email...';
+$nlButtonLabel = $nlCfg['button_label'] ?? 'Subscribe';
+$nlPrivacyNote = $nlCfg['privacy_note'] ?? '';
+@endphp
+<div class="rounded-2xl p-5 shadow-sm {{ $nlTheme['box'] }}">
+    <h3 class="font-bold mb-1 text-sm">{{ $title }}</h3>
+    @if($nlDescription)
+    <p class="text-xs mb-3 font-nepali {{ $nlTheme['desc'] }}">{{ $nlDescription }}</p>
+    @endif
     <form method="POST" action="/newsletter/subscribe" class="space-y-2">
         @csrf
-        <input type="email" name="email" placeholder="your@email.com" required
-            class="w-full text-sm bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 dark:text-white rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all">
-        <button class="w-full py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold rounded-lg transition-colors">
-            Subscribe
+        <input type="email" name="email" placeholder="{{ $nlPlaceholder }}" required maxlength="150" value="{{ old('email') }}"
+            class="w-full text-sm rounded-lg px-3 py-2.5 focus:outline-none transition-all {{ $nlTheme['input'] }}">
+        <button class="w-full py-2.5 text-sm font-bold rounded-lg transition-colors {{ $nlTheme['button'] }}">
+            {{ $nlButtonLabel }}
         </button>
+        @error('email')
+        <p class="text-red-300 text-xs">{{ $message }}</p>
+        @enderror
     </form>
+    @if($nlPrivacyNote)
+    <p class="text-xs mt-3 {{ $nlTheme['note'] }}">{{ $nlPrivacyNote }}</p>
+    @endif
 </div>
 
 @elseif($type === 'about_us')

@@ -91,6 +91,41 @@ class Widget extends Model
         ];
     }
 
+    /**
+     * Preset visual themes for the newsletter widget's box, kept to a fixed set
+     * of classes already compiled into the Tailwind build (tailwind.config.js
+     * content globs scan this file), the same approach as colorPresets().
+     */
+    public static function newsletterThemes(): array
+    {
+        return [
+            'gradient' => [
+                'label'  => 'Brand Gradient',
+                'box'    => 'bg-gradient-to-br from-brand-500 to-brand-600 dark:from-brand-600 dark:to-brand-700 text-white',
+                'desc'   => 'text-brand-100',
+                'input'  => 'text-gray-900 placeholder-gray-600 focus:ring-2 focus:ring-white',
+                'button' => 'bg-white hover:bg-brand-50 text-brand-600',
+                'note'   => 'text-brand-200',
+            ],
+            'card' => [
+                'label'  => 'Light Card',
+                'box'    => 'bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 text-gray-900 dark:text-white',
+                'desc'   => 'text-gray-400 dark:text-gray-500',
+                'input'  => 'bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-brand-500',
+                'button' => 'bg-brand-500 hover:bg-brand-600 text-white',
+                'note'   => 'text-gray-400 dark:text-gray-500',
+            ],
+            'dark' => [
+                'label'  => 'Dark',
+                'box'    => 'bg-gray-900 dark:bg-black text-white',
+                'desc'   => 'text-gray-300',
+                'input'  => 'bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:ring-2 focus:ring-brand-400',
+                'button' => 'bg-brand-500 hover:bg-brand-600 text-white',
+                'note'   => 'text-gray-400',
+            ],
+        ];
+    }
+
     public static function forPosition(string $position): \Illuminate\Database\Eloquent\Collection
     {
         return static::where('where_to_display', $position)
