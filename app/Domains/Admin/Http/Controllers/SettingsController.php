@@ -248,6 +248,27 @@ class SettingsController extends BaseAdminController
         return back()->with('success', 'Saved.');
     }
 
+    // ── Chat Settings ───────────────────────────────────────────
+
+    public function chatSettings()
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        return view('admin.chat-settings', ['chat' => $s['chat'] ?? []]);
+    }
+
+    public function updateChatSettings(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        $s['chat']['enabled']                     = $request->boolean('enabled');
+        $s['chat']['seen_status_enabled']          = $request->boolean('seen_status_enabled');
+        $s['chat']['typing_status_enabled']        = $request->boolean('typing_status_enabled');
+        $s['chat']['delete_for_everyone_enabled']  = $request->boolean('delete_for_everyone_enabled');
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
     private function uploadBrandAsset(Request $request, string $field, string $settingKey): \Illuminate\Http\RedirectResponse
     {
         $this->requireAdmin();

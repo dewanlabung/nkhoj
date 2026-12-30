@@ -475,6 +475,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/notifications-settings/defaults',     [AdminSettings::class, 'updateNotificationsDefaults']);
     Route::get('/accounts-settings',                    [AdminSettings::class, 'accountsSettings']);
     Route::post('/accounts-settings',                   [AdminSettings::class, 'updateAccountsSettings']);
+    Route::get('/chat-settings',                        [AdminSettings::class, 'chatSettings']);
+    Route::post('/chat-settings',                       [AdminSettings::class, 'updateChatSettings']);
     Route::get('/appearance',                           [AdminSettings::class, 'appearance']);
     Route::post('/appearance',                          [AdminSettings::class, 'updateAppearance']);
     Route::get('/auth-settings',                        [AdminSettings::class, 'authSettings']);
@@ -972,6 +974,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/inbox/start',                         [\App\Http\Controllers\InboxController::class, 'start']);
     Route::post('/inbox/{conversation}/send',           [\App\Http\Controllers\InboxController::class, 'send'])->middleware('throttle:60,1');
     Route::get('/inbox/{conversation}/poll',            [\App\Http\Controllers\InboxController::class, 'poll']);
+    Route::post('/inbox/{conversation}/typing',         [\App\Http\Controllers\InboxController::class, 'typing'])->middleware('throttle:30,1');
+    Route::delete('/inbox/{conversation}/messages/{message}', [\App\Http\Controllers\InboxController::class, 'destroy']);
 });
 
 // ─── Stories & Highlights ─────────────────────────────────────────────────────

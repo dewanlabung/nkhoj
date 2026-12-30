@@ -43,25 +43,33 @@
     <div class="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-900 border-x border-gray-100 dark:border-gray-700 px-4 py-3 space-y-2" id="message-list">
         <template x-for="msg in messages" :key="msg.id">
             <div :class="msg.mine ? 'flex justify-end' : 'flex justify-start'">
-                <div :class="[
-                    'max-w-xs px-3 py-2 rounded-2xl text-sm',
-                    msg.mine
-                        ? 'bg-brand-500 text-white rounded-br-sm'
-                        : 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-100 dark:border-gray-700 rounded-bl-sm'
-                ]">
-                    <template x-if="msg.view_once && !msg.mine && !msg.viewed">
-                        <span class="italic opacity-70">👁 Tap to view (view once)</span>
-                    </template>
-                    <template x-if="!(msg.view_once && !msg.mine && !msg.viewed)">
-                        <span x-text="msg.body"></span>
-                    </template>
-                    <div class="text-xs opacity-50 mt-0.5 text-right" x-text="msg.time"></div>
-                    <div x-show="msg.expires_label" class="text-xs opacity-60 flex items-center gap-1">
-                        <span>⏱</span><span x-text="msg.expires_label"></span>
+                <div class="group relative max-w-xs">
+                    <div :class="[
+                        'px-3 py-2 rounded-2xl text-sm',
+                        msg.mine
+                            ? 'bg-brand-500 text-white rounded-br-sm'
+                            : 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-100 dark:border-gray-700 rounded-bl-sm'
+                    ]">
+                        <template x-if="msg.view_once && !msg.mine && !msg.viewed">
+                            <span class="italic opacity-70">👁 Tap to view (view once)</span>
+                        </template>
+                        <template x-if="!(msg.view_once && !msg.mine && !msg.viewed)">
+                            <span x-text="msg.body"></span>
+                        </template>
+                        <div class="text-xs opacity-50 mt-0.5 text-right" x-text="msg.time"></div>
+                        <div x-show="msg.expires_label" class="text-xs opacity-60 flex items-center gap-1">
+                            <span>⏱</span><span x-text="msg.expires_label"></span>
+                        </div>
                     </div>
+                    <button x-show="msg.mine && deleteEnabled" @click="deleteMessage(msg.id)"
+                        class="absolute -left-6 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition-opacity text-xs">
+                        ✕
+                    </button>
                 </div>
             </div>
         </template>
+        <div x-show="seenEnabled && lastMineSeen" class="text-right text-xs text-gray-400 pr-1">Seen</div>
+        <div x-show="typingEnabled && otherTyping" class="text-xs text-gray-400 italic">{{ $other->name }} is typing…</div>
     </div>
 
     {{-- Input --}}
@@ -84,7 +92,7 @@
             <button @click="showOptions = !showOptions" class="text-gray-400 hover:text-brand-500 transition-colors flex-shrink-0" title="Message options">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01"/></svg>
             </button>
-            <input x-model="chatInput" @keydown.enter="sendMessage()" type="text" maxlength="1000"
+            <input x-model="chatInput" @keydown.enter="sendMessage()" @input="notifyTyping()" type="text" maxlength="1000"
                    placeholder="Type a message..."
                    class="flex-1 px-3 py-2 text-sm border border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-400">
             <button @click="sendMessage()" :disabled="!chatInput.trim()"
@@ -106,6 +114,7 @@ function inboxChat(convId) {
             'view_once' => (bool)$m->is_view_once,
             'viewed' => (bool)$m->viewed_at,
             'time' => $m->created_at->format('H:i'),
+            'created_iso' => $m->created_at->toIso8601String(),
             'expires_label' => $m->expires_at ? 'Expires ' . $m->expires_at->diffForHumans() : null,
         ])),
         chatInput: '',
@@ -116,6 +125,21 @@ function inboxChat(convId) {
         coinBalance: {{ $wallet->balance }},
         lastId: {{ $messages->last()?->id ?? 0 }},
         pollInterval: null,
+        typingDebounce: null,
+        lastTypingPing: 0,
+        otherTyping: false,
+        otherLastReadAt: {{ $otherLastReadAt ? '"' . $otherLastReadAt->toIso8601String() . '"' : 'null' }},
+        seenEnabled: {{ ($chat['seen_status_enabled'] ?? true) ? 'true' : 'false' }},
+        typingEnabled: {{ ($chat['typing_status_enabled'] ?? true) ? 'true' : 'false' }},
+        deleteEnabled: {{ ($chat['delete_for_everyone_enabled'] ?? true) ? 'true' : 'false' }},
+
+        get lastMineSeen() {
+            if (!this.otherLastReadAt) return false;
+            const mine = this.messages.filter(m => m.mine);
+            if (!mine.length) return false;
+            const last = mine.at(-1);
+            return !!last.created_iso && new Date(last.created_iso) <= new Date(this.otherLastReadAt);
+        },
 
         init() {
             this.pollInterval = setInterval(() => this.poll(), 5000);
@@ -127,10 +151,34 @@ function inboxChat(convId) {
                 const r = await fetch(`/inbox/${convId}/poll?since=${this.lastId}`);
                 const data = await r.json();
                 if (data.messages?.length) {
-                    this.messages.push(...data.messages.map(m => ({...m, mine: m.sender_id === myId})));
+                    this.messages.push(...data.messages);
                     this.lastId = data.messages.at(-1).id;
                     this.$nextTick(() => this.scrollToBottom());
                 }
+                this.otherTyping = !!data.other_typing;
+                if (data.other_last_read_at) this.otherLastReadAt = data.other_last_read_at;
+            } catch {}
+        },
+
+        notifyTyping() {
+            if (!this.typingEnabled) return;
+            const now = Date.now();
+            if (now - this.lastTypingPing < 3000) return;
+            this.lastTypingPing = now;
+            fetch(`/inbox/${convId}/typing`, {
+                method: 'POST',
+                headers: {'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content}
+            }).catch(() => {});
+        },
+
+        async deleteMessage(id) {
+            if (!this.deleteEnabled) return;
+            try {
+                await fetch(`/inbox/${convId}/messages/${id}`, {
+                    method: 'DELETE',
+                    headers: {'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content}
+                });
+                this.messages = this.messages.filter(m => m.id !== id);
             } catch {}
         },
 
