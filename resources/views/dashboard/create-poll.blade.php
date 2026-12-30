@@ -72,6 +72,16 @@
                         </select>
                     </div>
 
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Who can see this poll</label>
+                        <select name="audience"
+                                class="w-full border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2.5 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-brand-300 outline-none">
+                            <option value="public" {{ old('audience', 'public') === 'public' ? 'selected' : '' }}>Public — anyone</option>
+                            <option value="friends" {{ old('audience') === 'friends' ? 'selected' : '' }}>Friends — mutual followers only</option>
+                            <option value="only_me" {{ old('audience') === 'only_me' ? 'selected' : '' }}>Only me</option>
+                        </select>
+                    </div>
+
                     @php
                     $toggles = [
                         ['name' => 'is_featured',      'label' => 'Add to Featured'],

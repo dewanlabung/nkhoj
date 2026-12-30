@@ -22,6 +22,9 @@ Artisan::command('newsletter:send', function (\App\Services\Newsletter\Mailing $
 })->purpose('Send the next batch of queued newsletter emails');
 Schedule::command('newsletter:send')->everyMinute()->withoutOverlapping();
 
+Schedule::command('gov:collect')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('gov:draft')->everyFiveMinutes()->withoutOverlapping(10);
+
 Schedule::command('schedule:health')->everyMinute();
 
 // AI auto-post generation — 6:00 AM and 5:00 PM server time. Daily and weekly topics

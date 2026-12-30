@@ -120,6 +120,34 @@
             <span class="text-xs text-yellow-600 dark:text-yellow-400 font-semibold">Unverified</span>
             @endif
         </div>
+
+        <form method="POST" action="/privacy/user/{{ $user->id }}" class="mt-4 flex items-center gap-3">
+            @csrf @method('PATCH')
+            <label for="email_visibility" class="text-sm text-gray-600 dark:text-gray-300">Who can see this email on your profile</label>
+            <select name="visibility" id="email_visibility" onchange="this.form.submit()"
+                class="border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="public" @selected($user->email_visibility === 'public')>Everyone</option>
+                <option value="friends" @selected($user->email_visibility === 'friends')>Friends (mutual follows)</option>
+                <option value="only_me" @selected($user->email_visibility === 'only_me')>Only me</option>
+            </select>
+        </form>
+    </div>
+
+    {{-- Last seen / online status visibility --}}
+    <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
+        <h2 class="font-bold text-gray-900 dark:text-white mb-2">Last Seen &amp; Online Status</h2>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Controls the "Last seen" label and green online dot on your profile.</p>
+
+        <form method="POST" action="/privacy/user-last-seen/{{ $user->id }}" class="flex items-center gap-3">
+            @csrf @method('PATCH')
+            <label for="last_seen_visibility" class="text-sm text-gray-600 dark:text-gray-300">Who can see this</label>
+            <select name="visibility" id="last_seen_visibility" onchange="this.form.submit()"
+                class="border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="public" @selected($user->last_seen_visibility === 'public')>Everyone</option>
+                <option value="friends" @selected($user->last_seen_visibility === 'friends')>Friends (mutual follows)</option>
+                <option value="only_me" @selected($user->last_seen_visibility === 'only_me')>Only me</option>
+            </select>
+        </form>
     </div>
 </div>
 @endsection

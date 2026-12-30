@@ -1,0 +1,21 @@
+# Performance Comparison
+
+## Ranked bottleneck risk, both systems combined
+
+1. **Sngine — feed query cost scales with the viewer's own connection-graph size** (`newsfeed_sources_clause()` inlines the full friends/follows/pages/groups/events id arrays into a literal SQL `IN(...)` on every request). No BeMusic equivalent exists to compare (no feed), but this remains the single worst-known risk across either codebase — see `engineering/performance-analysis.md`.
+2. **BeMusic — synchronous third-party calls inside the request cycle.** `AlbumLoader::load()` calls out to Spotify/Deezer (`MusicMetadataProvider::importAlbum`) synchronously when its cached data is stale, blocking the user's page load on third-party API latency. Sngine has a structurally similar risk class (synchronous AI-provider calls for content-authoring assistance, per `functions-ai.php`), though not confirmed blocking in the same way.
+3. **BeMusic — search reindexing may run synchronously.** Laravel Scout's `queue` config defaults to `false` and isn't overridden in the app's own `scout.php`; reindexing on Track/Album/Artist/User saves runs in-request unless `SCOUT_QUEUE=true` is set at deploy time (unconfirmed live value — no `.env` present in this workspace to check). Sngine has no equivalent search-indexing step to compare against.
+4. **Sngine — unbounded `posts_cache` growth**, no TTL. BeMusic's caching (Spotify charts, radio recommendations) is deliberately time-bounded (multi-day TTLs) — the better pattern.
+5. **Both — cache store defaults that don't scale horizontally out of the box.** BeMusic's `CACHE_STORE` defaults to `file` (not shared across horizontally-scaled app servers) even though `predis/predis` is already a dependency, so moving to Redis is purely a config change at deploy time. Sngine has Redis available (`relations_cache_get`, `widget_pool_ids`, `widget_cache`) but doesn't apply it to the one query that needs it most (the feed query itself).
+6. **Sngine — inconsistent indexing** (`dating_swipes`/`dating_matches` well-tuned; `notifications`/`conversations_messages`/`friends` under-indexed). **BeMusic — generally consistent eager-loading with no confirmed N+1**, one flagged-but-unconfirmed query shape (`FetchContentForChannelFromLocal::nonEmptyGenres()`) needing an index check.
+7. **Sngine — single shell-spawned realtime daemon** (PHP Workerman or Node, admin's choice), a scaling ceiling and SPOF. **BeMusic — pluggable broadcast driver** (Pusher/Ably/Reverb/Null) avoids this specific risk by design, though only one channel is actually wired today so its real-world scaling behavior under a large social graph (presence, typing indicators, live counters) is untested by either reference system.
+
+## Positive patterns worth adopting
+
+- **BeMusic**: `Model::preventLazyLoading()` enabled outside production as a dev-time trip-wire against N+1 regressions — cheap, mechanical, and directly portable to the new platform's local/CI environment.
+- **BeMusic**: consistently capped/paginated listing endpoints; correct use of `ShouldQueue` for thumbnails, CSV exports, and notifications (i.e., the *expensive-but-not-urgent* work is queued even where the *latency-sensitive* work above isn't).
+- **Sngine**: stories' stored-expiry-at-write-time + locked cron sweep avoids a query-time filter that would otherwise scale with story volume — a genuinely good design independent of the system's other feed problems.
+
+## Verdict for the independent platform
+
+Neither system should be trusted as a load-tested reference — both audits here are static-analysis-only (per `engineering/performance-analysis.md`'s own caveat, which applies equally to the BeMusic pass). The concrete, portable lessons are: (1) never let a feed/listing query's cost scale with a user's own graph or library size — paginate and index for the real query shape; (2) never call a third-party API or do search-indexing synchronously inside a user-facing request — queue it; (3) pick a cache store that scales horizontally from day one, don't inherit a `file`-driver default into production; (4) enable a lazy-loading trip-wire in non-production environments from the first migration, not after the first N+1 incident.

@@ -49,6 +49,23 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
+        // Keep the search index in sync in real time; a full search:rebuild is only
+        // needed for backfill or to clear out anything these events ever missed.
+        \Illuminate\Support\Facades\Event::listen('eloquent.saved: *', function (string $event, array $data) {
+            if ($type = \App\Services\SearchIndexer::typeFor($data[0])) {
+                try {
+                    \App\Services\SearchIndexer::indexOne($data[0], $type);
+                } catch (\Throwable $e) {
+                    report($e); // search indexing must never stop someone's edit from saving
+                }
+            }
+        });
+        \Illuminate\Support\Facades\Event::listen('eloquent.deleted: *', function (string $event, array $data) {
+            if ($type = \App\Services\SearchIndexer::typeFor($data[0])) {
+                \App\Services\SearchIndexer::removeOne($type, $data[0]->getKey());
+            }
+        });
+
         Relation::morphMap([
             'App\Models\Question'          => \App\Models\QnA\Question::class,
             'App\Models\Category'          => \App\Models\Blog\Category::class,

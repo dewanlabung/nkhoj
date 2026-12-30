@@ -2,6 +2,8 @@
 
 namespace App\Domains\Blog\Services;
 
+use App\Domains\Events\Models\Event;
+use App\Domains\Recipes\Models\Recipe;
 use App\Models\Blog\Bookmark;
 use App\Models\Blog\BookmarkCollection;
 use App\Models\Blog\Post;
@@ -11,8 +13,11 @@ use Illuminate\Database\Eloquent\Model;
 class BookmarkService
 {
     private array $typeMap = [
-        'post' => Post::class,
-        'page' => SocialPage::class,
+        'post'   => Post::class,
+        'page'   => SocialPage::class,
+        'recipe' => Recipe::class,
+        'event'  => Event::class,
+        'poll'   => \App\Domains\Blog\Models\Poll::class,
     ];
 
     public function getTypeMap(): array
@@ -29,14 +34,14 @@ class BookmarkService
     {
         $modelClass = $this->resolveModel($type);
         $model      = $modelClass::findOrFail($id);
+        abort_if($model instanceof \App\Domains\Blog\Models\Poll && !$model->canBeSeenBy(\App\Models\UserEngagement\User::find($userId)), 404);
 
-        $existing = Bookmark::where('user_id', $userId)
-            ->where('bookmarkable_type', $modelClass)
+        $removed = Bookmark::where('user_id', $userId)
+            ->whereIn('bookmarkable_type', Bookmark::typesFor($modelClass))
             ->where('bookmarkable_id', $model->id)
-            ->first();
+            ->delete();
 
-        if ($existing) {
-            $existing->delete();
+        if ($removed) {
             return false;
         }
 
@@ -53,13 +58,12 @@ class BookmarkService
     public function togglePost(int $postId, int $userId): array
     {
         $post     = Post::findOrFail($postId);
-        $existing = Bookmark::where('user_id', $userId)
-            ->where('bookmarkable_type', Post::class)
+        $removed = Bookmark::where('user_id', $userId)
+            ->whereIn('bookmarkable_type', Bookmark::typesFor(Post::class))
             ->where('bookmarkable_id', $postId)
-            ->first();
+            ->delete();
 
-        if ($existing) {
-            $existing->delete();
+        if ($removed) {
             $action = 'removed';
         } else {
             Bookmark::create([
@@ -70,7 +74,7 @@ class BookmarkService
             $action = 'saved';
         }
 
-        $count = Bookmark::where('bookmarkable_type', Post::class)
+        $count = Bookmark::whereIn('bookmarkable_type', Bookmark::typesFor(Post::class))
             ->where('bookmarkable_id', $postId)
             ->count();
 

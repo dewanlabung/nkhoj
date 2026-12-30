@@ -114,6 +114,7 @@ class DashboardController extends Controller
             'body'          => 'nullable|string',
             'category_id'   => $this->topicRequirementRule($request->input('post_format')) . '|exists:categories,id',
             'status'        => 'in:draft,published',
+            'audience'      => ['nullable', \Illuminate\Validation\Rule::in(\App\Core\Services\AudienceVisibility::OPTIONS)],
             'post_format'   => 'nullable|string|max:50',
             'seo_title'     => 'nullable|string|max:160',
             'seo_desc'      => 'nullable|string|max:320',
@@ -134,7 +135,7 @@ class DashboardController extends Controller
             $this->guardTopicChoice((int) $data['category_id'], $data['post_format'] ?? null);
         }
 
-        $thumbnailUrl = $data['thumbnail_url'] ?? null;
+        $thumbnailUrl = $this->savedImageAddress($data['thumbnail_url'] ?? null);
         if ($request->hasFile('thumbnail')) {
             $thumbnailUrl = $this->saveOptimizedThumbnail($request->file('thumbnail'), 'posts');
         }
@@ -166,6 +167,7 @@ class DashboardController extends Controller
             'excerpt'       => $data['excerpt'] ?? null,
             'body'          => $bodyBlocks,
             'status'        => $data['status'] ?? 'draft',
+            'audience'      => $data['audience'] ?? 'public',
             'post_format'   => $data['post_format'] ?? 'article',
             'seo_title'     => $data['seo_title'] ?? null,
             'seo_desc'      => $data['seo_desc'] ?? null,
@@ -244,6 +246,7 @@ class DashboardController extends Controller
             'category_id'   => 'nullable|exists:categories,id',
             'status'         => 'in:draft,published,scheduled,archived',
             'visibility'     => 'nullable|in:public,members,private',
+            'audience'       => ['nullable', \Illuminate\Validation\Rule::in(\App\Core\Services\AudienceVisibility::OPTIONS)],
             'scheduled_at'   => 'nullable|date',
             'seo_title'      => 'nullable|string|max:160',
             'seo_desc'       => 'nullable|string|max:320',
@@ -274,7 +277,9 @@ class DashboardController extends Controller
         }
         $data['category_id'] = $newTopicId;
 
-        $thumbnailUrl = $data['thumbnail_url'] ?? $post->thumbnail_url;
+        $thumbnailUrl = str_starts_with((string) ($data['thumbnail_url'] ?? ''), 'blob:')
+            ? $post->thumbnail_url
+            : ($data['thumbnail_url'] ?? $post->thumbnail_url);
         if ($request->hasFile('thumbnail')) {
             $thumbnailUrl = $this->saveOptimizedThumbnail($request->file('thumbnail'), 'posts');
         }
@@ -305,6 +310,7 @@ class DashboardController extends Controller
             'body'           => $this->textToBlocks($data['body'] ?? ''),
             'status'         => $data['status'],
             'visibility'     => $data['visibility'] ?? 'public',
+            'audience'       => $data['audience'] ?? $post->audience,
             'scheduled_at'   => $data['scheduled_at'] ?? null,
             'seo_title'      => $data['seo_title'] ?? null,
             'seo_desc'       => $data['seo_desc'] ?? null,
@@ -380,5 +386,10 @@ class DashboardController extends Controller
             'while_editable' => $post->status !== 'published',
             default          => false,
         };
+    }
+
+    private function savedImageAddress(?string $url): ?string
+    {
+        return $url && !str_starts_with($url, 'blob:') ? $url : null;
     }
 }

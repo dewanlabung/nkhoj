@@ -3,6 +3,7 @@
 namespace App\Traits;
 
 use Illuminate\Support\Str;
+use Intervention\Image\Format;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Drivers\Gd\Driver;
 
@@ -20,9 +21,9 @@ trait SavesOptimizedThumbnail
 
         try {
             $manager = new ImageManager(new Driver());
-            $manager->read($file->getRealPath())
+            $manager->decode($file->getRealPath())
                 ->scaleDown(1200, 675)
-                ->toWebp(80)
+                ->encodeUsingFormat(Format::WEBP, quality: 80)
                 ->save($destPath);
         } catch (\Throwable) {
             $filename = time() . '_' . Str::slug($file->getClientOriginalName()) . '.' . $file->getClientOriginalExtension();

@@ -220,13 +220,14 @@
                                     class="absolute top-2 right-2 w-6 h-6 bg-black/60 hover:bg-black/80 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs">×</button>
                             </div>
                         </div>
-                        <input type="file" name="thumbnail_file" x-ref="fileInput" class="hidden" accept="image/*"
+                        <input type="file" name="thumbnail" x-ref="fileInput" class="hidden" accept="image/*"
                             @change="preview = URL.createObjectURL($event.target.files[0])">
                         <input type="url" name="thumbnail_url"
                             value="{{ old('thumbnail_url') }}"
                             x-model="preview"
                             placeholder="Or paste image URL…"
                             class="w-full text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        @include('dashboard.partials.thumbnail-studio')
                         <input type="text" name="image_caption"
                             value="{{ old('image_caption') }}"
                             placeholder="Caption / alt text"
@@ -260,6 +261,14 @@
                                 <option value="public" {{ old('visibility', 'public') === 'public' ? 'selected' : '' }}>Public</option>
                                 <option value="members" {{ old('visibility') === 'members' ? 'selected' : '' }}>Members Only</option>
                                 <option value="private" {{ old('visibility') === 'private' ? 'selected' : '' }}>Private</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5">Who can see this post</label>
+                            <select name="audience" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <option value="public" {{ old('audience', 'public') === 'public' ? 'selected' : '' }}>Public — anyone</option>
+                                <option value="friends" {{ old('audience') === 'friends' ? 'selected' : '' }}>Friends — mutual followers only</option>
+                                <option value="only_me" {{ old('audience') === 'only_me' ? 'selected' : '' }}>Only me</option>
                             </select>
                         </div>
                         <div>

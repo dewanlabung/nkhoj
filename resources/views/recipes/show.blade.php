@@ -77,9 +77,7 @@
                     <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ $recipe->user->name }}</p>
                     <p class="text-xs text-gray-400">{{ $recipe->created_at->diffForHumans() }}</p>
                 </div>
-                @if(auth()->check() && auth()->id() === $recipe->user_id)
-                <a href="/recipe/{{ $recipe->id }}/edit" class="ml-auto text-xs font-semibold text-brand-600 hover:text-brand-700">Edit Recipe</a>
-                @endif
+                <x-post-menu :post="$recipe" type="recipe" class="ml-auto" />
             </div>
 
             {{-- Recipe info cards --}}

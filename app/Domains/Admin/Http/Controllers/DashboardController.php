@@ -84,7 +84,57 @@ class DashboardController extends BaseAdminController
         $totalSearches   = DB::table('search_logs')->where('created_at', '>=', now()->subDays(30))->count();
         $uniqueSearchers = DB::table('search_logs')->where('created_at', '>=', now()->subDays(30))->distinct('user_id')->count('user_id');
 
-        return view('admin.search-analytics', compact('topQueries', 'zeroResults', 'dailyVolume', 'totalSearches', 'uniqueSearchers'));
+        // Click-through rate and average clicked position per query, the way Google
+        // Search Console pairs them with impressions — joined back onto search_logs
+        // since a click only records which search produced it, not the query text itself.
+        $clicksByQuery = DB::table('search_result_clicks')
+            ->join('search_logs', 'search_logs.id', '=', 'search_result_clicks.search_log_id')
+            ->select('search_logs.query', DB::raw('COUNT(*) as clicks'), DB::raw('AVG(search_result_clicks.position) as avg_position'))
+            ->where('search_result_clicks.created_at', '>=', now()->subDays(30))
+            ->groupBy('search_logs.query')
+            ->get()
+            ->keyBy('query');
+
+        $topQueries = $topQueries->map(function ($row) use ($clicksByQuery) {
+            $click = $clicksByQuery->get($row->query);
+            $row->clicks = $click->clicks ?? 0;
+            $row->avg_position = $click ? round($click->avg_position, 1) : null;
+            $row->ctr = $row->total > 0 ? round(($row->clicks / $row->total) * 100, 1) : 0.0;
+            return $row;
+        });
+
+        $totalClicks = DB::table('search_result_clicks')->where('created_at', '>=', now()->subDays(30))->count();
+        $overallCtr  = $totalSearches > 0 ? round(($totalClicks / $totalSearches) * 100, 1) : 0.0;
+
+        $byCountry = DB::table('search_logs')
+            ->select('country', DB::raw('COUNT(*) as total'))
+            ->where('created_at', '>=', now()->subDays(30))
+            ->whereNotNull('country')
+            ->groupBy('country')
+            ->orderByDesc('total')
+            ->limit(10)
+            ->get();
+
+        $byDevice = DB::table('search_logs')
+            ->select('device_type', DB::raw('COUNT(*) as total'))
+            ->where('created_at', '>=', now()->subDays(30))
+            ->whereNotNull('device_type')
+            ->groupBy('device_type')
+            ->orderByDesc('total')
+            ->get();
+
+        $byType = DB::table('search_logs')
+            ->select('search_type', DB::raw('COUNT(*) as total'))
+            ->where('created_at', '>=', now()->subDays(30))
+            ->whereNotNull('search_type')
+            ->groupBy('search_type')
+            ->orderByDesc('total')
+            ->get();
+
+        return view('admin.search-analytics', compact(
+            'topQueries', 'zeroResults', 'dailyVolume', 'totalSearches', 'uniqueSearchers',
+            'byCountry', 'byDevice', 'byType', 'totalClicks', 'overallCtr'
+        ));
     }
 
     public function analyticsReport(Request $request)

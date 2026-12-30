@@ -178,6 +178,85 @@ class EventController extends Controller
         return redirect("/events/{$event->slug}")->with('success', 'Event created!');
     }
 
+    public function edit(Event $event)
+    {
+        abort_unless(auth()->id() === $event->user_id, 403);
+
+        $categories = EventCategory::active()->get();
+        $customFields = CustomField::activeFor('event')->where('show_in_registration', true)->values();
+        $topics = Topic::roots()->enabled()->orderBy('sort_order')->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get()
+            ->filter(fn (Topic $t) => $t->canBePostedToBy(auth()->user()));
+        $currentTags = $event->tags->pluck('name_en')->all();
+
+        return view('events.edit', compact('event', 'categories', 'customFields', 'topics', 'currentTags'));
+    }
+
+    public function update(Request $request, Event $event)
+    {
+        abort_unless(auth()->id() === $event->user_id, 403);
+
+        $data = $request->validate([
+            'title'            => 'required|string|max:200',
+            'description'      => 'nullable|string|max:5000',
+            'category'         => 'nullable|string|max:100',
+            'category_id'      => 'nullable|exists:categories,id',
+            'event_type'       => 'required|in:in-person,online,hybrid',
+            'starts_at'        => 'required|date',
+            'ends_at'          => 'nullable|date|after:starts_at',
+            'venue'            => 'nullable|string|max:200',
+            'location'         => 'nullable|string|max:300',
+            'organizer'        => 'nullable|string|max:200',
+            'registration_url' => 'nullable|url|max:500',
+            'ticket_price'     => 'nullable|numeric|min:0',
+            'thumbnail'        => 'nullable|image|max:4096',
+            'tags'             => 'nullable|string',
+        ]);
+
+        if (!empty($data['category_id']) && (int) $data['category_id'] !== $event->category_id) {
+            $this->guardTopicChoice((int) $data['category_id']);
+        }
+
+        $customFieldInput = $request->input('custom_fields', []);
+        $customFieldErrors = CustomFieldValues::validationErrors('event', $customFieldInput);
+        if ($customFieldErrors) {
+            throw ValidationException::withMessages($customFieldErrors);
+        }
+
+        $thumbnailUrl = $event->thumbnail_url;
+        if ($request->hasFile('thumbnail')) {
+            $thumbnailUrl = $this->saveOptimizedThumbnail($request->file('thumbnail'), 'events');
+        }
+
+        $event->update([
+            'title'            => $data['title'],
+            'description'      => $data['description'] ?? null,
+            'category'         => $data['category'] ?? null,
+            'category_id'      => $data['category_id'] ?? null,
+            'event_type'       => $data['event_type'],
+            'starts_at'        => $data['starts_at'],
+            'ends_at'          => $data['ends_at'] ?? null,
+            'venue'            => $data['venue'] ?? null,
+            'location'         => $data['location'] ?? null,
+            'organizer'        => $data['organizer'] ?? $event->organizer,
+            'registration_url' => $data['registration_url'] ?? null,
+            'ticket_price'     => $data['ticket_price'] ?? null,
+            'thumbnail_url'    => $thumbnailUrl,
+        ]);
+
+        CustomFieldValues::apply($event, 'event', $customFieldInput);
+
+        $this->syncTagsOnto($event, $data['tags'] ?? '', $data['title'] . "\n" . ($data['description'] ?? ''));
+
+        return redirect("/events/{$event->slug}")->with('success', 'Event updated!');
+    }
+
+    public function destroy(Event $event)
+    {
+        abort_unless(auth()->id() === $event->user_id, 403);
+        $event->delete();
+        return redirect('/events')->with('success', 'Event deleted.');
+    }
+
     public function exportAttendees(Event $event)
     {
         abort_unless(auth()->id() === $event->user_id, 403);

@@ -54,6 +54,7 @@ class AccountController extends Controller
             'bio'        => 'nullable|string|max:500',
             'website'    => 'nullable|url|max:200',
             'country_code' => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys(config('countries')))],
+            'email_visibility' => ['nullable', \Illuminate\Validation\Rule::in(\App\Core\Services\AudienceVisibility::OPTIONS)],
         ]);
 
         $this->account->updatePersonalInfo($user, $request->all());

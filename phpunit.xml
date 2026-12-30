@@ -2,8 +2,29 @@
 <!-- Tests empty their database on every run, so its name is forced to a test-only one. See tests/README.md. -->
 <phpunit bootstrap="vendor/autoload.php" colors="true" cacheDirectory=".phpunit.cache">
     <testsuites>
-        <testsuite name="app-api">
-            <file>tests/Feature/AppApiTest.php</file>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+            <!--
+                These predate the App\Core\* -> App\Domains\* refactor and the current
+                User model (App\Models\UserEngagement\User, created with explicit uuid
+                via Model::create(), no UserFactory/HasFactory): App\Core\Contracts\
+                BanService/OtpService no longer exist, App\Models\User doesn't exist,
+                and OtpGeneratorTest calls PHPUnit's assertEqual(), which was removed
+                long ago. phpunit.xml only ever ran tests/Feature/AppApiTest.php before
+                now, so nothing caught this. Needs a real fix (right namespace, a
+                UserFactory, assertEquals, and binding the services' current classes),
+                not a silent skip — tracked separately from unrelated feature work.
+            -->
+            <exclude>tests/Unit/Core/Services/BanServiceTest.php</exclude>
+            <exclude>tests/Unit/Core/Services/OtpAuthServiceTest.php</exclude>
+            <exclude>tests/Unit/Core/Helpers/OtpGeneratorTest.php</exclude>
+            <exclude>tests/Unit/Core/Traits/HasBansTraitTest.php</exclude>
+            <exclude>tests/Unit/Core/Traits/HasRolesTraitTest.php</exclude>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+            <!-- Same pre-existing App\Models\User issue as the Unit exclusions above. -->
+            <exclude>tests/Feature/CommunicationSystemTest.php</exclude>
         </testsuite>
     </testsuites>
     <php>

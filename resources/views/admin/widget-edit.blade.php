@@ -92,6 +92,7 @@
         @php
             $listLimit = old('config.limit', $widget->config['limit'] ?? \App\Models\Core\Widget::LIST_WIDGET_DEFAULTS[$widget->type] ?? 5);
         @endphp
+            @include('admin.partials._poll_widget_fields', ['pollConfig' => $widget->config ?? []])
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5"
              x-show="['popular_posts','popular_tags','recommended_posts','comment_highlights','related_searches'].includes(type)" x-cloak>
             <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-4">Items to show</h3>
@@ -110,6 +111,7 @@
             $cgTileSource = old('config.tile_source', $widget->config['tile_source'] ?? 'manual');
             $cgSortMode = old('config.sort_mode', $widget->config['sort_mode'] ?? 'manual');
             $cgLimit = old('config.limit', $widget->config['limit'] ?? 9);
+            $cgDiscover = old('config.discover', $widget->config['discover'] ?? 0);
         @endphp
         @include('admin.partials._category_grid_editor')
 

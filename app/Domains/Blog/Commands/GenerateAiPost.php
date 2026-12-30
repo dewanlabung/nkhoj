@@ -11,6 +11,7 @@ use App\Services\SiteSettingsService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\Format;
 use Intervention\Image\ImageManager;
 
 class GenerateAiPost extends Command
@@ -219,7 +220,7 @@ class GenerateAiPost extends Command
         $filename = 'ai_' . time() . '_' . Str::random(8) . '.webp';
 
         try {
-            (new ImageManager(new Driver()))->read($bytes)->scaleDown(1200, 675)->toWebp(80)->save($dir . '/' . $filename);
+            (new ImageManager(new Driver()))->decode($bytes)->scaleDown(1200, 675)->encodeUsingFormat(Format::WEBP, quality: 80)->save($dir . '/' . $filename);
         } catch (\Throwable $e) {
             $this->warn('  Could not save the image: ' . $e->getMessage());
             return null;

@@ -36,6 +36,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/hashtags',           [V1\HashtagController::class, 'index']);
         Route::get('/hashtags/{slug}',    [V1\HashtagController::class, 'show']);
         Route::get('/categories',         [V1\CategoryController::class, 'index']);
+        Route::get('/gov-sources',        [V1\GovSourceController::class, 'index']);
+        Route::get('/polls',              [V1\PollController::class, 'index']);
         Route::get('/reaction-types',     [V1\ReactionTypeController::class, 'index']);
         Route::get('/custom-fields',      [V1\CustomFieldController::class, 'index']);
         Route::get('/questions',          [V1\QuestionController::class, 'index']);

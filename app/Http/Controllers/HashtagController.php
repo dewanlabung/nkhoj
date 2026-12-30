@@ -50,7 +50,10 @@ class HashtagController extends Controller
     {
         $tag = $this->hashtags->withNumbers()->where('slug', $slug)->firstOrFail();
         $sort = $request->query('sort') === 'top' ? 'top' : 'latest';
-        $base = fn () => Post::published()->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id));
+        // Not cached — safe to personalize per viewer, and $members/$related are derived from
+        // the same set so they stay consistent with what $posts actually shows.
+        $base = fn () => Post::published()->visibleTo(auth()->user())
+            ->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id));
 
         $format = $request->query('type');
         $posts = $base()->with(['author', 'category'])

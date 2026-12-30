@@ -7,6 +7,7 @@
 @section('content')
 @php
 $isOwn = auth()->check() && auth()->id() === $user->id;
+$lastSeenVisible = $isOwn || $user->canLastSeenBeViewedBy(auth()->user());
 $social = $user->social_links ?? [];
 $socialDefs = [
     'twitter'   => ['icon' => 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z', 'label' => 'X (Twitter)', 'prefix' => 'https://x.com/'],
@@ -57,7 +58,7 @@ $socialDefs = [
                     @endif
                 </div>
                 @endif
-                @if($user->last_seen_at && now()->diffInMinutes($user->last_seen_at) < 15)
+                @if($lastSeenVisible && $user->last_seen_at && now()->diffInMinutes($user->last_seen_at) < 15)
                 <span class="absolute bottom-1 right-1 w-4 h-4 bg-green-500 border-2 border-white rounded-full"></span>
                 @endif
             </div>
@@ -79,7 +80,7 @@ $socialDefs = [
                 @elseif($user->role === 'editor')
                 <span class="text-xs font-bold bg-teal-500 text-white px-2 py-0.5 rounded-full">Editor</span>
                 @endif
-                @if($user->last_seen_at)
+                @if($lastSeenVisible && $user->last_seen_at)
                 <span class="text-xs text-gray-400">Last seen: {{ $user->lastSeenLabel() }}</span>
                 @endif
             </div>
@@ -213,7 +214,7 @@ $socialDefs = [
                         <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                         Member since {{ $user->created_at->format('M d, Y') }}
                     </div>
-                    @if($isOwn || $user->role === 'admin')
+                    @if($isOwn || $user->canEmailBeViewedBy(auth()->user()))
                     <div class="flex items-center gap-2">
                         <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                         {{ $user->email }}
@@ -394,35 +395,40 @@ $socialDefs = [
                 @if($posts->count())
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     @foreach($posts as $post)
-                    <a href="/posts/{{ $post->slug }}" class="group block bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden hover:shadow-md transition-shadow"
+                    <div class="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden hover:shadow-md transition-shadow"
                         x-show="!searchQ || '{{ strtolower($post->title) }}'.includes(searchQ.toLowerCase())">
-                        <div class="relative overflow-hidden bg-gradient-to-br from-brand-100 to-indigo-100 dark:from-gray-700 dark:to-gray-800" style="aspect-ratio:16/9;">
-                            @if($post->thumbnail_url)
-                            <img src="{{ $post->thumbnail_url }}" alt="{{ $post->title }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                            @else
-                            <div class="absolute inset-0 flex items-center justify-center">
-                                <svg class="w-10 h-10 text-brand-200 dark:text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <a href="/posts/{{ $post->slug }}" class="group block">
+                            <div class="relative overflow-hidden bg-gradient-to-br from-brand-100 to-indigo-100 dark:from-gray-700 dark:to-gray-800" style="aspect-ratio:16/9;">
+                                @if($post->thumbnail_url)
+                                <img src="{{ $post->thumbnail_url }}" alt="{{ $post->title }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                                @else
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <svg class="w-10 h-10 text-brand-200 dark:text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                </div>
+                                @endif
+                                <div class="absolute top-2 left-2">
+                                    <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-brand-500 text-white">
+                                        {{ $post->category?->name_ne ?? $post->category?->name_en ?? '' }}
+                                    </span>
+                                </div>
                             </div>
-                            @endif
-                            <div class="absolute top-2 left-2">
-                                <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-brand-500 text-white">
-                                    {{ $post->category?->name_ne ?? $post->category?->name_en ?? '' }}
-                                </span>
+                            <div class="p-3">
+                                <h3 class="font-bold text-gray-900 dark:text-white group-hover:text-brand-600 transition-colors text-sm line-clamp-2 font-nepali leading-snug">
+                                    {{ $post->title }}
+                                </h3>
+                                <div class="mt-1.5 flex items-center gap-3 text-xs text-gray-400">
+                                    <span>{{ $post->published_at->format('d M Y') }}</span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                        {{ number_format($post->view_count) }}
+                                    </span>
+                                </div>
                             </div>
+                        </a>
+                        <div class="absolute top-1.5 right-1.5">
+                            <x-post-menu :post="$post" :light="true" />
                         </div>
-                        <div class="p-3">
-                            <h3 class="font-bold text-gray-900 dark:text-white group-hover:text-brand-600 transition-colors text-sm line-clamp-2 font-nepali leading-snug">
-                                {{ $post->title }}
-                            </h3>
-                            <div class="mt-1.5 flex items-center gap-3 text-xs text-gray-400">
-                                <span>{{ $post->published_at->format('d M Y') }}</span>
-                                <span class="flex items-center gap-1">
-                                    <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                    {{ number_format($post->view_count) }}
-                                </span>
-                            </div>
-                        </div>
-                    </a>
+                    </div>
                     @endforeach
                 </div>
                 <div class="mt-6">{{ $posts->links() }}</div>

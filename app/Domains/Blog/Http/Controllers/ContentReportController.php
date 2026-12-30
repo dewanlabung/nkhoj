@@ -4,6 +4,8 @@ namespace App\Domains\Blog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
+use App\Domains\Events\Models\Event;
+use App\Domains\Recipes\Models\Recipe;
 use App\Models\Blog\Comment;
 use App\Models\LoggingAnalytics\ContentReport;
 use App\Models\Blog\Post;
@@ -20,7 +22,7 @@ class ContentReportController extends Controller
         }
 
         $request->validate([
-            'type'    => 'required|in:post,comment,story',
+            'type'    => 'required|in:post,comment,story,recipe,event',
             'id'      => 'required|integer',
             'reason'  => 'required|in:spam,misinformation,hate_speech,violence,copyright,other',
             'details' => 'nullable|string|max:500',
@@ -29,6 +31,9 @@ class ContentReportController extends Controller
         $type = match ($request->input('type')) {
             'post'   => Post::class,
             'story'  => Story::class,
+            'recipe' => Recipe::class,
+            'event'  => Event::class,
+            'comment' => Comment::class,
             default  => Comment::class,
         };
 

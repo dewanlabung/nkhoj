@@ -283,7 +283,7 @@
                             lg:divide-y-0 lg:grid lg:grid-cols-2 lg:gap-0 lg:overflow-hidden">
                     @foreach($results['posts'] as $post)
                     <div class="lg:border-b lg:border-r lg:border-gray-100 dark:lg:border-gray-700 [&:nth-child(even)]:lg:border-r-0">
-                        @include('search._post', ['post' => $post, 'query' => $query])
+                        @include('search._post', ['post' => $post, 'query' => $query, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     </div>
                     @endforeach
                 </div>
@@ -303,7 +303,7 @@
                             lg:divide-y-0 lg:grid lg:grid-cols-2 lg:gap-0 lg:overflow-hidden">
                     @foreach($results['events'] as $event)
                     <div class="lg:border-b lg:border-r lg:border-gray-100 dark:lg:border-gray-700 [&:nth-child(even)]:lg:border-r-0">
-                        @include('search._event', ['event' => $event, 'query' => $query])
+                        @include('search._event', ['event' => $event, 'query' => $query, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     </div>
                     @endforeach
                 </div>
@@ -323,7 +323,7 @@
                             lg:divide-y-0 lg:grid lg:grid-cols-2 lg:gap-0 lg:overflow-hidden">
                     @foreach($results['pages'] as $page)
                     <div class="lg:border-b lg:border-r lg:border-gray-100 dark:lg:border-gray-700 [&:nth-child(even)]:lg:border-r-0">
-                        @include('search._page', ['page' => $page, 'query' => $query])
+                        @include('search._page', ['page' => $page, 'query' => $query, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     </div>
                     @endforeach
                 </div>
@@ -341,7 +341,7 @@
                 </div>
                 <div class="bg-white dark:bg-gray-800 border-y lg:border lg:rounded-2xl border-gray-100 dark:border-gray-700 divide-y divide-gray-50 dark:divide-gray-700">
                     @foreach($results['questions'] as $question)
-                    @include('search._question', ['question' => $question, 'query' => $query])
+                    @include('search._question', ['question' => $question, 'query' => $query, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     @endforeach
                 </div>
             </div>
@@ -360,7 +360,7 @@
                             lg:divide-y-0 lg:grid lg:grid-cols-2 lg:gap-0 lg:overflow-hidden">
                     @foreach($results['recipes'] as $recipe)
                     <div class="lg:border-b lg:border-r lg:border-gray-100 dark:lg:border-gray-700 [&:nth-child(even)]:lg:border-r-0">
-                        @include('search._recipe', ['recipe' => $recipe, 'query' => $query])
+                        @include('search._recipe', ['recipe' => $recipe, 'query' => $query, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     </div>
                     @endforeach
                 </div>
@@ -380,7 +380,7 @@
                             lg:divide-y-0 lg:grid lg:grid-cols-2 lg:gap-0 lg:overflow-hidden">
                     @foreach($results['users'] as $user)
                     <div class="lg:border-b lg:border-r lg:border-gray-100 dark:lg:border-gray-700 [&:nth-child(even)]:lg:border-r-0">
-                        @include('search._user', ['user' => $user])
+                        @include('search._user', ['user' => $user, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     </div>
                     @endforeach
                 </div>
@@ -404,7 +404,7 @@
                 @if($type === 'posts')
                     @forelse($results as $post)
                     <div class="lg:border-b lg:border-r lg:border-gray-100 dark:lg:border-gray-700 [&:nth-child(even)]:lg:border-r-0 border-b border-gray-50 dark:border-gray-700">
-                        @include('search._post', ['post' => $post, 'query' => $query])
+                        @include('search._post', ['post' => $post, 'query' => $query, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     </div>
                     @empty
                         @include('search._empty', ['icon' => '📰', 'query' => $query])
@@ -413,7 +413,7 @@
                 @elseif($type === 'events')
                     @forelse($results as $event)
                     <div class="lg:border-b lg:border-r lg:border-gray-100 dark:lg:border-gray-700 [&:nth-child(even)]:lg:border-r-0 border-b border-gray-50 dark:border-gray-700">
-                        @include('search._event', ['event' => $event, 'query' => $query])
+                        @include('search._event', ['event' => $event, 'query' => $query, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     </div>
                     @empty
                         @include('search._empty', ['icon' => '📅', 'query' => $query])
@@ -422,7 +422,7 @@
                 @elseif($type === 'pages')
                     @forelse($results as $page)
                     <div class="lg:border-b lg:border-r lg:border-gray-100 dark:lg:border-gray-700 [&:nth-child(even)]:lg:border-r-0 border-b border-gray-50 dark:border-gray-700">
-                        @include('search._page', ['page' => $page, 'query' => $query])
+                        @include('search._page', ['page' => $page, 'query' => $query, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     </div>
                     @empty
                         @include('search._empty', ['icon' => '🏢', 'query' => $query])
@@ -431,7 +431,7 @@
                 @elseif($type === 'recipes')
                     @forelse($results as $recipe)
                     <div class="lg:border-b lg:border-r lg:border-gray-100 dark:lg:border-gray-700 [&:nth-child(even)]:lg:border-r-0 border-b border-gray-50 dark:border-gray-700">
-                        @include('search._recipe', ['recipe' => $recipe, 'query' => $query])
+                        @include('search._recipe', ['recipe' => $recipe, 'query' => $query, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     </div>
                     @empty
                         @include('search._empty', ['icon' => '🍽️', 'query' => $query])
@@ -440,7 +440,7 @@
                 @elseif($type === 'users')
                     @forelse($results as $user)
                     <div class="lg:border-b lg:border-r lg:border-gray-100 dark:lg:border-gray-700 [&:nth-child(even)]:lg:border-r-0 border-b border-gray-50 dark:border-gray-700">
-                        @include('search._user', ['user' => $user])
+                        @include('search._user', ['user' => $user, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     </div>
                     @empty
                         @include('search._empty', ['icon' => '👤', 'query' => $query])
@@ -448,7 +448,7 @@
 
                 @elseif($type === 'questions')
                     @forelse($results as $question)
-                        @include('search._question', ['question' => $question, 'query' => $query])
+                        @include('search._question', ['question' => $question, 'query' => $query, 'position' => $loop->iteration, 'searchLogId' => $searchLogId])
                     @empty
                         @include('search._empty', ['icon' => '❓', 'query' => $query])
                     @endforelse
@@ -484,5 +484,26 @@
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 </style>
+@endpush
+
+@push('scripts')
+<script>
+// One beacon per result click, so Search Analytics can show CTR and average position per query.
+document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-search-result]');
+    if (!el) return;
+    var payload = {
+        search_log_id: el.dataset.searchLogId || null,
+        result_type: el.dataset.resultType,
+        result_id: el.dataset.resultId,
+        position: el.dataset.position,
+    };
+    if (navigator.sendBeacon) {
+        navigator.sendBeacon('/search/click', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+    } else {
+        fetch('/search/click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), keepalive: true });
+    }
+}, true);
+</script>
 @endpush
 @endsection

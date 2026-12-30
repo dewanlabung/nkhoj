@@ -255,7 +255,7 @@ class SocialPageController extends Controller
 
         $isSaved = $user
             ? Bookmark::where('user_id', $user->id)
-                ->where('bookmarkable_type', SocialPage::class)
+                ->whereIn('bookmarkable_type', Bookmark::typesFor(SocialPage::class))
                 ->where('bookmarkable_id', $page->id)
                 ->exists()
             : false;
