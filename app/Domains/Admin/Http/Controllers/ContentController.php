@@ -38,6 +38,14 @@ class ContentController extends BaseAdminController
         if ($request->filled('status'))      $query->where('status', $request->status);
         if ($request->filled('post_format')) $query->where('post_format', $request->post_format);
         if ($request->filled('q'))           $query->where('title', 'like', '%' . $request->q . '%');
+        if ($request->boolean('incomplete')) {
+            $query->where(function ($q) {
+                $q->whereNull('seo_title')->orWhere('seo_title', '')
+                    ->orWhereNull('seo_desc')->orWhere('seo_desc', '')
+                    ->orWhereNull('sources')->orWhere('sources', '[]')
+                    ->orWhereNull('article_faq')->orWhere('article_faq', '[]');
+            });
+        }
         return view('admin.posts', [
             'posts'   => $query->latest()->paginate(20),
             'allTags' => Tag::orderBy('name_en')->get(['id', 'name_en']),

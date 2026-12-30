@@ -73,12 +73,16 @@
 </div>
 
 {{-- Search --}}
-<form method="GET" class="flex gap-2 mb-4">
+<form method="GET" class="flex gap-2 mb-4 items-center">
     @if(request('status'))<input type="hidden" name="status" value="{{ request('status') }}">@endif
     <input type="text" name="q" value="{{ request('q') }}" placeholder="Search posts..."
         class="text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500 w-64">
     <button class="px-4 py-2 bg-brand-500 text-white text-sm rounded-lg hover:bg-brand-600 font-medium">Search</button>
-    @if(request('q') || request('status'))
+    <label class="flex items-center gap-1.5 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 cursor-pointer">
+        <input type="checkbox" name="incomplete" value="1" onchange="this.form.submit()" {{ request('incomplete') ? 'checked' : '' }}>
+        ⚠️ Missing SEO/FAQ/Sources only
+    </label>
+    @if(request('q') || request('status') || request('incomplete'))
     <a href="/admin/posts" class="px-4 py-2 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-300 text-sm rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-50">Clear</a>
     @endif
 </form>
@@ -98,6 +102,9 @@
                 <div class="flex-1">
                     <a href="/posts/{{ $post->slug }}" class="font-medium text-gray-900 dark:text-white hover:text-brand-600 block mb-0.5" target="_blank">{{ $post->title }}</a>
                     <p class="text-xs text-gray-400 mb-2">{{ $post->created_at->format('d M Y') }} · {{ $post->category?->name_en }}</p>
+                    @if($_missing = $post->missingContentFields())
+                    <p class="text-xs text-amber-600 mb-2">⚠️ Missing {{ implode(', ', $_missing) }}</p>
+                    @endif
                 </div>
             </label>
             <div class="flex flex-wrap items-center gap-2 pl-6">
@@ -150,6 +157,10 @@
                     <p class="text-xs text-gray-400 mt-0.5">{{ $post->created_at->format('d M Y') }} · {{ $post->category?->name_en }}</p>
                     @if($post->scheduled_at)
                     <p class="text-xs text-blue-500 mt-0.5">🕐 Scheduled: {{ $post->scheduled_at->format('d M Y H:i') }}</p>
+                    @endif
+                    @php $_missing = $post->missingContentFields(); @endphp
+                    @if($_missing)
+                    <p class="text-xs text-amber-600 mt-0.5" title="Missing: {{ implode(', ', $_missing) }}">⚠️ Missing {{ implode(', ', $_missing) }}</p>
                     @endif
                 </td>
                 <td class="px-5 py-3 text-gray-600 dark:text-gray-300">{{ $post->author?->name }}</td>

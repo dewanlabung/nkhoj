@@ -67,6 +67,23 @@
     }
 }
 </script>
+@if($post->article_faq && count(array_filter($post->article_faq, fn ($f) => !empty($f['q']) && !empty($f['a']))))
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+        @foreach(array_filter($post->article_faq, fn ($f) => !empty($f['q']) && !empty($f['a'])) as $faq)
+        {
+            "@type": "Question",
+            "name": {!! json_encode($faq['q'], JSON_UNESCAPED_UNICODE) !!},
+            "acceptedAnswer": { "@type": "Answer", "text": {!! json_encode(strip_tags($faq['a']), JSON_UNESCAPED_UNICODE) !!} }
+        }@if(!$loop->last),@endif
+        @endforeach
+    ]
+}
+</script>
+@endif
 @endsection
 
 @section('content')
@@ -173,10 +190,14 @@
                                 <p>{{ $block['content'] ?? '' }}</p>
                             @elseif(($block['type'] ?? '') === 'heading')
                                 <h2>{{ $block['content'] ?? '' }}</h2>
+                            @elseif(($block['type'] ?? '') === 'html')
+                                {!! \App\Support\TrustedHtml::sanitize($block['content'] ?? '') !!}
                             @else
                                 <p>{{ $block['content'] ?? json_encode($block) }}</p>
                             @endif
                         @endforeach
+                    @elseif(is_string($post->body) && \App\Support\TrustedHtml::looksLikeHtml($post->body))
+                        {!! \App\Support\TrustedHtml::sanitize($post->body) !!}
                     @else
                         {!! nl2br(e($post->body)) !!}
                     @endif
@@ -295,23 +316,23 @@
                 </div>
                 @endif
 
-                {{-- ═══════════════════ FAQ ═══════════════════ --}}
+                {{-- ═══════════════════ FAQ (highlighted — Google FAQ rich-result source) ═══════════════════ --}}
                 @if($post->article_faq && count($post->article_faq))
-                <div class="mt-8 pt-6 border-t border-gray-100" x-data="{ open: null }">
-                    <h4 class="text-sm font-bold text-gray-700 mb-4 flex items-center gap-2">
-                        <svg class="w-4 h-4 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <div class="mt-8 p-5 rounded-2xl bg-gradient-to-br from-brand-50 to-white dark:from-gray-800 dark:to-gray-800 border border-brand-100 dark:border-gray-700" x-data="{ open: null }">
+                    <h4 class="text-base font-bold text-brand-700 dark:text-brand-400 mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         Frequently Asked Questions
                     </h4>
                     <div class="space-y-2">
                         @foreach($post->article_faq as $i => $faq)
                         @if(!empty($faq['q']))
-                        <div class="border border-gray-100 rounded-xl overflow-hidden" x-data="{ open: false }">
+                        <div class="border border-brand-100 dark:border-gray-700 rounded-xl overflow-hidden bg-white dark:bg-gray-800" x-data="{ open: false }">
                             <button type="button" @click="open = !open"
-                                class="w-full flex items-center justify-between px-4 py-3 text-left bg-gray-50 hover:bg-gray-100 transition-colors">
-                                <span class="text-sm font-semibold text-gray-800">{{ $faq['q'] }}</span>
-                                <svg class="w-4 h-4 text-gray-400 flex-shrink-0 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                class="w-full flex items-center justify-between px-4 py-3 text-left bg-white dark:bg-gray-800 hover:bg-brand-50 dark:hover:bg-gray-700 transition-colors">
+                                <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ $faq['q'] }}</span>
+                                <svg class="w-4 h-4 text-brand-400 flex-shrink-0 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </button>
-                            <div x-show="open" x-collapse class="px-4 py-3 text-sm text-gray-600 bg-white">
+                            <div x-show="open" x-collapse class="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 bg-brand-50/40 dark:bg-gray-750">
                                 {{ $faq['a'] ?? '' }}
                             </div>
                         </div>
