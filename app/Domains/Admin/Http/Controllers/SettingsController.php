@@ -184,6 +184,43 @@ class SettingsController extends BaseAdminController
         return back()->with('success', 'Saved.');
     }
 
+    // ── Notifications Settings ─────────────────────────────────
+
+    public function notificationsSettings()
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        return view('admin.notifications-settings', [
+            'types'    => \App\Domains\Notification\Models\NotificationPreference::types(),
+            'channels' => $s['notifications'] ?? [],
+        ]);
+    }
+
+    public function updateNotificationsChannels(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        $s['notifications']['email_enabled'] = $request->boolean('email_enabled');
+        $s['notifications']['push_enabled']  = $request->boolean('push_enabled');
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
+    public function updateNotificationsDefaults(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        foreach (array_keys(\App\Domains\Notification\Models\NotificationPreference::types()) as $type) {
+            $s['notifications']['defaults'][$type] = [
+                'in_app' => $request->boolean("in_app_{$type}"),
+                'email'  => $request->boolean("email_{$type}"),
+                'push'   => $request->boolean("push_{$type}"),
+            ];
+        }
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
     private function uploadBrandAsset(Request $request, string $field, string $settingKey): \Illuminate\Http\RedirectResponse
     {
         $this->requireAdmin();

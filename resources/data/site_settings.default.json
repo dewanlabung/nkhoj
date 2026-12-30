@@ -29,6 +29,20 @@
             "copyright": "Copyright 2026 nkhoj - All Rights Reserved."
         }
     },
+    "notifications": {
+        "email_enabled": true,
+        "push_enabled": true,
+        "defaults": {
+            "follow": {"in_app": true, "email": false, "push": false},
+            "new_post": {"in_app": true, "email": false, "push": false},
+            "comment": {"in_app": true, "email": false, "push": false},
+            "reaction": {"in_app": true, "email": false, "push": false},
+            "badge": {"in_app": true, "email": false, "push": false},
+            "hashtags": {"in_app": true, "email": false, "push": false},
+            "page_message": {"in_app": true, "email": false, "push": false},
+            "page_admin_invite": {"in_app": true, "email": false, "push": false}
+        }
+    },
     "formats_enabled": {
         "article": true,
         "gallery": true,
