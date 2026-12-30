@@ -102,10 +102,17 @@ $sections = $homepageSections ?? \App\Http\Controllers\HomeController::getDefaul
         @include('homepage._questions')
         @include('homepage._poll')
 
-        <x-newsletter-widget class="mb-6" />
+        @php
+            $newsletterWidgets = $sidebarWidgets->where('type', 'newsletter');
+            $otherSidebarWidgets = $sidebarWidgets->where('type', '!=', 'newsletter');
+        @endphp
 
-        @if($sidebarWidgets->isNotEmpty())
-            @foreach($sidebarWidgets as $widget)
+        @foreach($newsletterWidgets as $widget)
+            @include('partials._widget', ['widget' => $widget, 'data' => $widgetData])
+        @endforeach
+
+        @if($otherSidebarWidgets->isNotEmpty())
+            @foreach($otherSidebarWidgets as $widget)
                 @include('partials._widget', ['widget' => $widget, 'data' => $widgetData])
             @endforeach
         @else

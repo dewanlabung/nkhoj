@@ -337,6 +337,11 @@ class SettingsController extends BaseAdminController
             'config.social_links.*.platform'     => 'nullable|string|max:30',
             'config.social_links.*.url'          => 'nullable|url|max:300',
             'config.social_links.*.followers'    => 'nullable|string|max:20',
+            'config.description'                 => 'nullable|string|max:200',
+            'config.placeholder'                 => 'nullable|string|max:60',
+            'config.button_label'                => 'nullable|string|max:40',
+            'config.privacy_note'                => 'nullable|string|max:150',
+            'config.theme'                        => 'nullable|string|in:' . implode(',', array_keys(Widget::newsletterThemes())),
         ];
     }
 
@@ -377,6 +382,14 @@ class SettingsController extends BaseAdminController
                 'social_links' => collect($posted['social_links'] ?? [])
                     ->filter(fn ($l) => !empty($l['url']))
                     ->values()->all(),
+            ];
+        } elseif ($type === 'newsletter') {
+            $data['config'] = [
+                'description'   => $posted['description'] ?? null,
+                'placeholder'   => $posted['placeholder'] ?? null,
+                'button_label'  => $posted['button_label'] ?? null,
+                'privacy_note'  => $posted['privacy_note'] ?? null,
+                'theme'         => array_key_exists($posted['theme'] ?? null, Widget::newsletterThemes()) ? $posted['theme'] : 'gradient',
             ];
         } elseif (isset(Widget::LIST_WIDGET_DEFAULTS[$type])) {
             $data['config']['limit'] = max(1, min(24, (int) ($posted['limit'] ?? Widget::LIST_WIDGET_DEFAULTS[$type])));
