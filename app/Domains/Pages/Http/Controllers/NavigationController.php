@@ -9,6 +9,7 @@ use App\Models\Blog\Category;
 use App\Models\SocialPages\Page;
 use App\Models\Blog\Tag;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class NavigationController extends Controller
 {
@@ -38,7 +39,11 @@ class NavigationController extends Controller
         $mobileNavIcons = array_keys(self::$mobileNavIcons);
         $mobileNavIconPaths = self::$mobileNavIcons;
 
-        return view('admin.navigation.index', compact('items', 'categories', 'pages', 'tags', 'lang', 'settings', 'mobileNav', 'mobileNavIcons', 'mobileNavIconPaths'));
+        $appMenu = $settings['app_menu'] ?? self::$defaultAppMenu;
+        $appMenuIcons = self::$appMenuIcons;
+        $appMenuGradients = self::$appMenuGradients;
+
+        return view('admin.navigation.index', compact('items', 'categories', 'pages', 'tags', 'lang', 'settings', 'mobileNav', 'mobileNavIcons', 'mobileNavIconPaths', 'appMenu', 'appMenuIcons', 'appMenuGradients'));
     }
 
     public function store(Request $request)
@@ -201,6 +206,128 @@ class NavigationController extends Controller
         $this->saveSettings($s);
 
         return back()->with('success', 'Mobile navigation saved.')->withFragment('mobile-nav');
+    }
+
+    // ── App Menu (module shortcuts: desktop sidebar + mobile "More" grid) ──
+
+    /**
+     * Icon library for App Menu tiles. One shared set so a tile looks the same
+     * wherever it renders (desktop sidebar row, mobile grid tile). Paths are
+     * reused from existing icons already in use across the site (header,
+     * homepage menu) so a given module keeps its familiar icon.
+     */
+    public static array $appMenuIcons = [
+        'blog'          => 'M4 19.5A2.5 2.5 0 016.5 17H20M4 19.5A2.5 2.5 0 006.5 22H20V2H6.5A2.5 2.5 0 004 4.5v15z',
+        'qa'            => 'M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+        'events'        => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
+        'recipes'       => 'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z',
+        'reels'         => 'M4 5h16v14H4zM10 9l5 3-5 3z',
+        'live'          => 'M12 10a2 2 0 110 4 2 2 0 010-4zM7 7a7 7 0 000 10M17 7a7 7 0 010 10',
+        'story'         => 'M12 4a8 8 0 110 16 8 8 0 010-16zM12 8v8M8 12h8',
+        'poll'          => 'M8 13v7M12 9v11M16 5v15M4 20h16',
+        'pages'         => 'M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z',
+        'topics'        => 'M4 6h16M4 12h10M4 18h7',
+        'hashtag'       => 'M9 4L7 20M17 4l-2 16M5 9h15M4 15h15',
+        'badge'         => 'M12 3a6 6 0 110 12 6 6 0 010-12zM9 14l-2 7 5-3 5 3-2-7',
+        'trending'      => 'M4 17l6-6 4 4 6-8M15 7h5v5',
+        'bell'          => 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9',
+        'bookmark'      => 'M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z',
+        'star'          => 'M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z',
+        'grid'          => 'M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z',
+        'support'       => 'M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z',
+        'user'          => 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
+        'admin'         => 'M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18',
+        'home'          => 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6',
+    ];
+
+    /** Named gradient presets so the admin picks a color, never types hex — all inline `style`, so no Tailwind purge risk. */
+    public static array $appMenuGradients = [
+        'indigo'  => ['#6366f1', '#8b5cf6'],
+        'green'   => ['#10b981', '#059669'],
+        'red'     => ['#ef4444', '#ec4899'],
+        'purple'  => ['#7c3aed', '#a855f7'],
+        'orange'  => ['#f97316', '#f59e0b'],
+        'amber'   => ['#f59e0b', '#eab308'],
+        'blue'    => ['#1a73e8', '#0d47a1'],
+        'teal'    => ['#14b8a6', '#06b6d4'],
+        'slate'   => ['#64748b', '#475569'],
+        'crimson' => ['#ef4444', '#b91c1c'],
+        'violet'  => ['#8b5cf6', '#6366f1'],
+        'cyan'    => ['#06b6d4', '#0891b2'],
+        'rose'    => ['#f43f5e', '#be123c'],
+        'fuchsia' => ['#d946ef', '#a21caf'],
+        'yellow'  => ['#eab308', '#ca8a04'],
+        'sky'     => ['#0ea5e9', '#0369a1'],
+        'lime'    => ['#84cc16', '#4d7c0f'],
+        'emerald' => ['#10b981', '#047857'],
+        'brand'   => ['#6366f1', '#4f46e5'],
+    ];
+
+    public static array $defaultAppMenu = [
+        ['icon' => 'blog',     'label' => 'Blog',          'url' => '/blog',          'gradient' => 'orange',  'is_active' => true, 'admin_only' => false],
+        ['icon' => 'qa',       'label' => 'Q&A',           'url' => '/questions',     'gradient' => 'green',   'is_active' => true, 'admin_only' => false],
+        ['icon' => 'events',   'label' => 'Events',        'url' => '/events',        'gradient' => 'indigo',  'is_active' => true, 'admin_only' => false],
+        ['icon' => 'recipes',  'label' => 'Recipes',       'url' => '/recipe',        'gradient' => 'red',     'is_active' => true, 'admin_only' => false],
+        ['icon' => 'reels',    'label' => 'Reels',         'url' => '/reels',         'gradient' => 'cyan',    'is_active' => true, 'admin_only' => false],
+        ['icon' => 'live',     'label' => 'Live',          'url' => '/live',          'gradient' => 'rose',    'is_active' => true, 'admin_only' => false],
+        ['icon' => 'story',    'label' => 'Stories',       'url' => '/stories',       'gradient' => 'fuchsia', 'is_active' => true, 'admin_only' => false],
+        ['icon' => 'poll',     'label' => 'Polls',         'url' => '/polls',         'gradient' => 'emerald', 'is_active' => true, 'admin_only' => false],
+        ['icon' => 'pages',    'label' => 'Pages',         'url' => '/pages',         'gradient' => 'orange',  'is_active' => true, 'admin_only' => false],
+        ['icon' => 'topics',   'label' => 'भिसा',          'url' => '/visa',          'gradient' => 'sky',     'is_active' => true, 'admin_only' => false],
+        ['icon' => 'topics',   'label' => 'Topics',        'url' => '/topics',        'gradient' => 'brand',   'is_active' => true, 'admin_only' => false],
+        ['icon' => 'hashtag',  'label' => 'Hashtags',      'url' => '/hashtags',      'gradient' => 'sky',     'is_active' => true, 'admin_only' => false],
+        ['icon' => 'badge',    'label' => 'Badges',        'url' => '/badges',        'gradient' => 'lime',    'is_active' => true, 'admin_only' => false],
+        ['icon' => 'trending', 'label' => 'Trending',      'url' => '/trending',      'gradient' => 'yellow',  'is_active' => true, 'admin_only' => false],
+        ['icon' => 'bell',     'label' => 'Notifications', 'url' => '/notifications', 'gradient' => 'violet',  'is_active' => true, 'admin_only' => false],
+        ['icon' => 'bookmark', 'label' => 'Saved',         'url' => '/bookmarks',     'gradient' => 'purple',  'is_active' => true, 'admin_only' => false],
+        ['icon' => 'star',     'label' => 'Membership',    'url' => '/membership',    'gradient' => 'amber',   'is_active' => true, 'admin_only' => false],
+        ['icon' => 'grid',     'label' => 'Dashboard',     'url' => '/dashboard',     'gradient' => 'blue',    'is_active' => true, 'admin_only' => false],
+        ['icon' => 'support',  'label' => 'Support',       'url' => '/support',       'gradient' => 'teal',    'is_active' => true, 'admin_only' => false],
+        ['icon' => 'admin',    'label' => 'Admin Panel',   'url' => '/admin',         'gradient' => 'crimson', 'is_active' => true, 'admin_only' => true],
+    ];
+
+    /** Active (and, for a guest/non-admin caller, non-admin-only) items, ready to render — shared by the desktop sidebar and the mobile "More" grid. */
+    public static function appMenuItems(bool $isAdmin): array
+    {
+        $all = Cache::remember('app_menu_items', 600, function () {
+            $path = storage_path('app/site_settings.json');
+            $settings = file_exists($path) ? (json_decode(file_get_contents($path), true) ?? []) : [];
+            return $settings['app_menu'] ?? self::$defaultAppMenu;
+        });
+
+        return array_values(array_filter($all, fn ($item) =>
+            ($item['is_active'] ?? true) && (!($item['admin_only'] ?? false) || $isAdmin)
+        ));
+    }
+
+    public function updateAppMenu(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'items'               => 'required|array|min:1|max:40',
+            'items.*.icon'        => 'required|string|in:' . implode(',', array_keys(self::$appMenuIcons)),
+            'items.*.label'       => 'required|string|max:40',
+            'items.*.url'         => 'required|string|max:255',
+            'items.*.gradient'    => 'required|string|in:' . implode(',', array_keys(self::$appMenuGradients)),
+            'items.*.is_active'   => 'nullable|boolean',
+            'items.*.admin_only'  => 'nullable|boolean',
+        ]);
+
+        $items = array_map(fn ($item) => [
+            'icon'       => $item['icon'],
+            'label'      => $item['label'],
+            'url'        => $item['url'],
+            'gradient'   => $item['gradient'],
+            'is_active'  => (bool) ($item['is_active'] ?? false),
+            'admin_only' => (bool) ($item['admin_only'] ?? false),
+        ], $data['items']);
+
+        $s = $this->getSettings();
+        $s['app_menu'] = $items;
+        $this->saveSettings($s);
+        Cache::forget('app_menu_items');
+
+        return back()->with('success', 'App menu saved.')->withFragment('app-menu');
     }
 
     private function getSettings(): array

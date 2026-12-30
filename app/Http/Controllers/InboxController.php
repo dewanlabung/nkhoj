@@ -6,13 +6,28 @@ use App\Models\UserEngagement\Conversation;
 use App\Models\UserEngagement\ConversationParticipant;
 use App\Models\UserEngagement\DirectMessage;
 use App\Models\UserEngagement\User;
+use App\Services\SiteSettingsService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class InboxController extends Controller
 {
+    public function __construct(private SiteSettingsService $settings) {}
+
+    private function chatSettings(): array
+    {
+        return $this->settings->get()['chat'] ?? [];
+    }
+
+    private function ensureChatEnabled(): void
+    {
+        abort_unless($this->chatSettings()['enabled'] ?? true, 503, 'Chat is currently disabled.');
+    }
+
     public function index()
     {
+        $this->ensureChatEnabled();
         $myId = auth()->id();
         $conversations = Conversation::whereHas('participants', fn($q) => $q->where('user_id', $myId))
             ->with(['participants.user', 'messages' => fn($q) => $q->visible()->limit(1)])
@@ -24,6 +39,7 @@ class InboxController extends Controller
 
     public function show(Conversation $conversation)
     {
+        $this->ensureChatEnabled();
         $myId = auth()->id();
         abort_unless($conversation->participants()->where('user_id', $myId)->exists(), 403);
 
@@ -40,11 +56,15 @@ class InboxController extends Controller
         });
 
         $other = $conversation->otherUser($myId);
-        return view('inbox.show', compact('conversation', 'messages', 'other'));
+        $otherLastReadAt = $conversation->participants()->where('user_id', $other?->id)->value('last_read_at');
+        $chat = $this->chatSettings();
+
+        return view('inbox.show', compact('conversation', 'messages', 'other', 'otherLastReadAt', 'chat'));
     }
 
     public function start(Request $request)
     {
+        $this->ensureChatEnabled();
         $data = $request->validate(['user_id' => 'required|exists:users,id']);
         $myId = auth()->id();
         abort_if($data['user_id'] == $myId, 422);
@@ -61,6 +81,7 @@ class InboxController extends Controller
 
     public function send(Request $request, Conversation $conversation)
     {
+        $this->ensureChatEnabled();
         $myId = auth()->id();
         abort_unless($conversation->participants()->where('user_id', $myId)->exists(), 403);
 
@@ -81,21 +102,28 @@ class InboxController extends Controller
         ]);
         $msg->load('sender');
 
+        Cache::forget("chat_typing:{$conversation->id}:{$myId}");
+
         return response()->json([
             'id'          => $msg->id,
             'body'        => $msg->body,
             'sender'      => $msg->sender->name,
+            'sender_id'   => $msg->sender_id,
+            'mine'        => true,
             'is_view_once'=> $msg->is_view_once,
             'expires_at'  => $msg->expires_at?->toIso8601String(),
             'time'        => $msg->created_at->diffForHumans(),
+            'created_iso' => $msg->created_at->toIso8601String(),
         ]);
     }
 
     public function poll(Request $request, Conversation $conversation)
     {
+        $this->ensureChatEnabled();
         $myId = auth()->id();
         abort_unless($conversation->participants()->where('user_id', $myId)->exists(), 403);
 
+        $chat  = $this->chatSettings();
         $since = $request->query('since', 0);
         $msgs  = DirectMessage::where('conversation_id', $conversation->id)
             ->where('id', '>', $since)
@@ -105,15 +133,58 @@ class InboxController extends Controller
             ->limit(30)
             ->get();
 
-        return response()->json($msgs->map(fn($m) => [
-            'id'           => $m->id,
-            'body'         => $m->isViewableBy($myId) ? $m->body : null,
-            'viewable'     => $m->isViewableBy($myId),
-            'is_view_once' => $m->is_view_once,
-            'sender'       => $m->sender->name,
-            'mine'         => $m->sender_id === $myId,
-            'expires_at'   => $m->expires_at?->toIso8601String(),
-            'time'         => $m->created_at->diffForHumans(),
-        ]));
+        $other = $conversation->otherUser($myId);
+
+        $otherTyping = false;
+        if ($other && ($chat['typing_status_enabled'] ?? true)) {
+            $otherTyping = Cache::has("chat_typing:{$conversation->id}:{$other->id}");
+        }
+
+        $otherLastReadAt = null;
+        if ($other && ($chat['seen_status_enabled'] ?? true)) {
+            $otherLastReadAt = $conversation->participants()->where('user_id', $other->id)->value('last_read_at');
+        }
+
+        return response()->json([
+            'messages' => $msgs->map(fn($m) => [
+                'id'           => $m->id,
+                'body'         => $m->isViewableBy($myId) ? $m->body : null,
+                'viewable'     => $m->isViewableBy($myId),
+                'is_view_once' => $m->is_view_once,
+                'sender'       => $m->sender->name,
+                'sender_id'    => $m->sender_id,
+                'mine'         => $m->sender_id === $myId,
+                'expires_at'   => $m->expires_at?->toIso8601String(),
+                'time'         => $m->created_at->diffForHumans(),
+                'created_iso'  => $m->created_at->toIso8601String(),
+            ]),
+            'other_typing'       => $otherTyping,
+            'other_last_read_at' => $otherLastReadAt?->toIso8601String(),
+        ]);
+    }
+
+    public function typing(Conversation $conversation)
+    {
+        $this->ensureChatEnabled();
+        $myId = auth()->id();
+        abort_unless($conversation->participants()->where('user_id', $myId)->exists(), 403);
+        abort_unless($this->chatSettings()['typing_status_enabled'] ?? true, 404);
+
+        Cache::put("chat_typing:{$conversation->id}:{$myId}", true, now()->addSeconds(6));
+
+        return response()->noContent();
+    }
+
+    public function destroy(Conversation $conversation, DirectMessage $message)
+    {
+        $this->ensureChatEnabled();
+        $myId = auth()->id();
+        abort_unless($this->chatSettings()['delete_for_everyone_enabled'] ?? true, 404);
+        abort_unless($message->conversation_id === $conversation->id, 404);
+        abort_unless($message->sender_id === $myId, 403);
+
+        $message->delete();
+
+        return response()->noContent();
     }
 }

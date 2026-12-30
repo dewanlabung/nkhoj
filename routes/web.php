@@ -18,6 +18,7 @@ use App\Domains\Admin\Http\Controllers\UserController as AdminUser;
 use App\Domains\Admin\Http\Controllers\ContentController as AdminContent;
 use App\Domains\Admin\Http\Controllers\SettingsController as AdminSettings;
 use App\Domains\Admin\Http\Controllers\SearchIndexController as AdminSearchIndex;
+use App\Domains\Admin\Http\Controllers\CronjobController as AdminCronjob;
 use App\Domains\Admin\Http\Controllers\ReactionAdminController;
 use App\Domains\Admin\Http\Controllers\CustomFieldAdminController;
 use App\Domains\Admin\Http\Controllers\MembershipAdminController as AdminMembership;
@@ -163,6 +164,9 @@ Route::get('/profile', fn () => ($username = auth()->user()->username)
     : redirect('/account/personal-info'))->middleware('auth');
 Route::get('/profile/{username}', [\App\Http\Controllers\ProfileController::class, 'show']);
 Route::post('/follow/{id}', [\App\Http\Controllers\ProfileController::class, 'follow'])->middleware('auth');
+Route::get('/account/follow-requests', [\App\Http\Controllers\ProfileController::class, 'followRequests'])->middleware('auth');
+Route::post('/account/follow-requests/{id}/approve', [\App\Http\Controllers\ProfileController::class, 'approveFollowRequest'])->middleware('auth');
+Route::post('/account/follow-requests/{id}/decline', [\App\Http\Controllers\ProfileController::class, 'declineFollowRequest'])->middleware('auth');
 
 // Reactions (works guest + auth)
 Route::post('/react/{postId}', [\App\Http\Controllers\ReactionController::class, 'store'])->middleware('throttle:30,1');
@@ -249,6 +253,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/search-index',          [AdminSearchIndex::class, 'show']);
     Route::post('/search-index/rebuild', [AdminSearchIndex::class, 'rebuild']);
 
+    // Cronjob
+    Route::get('/tools/cronjob',             [AdminCronjob::class, 'index']);
+    Route::post('/tools/cronjob',            [AdminCronjob::class, 'save']);
+    Route::post('/tools/cronjob/reset-key',  [AdminCronjob::class, 'resetKey']);
+    Route::post('/tools/cronjob/test',       [AdminCronjob::class, 'testNow']);
+
     // Users
     Route::get('/users',                          [AdminUser::class, 'users']);
     Route::get('/users/create',                   [AdminUser::class, 'createUser']);
@@ -332,6 +342,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/recipes/{id}/toggle-published',[AdminContent::class, 'toggleRecipePublished']);
     Route::post('/recipes/{id}/toggle-featured', [AdminContent::class, 'toggleRecipeFeatured']);
     Route::delete('/recipes/{id}',               [AdminContent::class, 'deleteRecipe']);
+
+    // Communities
+    Route::get('/communities',                       [AdminContent::class, 'communities']);
+    Route::post('/communities/bulk',                 [AdminContent::class, 'bulkCommunityAction']);
+    Route::post('/communities/{id}/toggle-featured', [AdminContent::class, 'toggleCommunityFeatured']);
+    Route::delete('/communities/{id}',               [AdminContent::class, 'deleteCommunity']);
 
     // Comments
     Route::get('/comments',                  [AdminContent::class, 'comments']);
@@ -490,6 +506,13 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/settings/social',                     [AdminSettings::class, 'updateSettingsSocial']);
     Route::post('/settings/analytics',                  [AdminSettings::class, 'updateSettingsAnalytics']);
     Route::post('/settings/behaviour',                  [AdminSettings::class, 'updateSettingsBehaviour']);
+    Route::get('/notifications-settings',               [AdminSettings::class, 'notificationsSettings']);
+    Route::post('/notifications-settings/channels',     [AdminSettings::class, 'updateNotificationsChannels']);
+    Route::post('/notifications-settings/defaults',     [AdminSettings::class, 'updateNotificationsDefaults']);
+    Route::get('/accounts-settings',                    [AdminSettings::class, 'accountsSettings']);
+    Route::post('/accounts-settings',                   [AdminSettings::class, 'updateAccountsSettings']);
+    Route::get('/chat-settings',                        [AdminSettings::class, 'chatSettings']);
+    Route::post('/chat-settings',                       [AdminSettings::class, 'updateChatSettings']);
     Route::get('/appearance',                           [AdminSettings::class, 'appearance']);
     Route::post('/appearance',                          [AdminSettings::class, 'updateAppearance']);
     Route::get('/auth-settings',                        [AdminSettings::class, 'authSettings']);
@@ -570,6 +593,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/navigation/reorder',       [\App\Http\Controllers\NavigationController::class, 'reorder']);
     Route::post('/navigation/quick-add',     [\App\Http\Controllers\NavigationController::class, 'quickAdd']);
     Route::post('/navigation/mobile-nav',    [\App\Http\Controllers\NavigationController::class, 'updateMobileNav']);
+    Route::post('/navigation/app-menu',      [\App\Http\Controllers\NavigationController::class, 'updateAppMenu']);
     Route::put('/navigation/{id}',           [\App\Http\Controllers\NavigationController::class, 'update']);
     Route::delete('/navigation/{id}',        [\App\Http\Controllers\NavigationController::class, 'destroy']);
 
@@ -798,6 +822,12 @@ Route::middleware('auth')->prefix('push')->group(function () {
 // GitHub deploy webhook (no auth, verified by HMAC secret)
 Route::post('/webhook/deploy', [AdminSettings::class, 'webhookDeploy'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 
+// Public cronjob endpoint (no auth, verified by its own rotatable key) — see
+// Admin > Tools > Cronjob > Setup Guide. Drives every background task from
+// one URL a host's crontab, cPanel or a Docker sidecar can hit, with no
+// `php artisan schedule:run` crontab entry required.
+Route::get('/cronjob.php', [\App\Http\Controllers\CronjobRunController::class, 'run']);
+
 // Post Series
 Route::get('/series', [\App\Http\Controllers\PostSeriesController::class, 'index']);
 Route::get('/series/create', [\App\Http\Controllers\PostSeriesController::class, 'create'])->middleware('auth');
@@ -954,6 +984,26 @@ Route::delete('/events/{event}',         [\App\Http\Controllers\EventController:
 Route::post('/events/{event}/attend',    [\App\Http\Controllers\EventController::class, 'attend'])->middleware('auth');
 Route::get('/events/{event}/attendees/export', [\App\Http\Controllers\EventController::class, 'exportAttendees'])->middleware('auth');
 
+// Communities
+Route::get('/communities',                        [\App\Domains\Community\Http\Controllers\CommunityController::class, 'index']);
+Route::get('/communities/create',                 [\App\Domains\Community\Http\Controllers\CommunityController::class, 'create'])->middleware('auth');
+Route::post('/communities',                        [\App\Domains\Community\Http\Controllers\CommunityController::class, 'store'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
+Route::get('/communities/{slug}',                  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'show']);
+Route::get('/communities/{slug}/settings',         [\App\Domains\Community\Http\Controllers\CommunityController::class, 'settings'])->middleware('auth');
+Route::put('/communities/{slug}/settings',         [\App\Domains\Community\Http\Controllers\CommunityController::class, 'updateSettings'])->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/join',            [\App\Domains\Community\Http\Controllers\CommunityController::class, 'join'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/communities/{slug}/leave',           [\App\Domains\Community\Http\Controllers\CommunityController::class, 'leave'])->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/members/{userId}/approve', [\App\Domains\Community\Http\Controllers\CommunityController::class, 'approveMember'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/members/{userId}/reject',  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'rejectMember'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/admins/{userId}/role',     [\App\Domains\Community\Http\Controllers\CommunityController::class, 'setAdminRole'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::delete('/communities/{slug}/admins/{userId}',        [\App\Domains\Community\Http\Controllers\CommunityController::class, 'removeAdmin'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/posts',           [\App\Domains\Community\Http\Controllers\CommunityController::class, 'storePost'])->middleware('auth', 'throttle:15,1', 'readonly.forbid');
+Route::post('/communities/{slug}/posts/{postId}/approve', [\App\Domains\Community\Http\Controllers\CommunityController::class, 'approvePost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/posts/{postId}/reject',  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'rejectPost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::delete('/communities/{slug}/posts/{postId}',       [\App\Domains\Community\Http\Controllers\CommunityController::class, 'destroyPost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/community-posts/{postId}/like',      [\App\Domains\Community\Http\Controllers\CommunityController::class, 'toggleLike'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/community-posts/{postId}/comments',  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'storeComment'])->whereNumber('postId')->middleware('auth', 'throttle:15,1', 'readonly.forbid');
+
 // ─── Live Streaming ───────────────────────────────────────────────────────────
 Route::get('/live',                        [\App\Http\Controllers\LiveStreamController::class, 'index']);
 Route::get('/live/create',                 [\App\Http\Controllers\LiveStreamController::class, 'create'])->middleware('auth');
@@ -997,6 +1047,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/inbox/start',                         [\App\Http\Controllers\InboxController::class, 'start']);
     Route::post('/inbox/{conversation}/send',           [\App\Http\Controllers\InboxController::class, 'send'])->middleware('throttle:60,1');
     Route::get('/inbox/{conversation}/poll',            [\App\Http\Controllers\InboxController::class, 'poll']);
+    Route::post('/inbox/{conversation}/typing',         [\App\Http\Controllers\InboxController::class, 'typing'])->middleware('throttle:30,1');
+    Route::delete('/inbox/{conversation}/messages/{message}', [\App\Http\Controllers\InboxController::class, 'destroy']);
 });
 
 // ─── Stories & Highlights ─────────────────────────────────────────────────────

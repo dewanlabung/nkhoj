@@ -42,7 +42,7 @@ class UserController extends BaseAdminController
             'username' => 'required|string|max:60|unique:users',
             'email'    => 'required|email|unique:users',
             'password' => 'required|string|min:6|confirmed',
-            'role'     => 'required|in:reader,reporter,editor,admin',
+            'role'     => 'required|in:reader,author,editor,admin',
         ]);
         $user = User::create([
             'name'     => $data['name'],
@@ -79,7 +79,7 @@ class UserController extends BaseAdminController
             'last_name'  => 'nullable|string|max:80',
             'username'   => 'required|string|max:60|unique:users,username,' . $id,
             'email'      => 'required|email|unique:users,email,' . $id,
-            'role'       => 'required|in:reader,reporter,editor,admin',
+            'role'       => 'required|in:reader,author,editor,admin',
             'bio'        => 'nullable|string|max:500',
             'balance'    => 'nullable|numeric|min:0',
             'website'    => 'nullable|url|max:255',
@@ -184,7 +184,7 @@ class UserController extends BaseAdminController
     public function updateUserRole(Request $request, int $id)
     {
         $this->requireAdmin();
-        User::findOrFail($id)->update($request->validate(['role' => 'required|in:reader,reporter,editor,admin']));
+        User::findOrFail($id)->update($request->validate(['role' => 'required|in:reader,author,editor,admin']));
         return back()->with('success', 'Role updated.');
     }
 
@@ -283,7 +283,7 @@ class UserController extends BaseAdminController
         $defaults = [
             ['name' => 'Super Admin', 'slug' => 'admin',    'badge_label' => 'Super Admin', 'badge_color' => 'red',    'badge_icon' => 'shield', 'permissions' => array_keys(Role::allPermissions()), 'is_default' => true, 'is_system' => true, 'ai_credits' => 99999, 'sort_order' => 0],
             ['name' => 'Editor',      'slug' => 'editor',   'badge_label' => 'Editor',      'badge_color' => 'purple', 'badge_icon' => 'pencil', 'permissions' => ['add_post', 'edit_own_post', 'ai_writer', 'categories', 'tags', 'comments', 'media'], 'is_default' => true, 'is_system' => true, 'ai_credits' => 500,   'sort_order' => 1],
-            ['name' => 'Reporter',    'slug' => 'reporter', 'badge_label' => 'Author',      'badge_color' => 'green',  'badge_icon' => 'user',   'permissions' => ['add_post', 'edit_own_post', 'ai_writer', 'tags'], 'is_default' => true, 'is_system' => true, 'ai_credits' => 100,   'sort_order' => 2],
+            ['name' => 'Author',      'slug' => 'author',   'badge_label' => 'Author',      'badge_color' => 'green',  'badge_icon' => 'user',   'permissions' => ['add_post', 'edit_own_post', 'ai_writer', 'tags'], 'is_default' => true, 'is_system' => true, 'ai_credits' => 100,   'sort_order' => 2],
             ['name' => 'Reader',      'slug' => 'reader',   'badge_label' => 'Member',      'badge_color' => 'gray',   'badge_icon' => 'user',   'permissions' => ['comments'], 'is_default' => true, 'is_system' => true, 'ai_credits' => 0,     'sort_order' => 3],
         ];
         foreach ($defaults as $d) {

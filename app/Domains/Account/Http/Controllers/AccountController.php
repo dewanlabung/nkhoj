@@ -7,13 +7,18 @@ use App\Domains\Admin\Models\CustomField;
 use App\Domains\Admin\Services\CustomFieldValues;
 use App\Http\Controllers\Controller;
 use App\Models\Memberships\Subscription;
+use App\Services\SiteSettingsService;
 use App\Services\SpamGuard\SpamGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
 
 class AccountController extends Controller
 {
-    public function __construct(private AccountService $account, private SpamGuardService $spamGuard) {}
+    public function __construct(
+        private AccountService $account,
+        private SpamGuardService $spamGuard,
+        private SiteSettingsService $settings,
+    ) {}
 
     public function home()
     {
@@ -31,7 +36,9 @@ class AccountController extends Controller
             return $f;
         });
 
-        return view('account.personal-info', ['user' => $user, 'customFields' => $customFields]);
+        $accounts = $this->settings->get()['accounts'] ?? [];
+
+        return view('account.personal-info', ['user' => $user, 'customFields' => $customFields, 'accounts' => $accounts]);
     }
 
     /** Admin-defined extra fields (Admin > Customization > Custom Fields). Kept separate from
@@ -45,7 +52,9 @@ class AccountController extends Controller
 
     public function updatePersonalInfo(Request $request)
     {
-        $user = auth()->user();
+        $user     = auth()->user();
+        $accounts = $this->settings->get()['accounts'] ?? [];
+
         $request->validate([
             'name'       => 'required|string|max:100',
             'first_name' => 'nullable|string|max:60',
@@ -53,11 +62,42 @@ class AccountController extends Controller
             'username'   => 'nullable|string|max:40|alpha_dash|unique:users,username,' . $user->id,
             'bio'        => 'nullable|string|max:500',
             'website'    => 'nullable|url|max:200',
+            'relationship_status' => 'nullable|string|max:30',
+            'work_info'           => 'nullable|string|max:150',
+            'education_info'      => 'nullable|string|max:150',
             'country_code' => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys(config('countries')))],
             'email_visibility' => ['nullable', \Illuminate\Validation\Rule::in(\App\Core\Services\AudienceVisibility::OPTIONS)],
+            'social_links.*' => 'nullable|url|max:200',
         ]);
 
-        $this->account->updatePersonalInfo($user, $request->all());
+        $data = $request->all();
+
+        // A field the admin has hidden can't be set through this form either, even if posted directly.
+        foreach ([
+            'bio'                 => 'show_bio',
+            'website'             => 'show_website',
+            'relationship_status' => 'show_relationship_status',
+            'work_info'           => 'show_work_info',
+            'education_info'      => 'show_education_info',
+        ] as $field => $flag) {
+            if (!($accounts[$flag] ?? true)) {
+                unset($data[$field]);
+            }
+        }
+
+        if (!($accounts['allow_lock_profile'] ?? true)) {
+            unset($data['is_private']);
+        } else {
+            $data['is_private'] = $request->boolean('is_private');
+        }
+
+        $allowedPlatforms = $accounts['social_platforms'] ?? ['twitter', 'instagram', 'facebook', 'youtube', 'tiktok'];
+        $data['social_links'] = array_filter(
+            array_intersect_key($request->input('social_links', []), array_flip($allowedPlatforms)),
+            fn ($url) => filled($url)
+        );
+
+        $this->account->updatePersonalInfo($user, $data);
 
         if ($user->wasChanged('bio') || $user->wasChanged('website')) {
             $this->spamGuard->checkProfile($user);

@@ -32,6 +32,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/events/{slug}',      [V1\EventController::class, 'show']);
         Route::get('/recipes',            [V1\RecipeController::class, 'index']);
         Route::get('/recipes/{slug}',     [V1\RecipeController::class, 'show']);
+        Route::get('/communities',            [V1\CommunityController::class, 'index']);
+        Route::get('/communities/{slug}',     [V1\CommunityController::class, 'show'])->middleware('optional.auth:sanctum');
+        Route::get('/communities/{slug}/posts',[V1\CommunityController::class, 'posts'])->middleware('optional.auth:sanctum');
         Route::get('/search',             [V1\SearchController::class, 'index']);
         Route::get('/hashtags',           [V1\HashtagController::class, 'index']);
         Route::get('/hashtags/{slug}',    [V1\HashtagController::class, 'show']);
@@ -94,6 +97,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/recipes', [V1\RecipeController::class, 'store']);
             Route::match(['patch', 'post'], '/recipes/{id}', [V1\RecipeController::class, 'update'])->whereNumber('id');
             Route::delete('/recipes/{id}', [V1\RecipeController::class, 'destroy'])->whereNumber('id');
+            Route::get('/me/communities', [V1\CommunityController::class, 'mine'])->withoutMiddleware($writer);
+            Route::post('/communities', [V1\CommunityController::class, 'store']);
+            Route::post('/communities/{slug}/join', [V1\CommunityController::class, 'join'])->middleware('throttle:20,1,community-join');
+            Route::post('/communities/{slug}/leave', [V1\CommunityController::class, 'leave']);
+            Route::post('/communities/{slug}/posts', [V1\CommunityController::class, 'storePost'])->middleware('throttle:15,1,community-post');
             Route::get('/me/questions', [V1\QuestionController::class, 'mine'])->withoutMiddleware($writer);
             Route::get('/me/questions/{id}', [V1\QuestionController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
             Route::post('/questions', [V1\QuestionController::class, 'store']);

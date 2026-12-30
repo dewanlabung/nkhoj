@@ -26,6 +26,10 @@ class User extends Authenticatable
         'cover_url',
         'role',
         'bio',
+        'relationship_status',
+        'work_info',
+        'education_info',
+        'is_private',
         'country_code',
         'website',
         'social_links',
@@ -68,6 +72,7 @@ class User extends Authenticatable
             'last_seen_at'       => 'datetime',
             'ai_credits_reset_at'=> 'datetime',
             'is_banned'          => 'boolean',
+            'is_private'         => 'boolean',
             'spam_status_at'     => 'datetime',
             'is_read_only'       => 'boolean',
             'reward_system'      => 'boolean',
@@ -141,14 +146,44 @@ class User extends Authenticatable
         return $this->hasMany(\App\Models\Blog\Post::class, 'author_id');
     }
 
+    /** Accepted followers only — a pending follow request doesn't count as a follower yet. */
     public function followers()
     {
-        return $this->belongsToMany(User::class, 'followers', 'following_id', 'follower_id');
+        return $this->belongsToMany(User::class, 'followers', 'following_id', 'follower_id')->wherePivot('status', 'accepted');
     }
 
+    /** Accounts this user actively, successfully follows (excludes requests still pending approval). */
     public function following()
     {
-        return $this->belongsToMany(User::class, 'followers', 'follower_id', 'following_id');
+        return $this->belongsToMany(User::class, 'followers', 'follower_id', 'following_id')->wherePivot('status', 'accepted');
+    }
+
+    /** People who've asked to follow this user's locked profile and are awaiting approval. */
+    public function pendingFollowRequests()
+    {
+        return $this->belongsToMany(User::class, 'followers', 'following_id', 'follower_id')->wherePivot('status', 'pending');
+    }
+
+    public function hasPendingFollowRequestTo(int $targetId): bool
+    {
+        return \DB::table('followers')
+            ->where('follower_id', $this->id)
+            ->where('following_id', $targetId)
+            ->where('status', 'pending')
+            ->exists();
+    }
+
+    /** Whether $viewer may see this user's full profile and posts (always true unless locked). */
+    public function isVisibleTo(?User $viewer): bool
+    {
+        if (!$this->is_private) {
+            return true;
+        }
+        if ($viewer && $viewer->id === $this->id) {
+            return true;
+        }
+
+        return $viewer !== null && $viewer->following()->where('following_id', $this->id)->exists();
     }
 
     /** True if this user and $otherUserId follow each other (not just one-directional). */
