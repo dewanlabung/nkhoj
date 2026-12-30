@@ -163,6 +163,9 @@ Route::get('/profile', fn () => ($username = auth()->user()->username)
     : redirect('/account/personal-info'))->middleware('auth');
 Route::get('/profile/{username}', [\App\Http\Controllers\ProfileController::class, 'show']);
 Route::post('/follow/{id}', [\App\Http\Controllers\ProfileController::class, 'follow'])->middleware('auth');
+Route::get('/account/follow-requests', [\App\Http\Controllers\ProfileController::class, 'followRequests'])->middleware('auth');
+Route::post('/account/follow-requests/{id}/approve', [\App\Http\Controllers\ProfileController::class, 'approveFollowRequest'])->middleware('auth');
+Route::post('/account/follow-requests/{id}/decline', [\App\Http\Controllers\ProfileController::class, 'declineFollowRequest'])->middleware('auth');
 
 // Reactions (works guest + auth)
 Route::post('/react/{postId}', [\App\Http\Controllers\ReactionController::class, 'store'])->middleware('throttle:30,1');
@@ -470,6 +473,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/notifications-settings',               [AdminSettings::class, 'notificationsSettings']);
     Route::post('/notifications-settings/channels',     [AdminSettings::class, 'updateNotificationsChannels']);
     Route::post('/notifications-settings/defaults',     [AdminSettings::class, 'updateNotificationsDefaults']);
+    Route::get('/accounts-settings',                    [AdminSettings::class, 'accountsSettings']);
+    Route::post('/accounts-settings',                   [AdminSettings::class, 'updateAccountsSettings']);
     Route::get('/appearance',                           [AdminSettings::class, 'appearance']);
     Route::post('/appearance',                          [AdminSettings::class, 'updateAppearance']);
     Route::get('/auth-settings',                        [AdminSettings::class, 'authSettings']);

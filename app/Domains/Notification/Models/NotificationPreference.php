@@ -19,6 +19,7 @@ class NotificationPreference extends Model
     {
         return [
             'follow'            => 'Someone follows you',
+            'follow_request'    => 'Someone requests to follow your locked profile',
             'new_post'          => 'Someone you follow publishes a new post',
             'comment'           => 'Someone comments on your post',
             'reaction'          => 'Someone reacts to a comment on your post',

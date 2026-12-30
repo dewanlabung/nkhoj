@@ -8,6 +8,7 @@
                 ['General', '/admin/settings'], ['Content', '/admin/content-settings'],
                 ['Localization', '/admin/localized-settings'], ['Sign-in', '/admin/auth-settings'], ['Email', '/admin/email-settings'],
                 ['Notifications', '/admin/notifications-settings'],
+                ['Accounts', '/admin/accounts-settings'],
                 ['SEO', '/admin/seo'], ['Google News', '/admin/google-news'],
                 ['Security', '/admin/security'], ['Storage', '/admin/storage'], ['Cache', '/admin/cache'], ['Queue', '/admin/queue-settings'],
             ]],

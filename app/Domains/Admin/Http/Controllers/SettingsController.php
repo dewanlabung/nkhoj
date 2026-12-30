@@ -221,6 +221,33 @@ class SettingsController extends BaseAdminController
         return back()->with('success', 'Saved.');
     }
 
+    // ── Accounts Settings ──────────────────────────────────────
+
+    public function accountsSettings()
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        return view('admin.accounts-settings', ['accounts' => $s['accounts'] ?? []]);
+    }
+
+    public function updateAccountsSettings(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        $s['accounts']['show_website']             = $request->boolean('show_website');
+        $s['accounts']['show_bio']                  = $request->boolean('show_bio');
+        $s['accounts']['show_relationship_status']  = $request->boolean('show_relationship_status');
+        $s['accounts']['show_work_info']            = $request->boolean('show_work_info');
+        $s['accounts']['show_education_info']       = $request->boolean('show_education_info');
+        $s['accounts']['allow_lock_profile']        = $request->boolean('allow_lock_profile');
+        $s['accounts']['social_platforms']          = array_values(array_intersect(
+            $request->input('social_platforms', []),
+            ['twitter', 'instagram', 'facebook', 'youtube', 'tiktok']
+        ));
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
     private function uploadBrandAsset(Request $request, string $field, string $settingKey): \Illuminate\Http\RedirectResponse
     {
         $this->requireAdmin();
