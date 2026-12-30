@@ -275,6 +275,7 @@ class NavigationController extends Controller
         ['icon' => 'story',    'label' => 'Stories',       'url' => '/stories',       'gradient' => 'fuchsia', 'is_active' => true, 'admin_only' => false],
         ['icon' => 'poll',     'label' => 'Polls',         'url' => '/polls',         'gradient' => 'emerald', 'is_active' => true, 'admin_only' => false],
         ['icon' => 'pages',    'label' => 'Pages',         'url' => '/pages',         'gradient' => 'orange',  'is_active' => true, 'admin_only' => false],
+        ['icon' => 'topics',   'label' => 'भिसा',          'url' => '/visa',          'gradient' => 'sky',     'is_active' => true, 'admin_only' => false],
         ['icon' => 'topics',   'label' => 'Topics',        'url' => '/topics',        'gradient' => 'brand',   'is_active' => true, 'admin_only' => false],
         ['icon' => 'hashtag',  'label' => 'Hashtags',      'url' => '/hashtags',      'gradient' => 'sky',     'is_active' => true, 'admin_only' => false],
         ['icon' => 'badge',    'label' => 'Badges',        'url' => '/badges',        'gradient' => 'lime',    'is_active' => true, 'admin_only' => false],

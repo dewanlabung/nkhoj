@@ -37,6 +37,11 @@ Artisan::command('referrals:settle', function (\App\Domains\Rewards\Services\Ref
 })->purpose('Pay invite rewards that have become due');
 Schedule::command('referrals:settle')->hourly();
 
+Artisan::command('visa:remind', function (\App\Domains\Visa\Services\VisaReminders $reminders) {
+    $this->info('Sent ' . $reminders->send());
+})->purpose('Remind members their visa or contract is ending');
+Schedule::command('visa:remind')->dailyAt('09:00')->timezone('Asia/Seoul');
+
 Schedule::command('schedule:health')->everyMinute();
 
 // AI auto-post generation — 6:00 AM and 5:00 PM server time. Daily and weekly topics

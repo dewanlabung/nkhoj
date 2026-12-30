@@ -52,6 +52,7 @@ class AdminMenu
                 ['Static pages', 'doc', '/admin/pages'],
                 ['Media library', 'image', '/admin/media'],
                 ['Government sources', 'rss', '/admin/gov-sources'],
+                ['Visa center', 'spark', [['Visas and tests', '/admin/visa'], ['Path rules', '/admin/visa/rules'], ['AI updates', '/admin/visa/updates']]],
                 ['AI content', 'spark', '/admin/ai-content'],
             ],
             'Money' => [
