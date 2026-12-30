@@ -3,7 +3,7 @@
 
 @section('content')
 @php
-$badgeColorMap = ['admin'=>'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400','editor'=>'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400','reporter'=>'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400','reader'=>'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'];
+$badgeColorMap = ['admin'=>'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400','editor'=>'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400','author'=>'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400','reader'=>'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'];
 @endphp
 
 @if(session('success'))
@@ -57,7 +57,7 @@ $badgeColorMap = ['admin'=>'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text
                         <input type="text" name="q" value="{{ request('q') }}" placeholder="Search name / email…" class="w-full text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
                         <select name="role" class="w-full text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
                             <option value="">All Roles</option>
-                            @foreach(['reader'=>'Member','reporter'=>'Author','editor'=>'Editor','admin'=>'Super Admin'] as $v => $l)
+                            @foreach(['reader'=>'Member','author'=>'Author','editor'=>'Editor','admin'=>'Super Admin'] as $v => $l)
                             <option value="{{ $v }}" {{ request('role')===$v?'selected':'' }}>{{ $l }}</option>
                             @endforeach
                         </select>
