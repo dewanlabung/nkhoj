@@ -269,6 +269,7 @@
                                 ['Q&A',         '/questions',  'linear-gradient(135deg,#10b981,#059669)', 'M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z'],
                                 ['Recipes',    '/recipe',     'linear-gradient(135deg,#ef4444,#ec4899)', 'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z'],
                                 ['Events',     '/events',     'linear-gradient(135deg,#6366f1,#8b5cf6)', 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
+                                ['Communities','/communities','linear-gradient(135deg,#0ea5e9,#0369a1)', 'M17 21v-2a4 4 0 00-3-3.87M14 7a4 4 0 010 7.75M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2M9 11a4 4 0 100-8 4 4 0 000 8z'],
                                 ['Saved',      '/bookmarks',  'linear-gradient(135deg,#7c3aed,#a855f7)', 'M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z'],
                                 ['Membership', '/membership', 'linear-gradient(135deg,#f59e0b,#eab308)', 'M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z'],
                                 ['Alerts',     '/notifications','linear-gradient(135deg,#ec4899,#f43f5e)', 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9'],
@@ -339,6 +340,7 @@
             ['recipe',           'Recipe',            'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z','A list of ingredients and directions',          '/recipe/create',                        'from-red-400 to-rose-600',     false],
             ['event',            'Event',             'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',                                     'Scheduled events with location and map',        '/events/create',                        'from-violet-400 to-violet-600', false],
             ['question',         'Ask Question',      'M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z','Post a Q&A question for community',            '/ask-question',                                   'from-emerald-400 to-emerald-600', false],
+            ['community',        'Create Community',  'M17 21v-2a4 4 0 00-3-3.87M14 7a4 4 0 010 7.75M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2M9 11a4 4 0 100-8 4 4 0 000 8z',           'Start a group others can join and post into',  '/communities/create',                   'from-sky-400 to-blue-600',      false],
         ];
         try {
             $_sp = storage_path('app/site_settings.json');
@@ -348,6 +350,7 @@
         $_filteredFormats = array_values(array_filter($_allFormats, function($f) use ($_fe) {
             if ($f[0] === 'article') return true;
             if ($f[0] === 'question') return true;
+            if ($f[0] === 'community') return true;
             if ($_fe === null) return true;
             return !empty($_fe[$f[0]]);
         }));

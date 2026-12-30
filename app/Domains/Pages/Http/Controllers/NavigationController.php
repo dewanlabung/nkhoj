@@ -238,6 +238,7 @@ class NavigationController extends Controller
         'user'          => 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
         'admin'         => 'M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18',
         'home'          => 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6',
+        'communities'   => 'M17 21v-2a4 4 0 00-3-3.87M14 7a4 4 0 010 7.75M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2M9 11a4 4 0 100-8 4 4 0 000 8z',
     ];
 
     /** Named gradient presets so the admin picks a color, never types hex — all inline `style`, so no Tailwind purge risk. */
@@ -268,6 +269,7 @@ class NavigationController extends Controller
         ['icon' => 'qa',       'label' => 'Q&A',           'url' => '/questions',     'gradient' => 'green',   'is_active' => true, 'admin_only' => false],
         ['icon' => 'events',   'label' => 'Events',        'url' => '/events',        'gradient' => 'indigo',  'is_active' => true, 'admin_only' => false],
         ['icon' => 'recipes',  'label' => 'Recipes',       'url' => '/recipe',        'gradient' => 'red',     'is_active' => true, 'admin_only' => false],
+        ['icon' => 'communities', 'label' => 'Communities', 'url' => '/communities',  'gradient' => 'slate',   'is_active' => true, 'admin_only' => false],
         ['icon' => 'reels',    'label' => 'Reels',         'url' => '/reels',         'gradient' => 'cyan',    'is_active' => true, 'admin_only' => false],
         ['icon' => 'live',     'label' => 'Live',          'url' => '/live',          'gradient' => 'rose',    'is_active' => true, 'admin_only' => false],
         ['icon' => 'story',    'label' => 'Stories',       'url' => '/stories',       'gradient' => 'fuchsia', 'is_active' => true, 'admin_only' => false],
