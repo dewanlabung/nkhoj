@@ -37,6 +37,7 @@
             ['Static pages', 'doc', '/admin/pages'],
             ['Media library', 'image', '/admin/media'],
             ['Government sources', 'rss', '/admin/gov-sources'],
+            ['Visa center', 'spark', '/admin/visa'],
             ['AI content', 'spark', '/admin/ai-content'],
         ],
         'Money' => [

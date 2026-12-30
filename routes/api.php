@@ -38,6 +38,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/categories',         [V1\CategoryController::class, 'index']);
         Route::get('/gov-sources',        [V1\GovSourceController::class, 'index']);
         Route::get('/polls',              [V1\PollController::class, 'index']);
+        Route::get('/visa/types',         [V1\VisaController::class, 'types']);
+        Route::get('/visa/tests',         [V1\VisaController::class, 'quizzes']);
         Route::get('/reaction-types',     [V1\ReactionTypeController::class, 'index']);
         Route::get('/custom-fields',      [V1\CustomFieldController::class, 'index']);
         Route::get('/questions',          [V1\QuestionController::class, 'index']);
@@ -57,6 +59,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/device-tokens',    [V1\DeviceTokenController::class, 'register']);
         Route::delete('/device-tokens',  [V1\DeviceTokenController::class, 'unregister']);
 
+        Route::get('/me/visa',           [V1\VisaController::class, 'show'])->middleware('throttle:60,1,visa');
+        Route::put('/me/visa',           [V1\VisaController::class, 'save'])->middleware([\App\Http\Middleware\EnsureApiWriter::class, 'throttle:30,1,visa-save']);
+        Route::delete('/me/visa',        [V1\VisaController::class, 'destroy'])->middleware([\App\Http\Middleware\EnsureApiWriter::class, 'throttle:30,1,visa-save']);
         Route::get('/me/rewards',        [V1\RewardController::class, 'show'])->middleware('throttle:60,1,rewards');
 
         // Account

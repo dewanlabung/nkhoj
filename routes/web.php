@@ -413,6 +413,19 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/rewards',                   [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'index']);
     Route::post('/rewards',                  [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'save']);
     Route::post('/rewards/referrals/{id}/{action}', [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'decide'])->whereNumber('id')->whereIn('action', ['approve', 'reject', 'revoke']);
+    Route::controller(\App\Domains\Visa\Http\Controllers\VisaAdminController::class)->prefix('visa')->group(function () {
+        Route::get('/',                    'index');
+        Route::post('/targets',            'saveTargets');
+        Route::get('/types/create',        'editType');
+        Route::post('/types',              'saveType');
+        Route::get('/types/{id}',          'editType')->whereNumber('id');
+        Route::post('/types/{id}',         'saveType')->whereNumber('id');
+        Route::get('/tests/create',        'editQuiz');
+        Route::post('/tests',              'saveQuiz');
+        Route::get('/tests/{id}',          'editQuiz')->whereNumber('id');
+        Route::post('/tests/{id}',         'saveQuiz')->whereNumber('id');
+        Route::delete('/tests/{id}',       'deleteQuiz')->whereNumber('id');
+    });
     Route::get('/widgets',                   [AdminSettings::class, 'widgets']);
     Route::post('/widgets',                  [AdminSettings::class, 'storeWidget']);
     Route::get('/widgets/{id}/edit',         [AdminSettings::class, 'editWidget']);
@@ -750,6 +763,16 @@ Route::middleware('auth')->prefix('support')->group(function () {
     Route::get('/{ticket}',      [\App\Http\Controllers\SupportController::class, 'show']);
     Route::post('/{ticket}/reply', [\App\Http\Controllers\SupportController::class, 'reply']);
     Route::post('/{ticket}/close', [\App\Http\Controllers\SupportController::class, 'close']);
+});
+
+// Visa center
+Route::prefix('visa')->group(function () {
+    $visa = \App\Domains\Visa\Http\Controllers\VisaController::class;
+    Route::get('/',                 [$visa, 'index']);
+    Route::get('/test/{slug}',      [$visa, 'quiz']);
+    Route::post('/me',              [$visa, 'save'])->middleware('auth', 'throttle:30,1,visa');
+    Route::delete('/me',            [$visa, 'destroy'])->middleware('auth', 'throttle:30,1,visa');
+    Route::get('/{code}',           [$visa, 'show'])->where('code', '[A-Z]-[0-9A-Z-]+');
 });
 
 // Phone and desktop alerts
