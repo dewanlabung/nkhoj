@@ -146,10 +146,16 @@ async function toggleFollow(btn, userId) {
         if (d.action === 'followed') {
             btn.textContent = '✓ Following';
             btn.classList.add('border-brand-400', 'text-brand-600');
+            btn.classList.remove('border-gray-300', 'text-gray-500');
             btn.dataset.following = 'true';
+        } else if (d.action === 'requested') {
+            btn.textContent = 'Requested';
+            btn.classList.add('border-gray-300', 'text-gray-500');
+            btn.classList.remove('border-brand-400', 'text-brand-600');
+            btn.dataset.following = 'requested';
         } else {
             btn.textContent = '+ Add';
-            btn.classList.remove('border-brand-400', 'text-brand-600');
+            btn.classList.remove('border-brand-400', 'text-brand-600', 'border-gray-300', 'text-gray-500');
             btn.dataset.following = 'false';
         }
     } catch(e) {}
