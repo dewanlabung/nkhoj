@@ -86,6 +86,16 @@ class VisaCenterTest extends TestCase
         $this->assertSame(0, $reminders->send(), 'nothing after the date has passed');
     }
 
+    public function test_the_web_cronjob_sends_reminders(): void
+    {
+        $member = $this->user();
+        $this->actingAs($member)->post('/visa/me', $this->journey());
+        // Hosts without a schedule:run crontab drive the daily jobs through /cronjob.php.
+        $daily = new \ReflectionMethod(\App\Http\Controllers\CronjobRunController::class, 'runDailyTasks');
+        $daily->invoke(app(\App\Http\Controllers\CronjobRunController::class));
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $member->id)->where('type', 'visa')->count());
+    }
+
     public function test_admin_configures_a_test_and_members_take_it(): void
     {
         $sample = VisaQuiz::firstWhere('slug', 'e74-sample');
