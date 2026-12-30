@@ -18,6 +18,7 @@ use App\Domains\Admin\Http\Controllers\UserController as AdminUser;
 use App\Domains\Admin\Http\Controllers\ContentController as AdminContent;
 use App\Domains\Admin\Http\Controllers\SettingsController as AdminSettings;
 use App\Domains\Admin\Http\Controllers\SearchIndexController as AdminSearchIndex;
+use App\Domains\Admin\Http\Controllers\CronjobController as AdminCronjob;
 use App\Domains\Admin\Http\Controllers\ReactionAdminController;
 use App\Domains\Admin\Http\Controllers\CustomFieldAdminController;
 use App\Domains\Admin\Http\Controllers\MembershipAdminController as AdminMembership;
@@ -251,6 +252,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/search-analytics', [AdminDashboard::class, 'searchAnalytics']);
     Route::get('/search-index',          [AdminSearchIndex::class, 'show']);
     Route::post('/search-index/rebuild', [AdminSearchIndex::class, 'rebuild']);
+
+    // Cronjob
+    Route::get('/tools/cronjob',             [AdminCronjob::class, 'index']);
+    Route::post('/tools/cronjob',            [AdminCronjob::class, 'save']);
+    Route::post('/tools/cronjob/reset-key',  [AdminCronjob::class, 'resetKey']);
+    Route::post('/tools/cronjob/test',       [AdminCronjob::class, 'testNow']);
 
     // Users
     Route::get('/users',                          [AdminUser::class, 'users']);
@@ -774,6 +781,12 @@ Route::middleware('auth')->prefix('push')->group(function () {
 
 // GitHub deploy webhook (no auth, verified by HMAC secret)
 Route::post('/webhook/deploy', [AdminSettings::class, 'webhookDeploy'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+
+// Public cronjob endpoint (no auth, verified by its own rotatable key) — see
+// Admin > Tools > Cronjob > Setup Guide. Drives every background task from
+// one URL a host's crontab, cPanel or a Docker sidecar can hit, with no
+// `php artisan schedule:run` crontab entry required.
+Route::get('/cronjob.php', [\App\Http\Controllers\CronjobRunController::class, 'run']);
 
 // Post Series
 Route::get('/series', [\App\Http\Controllers\PostSeriesController::class, 'index']);

@@ -59,6 +59,9 @@
             "page_admin_invite": {"in_app": true, "email": false, "push": false}
         }
     },
+    "cronjob": {
+        "enabled": false
+    },
     "formats_enabled": {
         "article": true,
         "gallery": true,
