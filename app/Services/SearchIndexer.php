@@ -8,6 +8,7 @@ use App\Domains\QnA\Models\Question;
 use App\Domains\Recipes\Models\Recipe;
 use App\Domains\Blog\Models\Post;
 use App\Models\Core\SearchIndex;
+use App\Models\Core\SearchIndexBuild;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -145,5 +146,21 @@ class SearchIndexer
     public static function removeOne(string $type, int $id): void
     {
         SearchIndex::where('indexable_type', $type)->where('indexable_id', $id)->delete();
+    }
+
+    /** Whether the last build finished, and finished with everything that's eligible now. */
+    public static function needsRebuild(): bool
+    {
+        $build = SearchIndexBuild::latest('id')->first();
+        if (!$build || $build->status !== 'complete') {
+            return true;
+        }
+
+        $total = 0;
+        foreach (self::TYPES as $type) {
+            $total += self::query($type)->count();
+        }
+
+        return SearchIndex::where('is_active', true)->count() !== $total;
     }
 }

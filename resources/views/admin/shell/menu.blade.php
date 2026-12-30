@@ -62,6 +62,7 @@
         ],
         'Tools' => [
             ['Search Index', 'search', '/admin/search-index'],
+            ['Cronjob', 'clock', '/admin/tools/cronjob'],
             ['Database backup', 'database', '/admin/backup'],
             ['Deploy', 'upload', '/admin/deploy'],
             ['System logs', 'clock', '/admin/logs'],
