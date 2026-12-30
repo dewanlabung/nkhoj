@@ -16,6 +16,10 @@ use Illuminate\Queue\SerializesModels;
  * next chunk, or moves on to the next type in SearchIndexer::TYPES. Small,
  * self-chaining jobs so a rebuild never runs longer than the shared queue
  * worker's --max-time, and the index stays fully queryable while it runs.
+ *
+ * $inline lets a small rebuild run its whole chunk chain synchronously, in
+ * the admin's own request, instead of depending on the scheduled queue
+ * worker ever picking it up — see SearchIndexController::rebuild().
  */
 class IndexSearchBatchJob implements ShouldQueue
 {
@@ -28,6 +32,7 @@ class IndexSearchBatchJob implements ShouldQueue
         public string $type,
         public int $afterId = 0,
         public int $chunkSize = 200,
+        public bool $inline = false,
     ) {
     }
 
@@ -54,13 +59,13 @@ class IndexSearchBatchJob implements ShouldQueue
         ]);
 
         if ($rows->count() === $this->chunkSize) {
-            self::dispatch($this->buildId, $this->type, $rows->last()->id, $this->chunkSize);
+            $this->next($this->type, $rows->last()->id);
             return;
         }
 
         $nextType = SearchIndexer::TYPES[array_search($this->type, SearchIndexer::TYPES) + 1] ?? null;
         if ($nextType) {
-            self::dispatch($this->buildId, $nextType, 0, $this->chunkSize);
+            $this->next($nextType, 0);
             return;
         }
 
@@ -73,6 +78,17 @@ class IndexSearchBatchJob implements ShouldQueue
         }
 
         $build->update(['status' => 'complete', 'finished_at' => now()]);
+    }
+
+    /** Continue to the next chunk/type, inline (same request) or via the queue, matching how this job itself was started. */
+    private function next(string $type, int $afterId): void
+    {
+        if ($this->inline) {
+            (new self($this->buildId, $type, $afterId, $this->chunkSize, inline: true))->handle();
+            return;
+        }
+
+        self::dispatch($this->buildId, $type, $afterId, $this->chunkSize);
     }
 
     public function failed(\Throwable $e): void
