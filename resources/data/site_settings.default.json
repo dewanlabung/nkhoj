@@ -29,6 +29,39 @@
             "copyright": "Copyright 2026 nkhoj - All Rights Reserved."
         }
     },
+    "accounts": {
+        "show_website": true,
+        "show_bio": true,
+        "show_relationship_status": true,
+        "show_work_info": true,
+        "show_education_info": true,
+        "allow_lock_profile": true,
+        "social_platforms": ["twitter", "instagram", "facebook", "youtube", "tiktok"]
+    },
+    "chat": {
+        "enabled": true,
+        "seen_status_enabled": true,
+        "typing_status_enabled": true,
+        "delete_for_everyone_enabled": true
+    },
+    "notifications": {
+        "email_enabled": true,
+        "push_enabled": true,
+        "defaults": {
+            "follow": {"in_app": true, "email": false, "push": false},
+            "follow_request": {"in_app": true, "email": false, "push": false},
+            "new_post": {"in_app": true, "email": false, "push": false},
+            "comment": {"in_app": true, "email": false, "push": false},
+            "reaction": {"in_app": true, "email": false, "push": false},
+            "badge": {"in_app": true, "email": false, "push": false},
+            "hashtags": {"in_app": true, "email": false, "push": false},
+            "page_message": {"in_app": true, "email": false, "push": false},
+            "page_admin_invite": {"in_app": true, "email": false, "push": false}
+        }
+    },
+    "cronjob": {
+        "enabled": false
+    },
     "formats_enabled": {
         "article": true,
         "gallery": true,

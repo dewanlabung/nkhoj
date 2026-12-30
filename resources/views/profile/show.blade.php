@@ -95,13 +95,13 @@ $socialDefs = [
             </a>
             @else
             @auth
-            <div x-data="{ following: {{ $isFollowing ? 'true' : 'false' }}, loading: false }">
+            <div x-data="{ state: '{{ $isFollowing ? 'following' : (($isRequested ?? false) ? 'requested' : 'none') }}', loading: false }">
                 <button
-                    @click="loading = true; fetch('/follow/{{ $user->id }}', { method: 'POST', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content } }).then(r=>r.json()).then(d=>{following=d.action==='followed';loading=false;}).catch(()=>loading=false)"
+                    @click="loading = true; fetch('/follow/{{ $user->id }}', { method: 'POST', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content } }).then(r=>r.json()).then(d=>{state = d.action === 'followed' ? 'following' : (d.action === 'requested' ? 'requested' : 'none'); loading=false;}).catch(()=>loading=false)"
                     :disabled="loading"
-                    :class="following ? 'bg-white dark:bg-gray-800 text-brand-600 border-brand-300' : 'bg-brand-500 text-white border-brand-500'"
+                    :class="state === 'following' ? 'bg-white dark:bg-gray-800 text-brand-600 border-brand-300' : (state === 'requested' ? 'bg-white dark:bg-gray-800 text-gray-500 border-gray-300' : 'bg-brand-500 text-white border-brand-500')"
                     class="px-5 py-1.5 rounded-full text-sm font-semibold border transition-all disabled:opacity-50">
-                    <span x-text="following ? '✓ फलो गरिएको' : '+ फलो गर्नुहोस्'"></span>
+                    <span x-text="state === 'following' ? '✓ फलो गरिएको' : (state === 'requested' ? 'अनुरोध पठाइयो' : '+ फलो गर्नुहोस्')"></span>
                 </button>
             </div>
             @else
@@ -224,6 +224,24 @@ $socialDefs = [
                     <div class="flex items-center gap-2">
                         <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064"/></svg>
                         <a href="{{ $user->website }}" target="_blank" class="text-brand-600 hover:underline truncate">{{ $user->website }}</a>
+                    </div>
+                    @endif
+                    @if($user->relationship_status)
+                    <div class="flex items-center gap-2">
+                        <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+                        <span class="truncate">{{ \Illuminate\Support\Str::headline($user->relationship_status) }}</span>
+                    </div>
+                    @endif
+                    @if($user->work_info)
+                    <div class="flex items-center gap-2">
+                        <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                        <span class="truncate">{{ $user->work_info }}</span>
+                    </div>
+                    @endif
+                    @if($user->education_info)
+                    <div class="flex items-center gap-2">
+                        <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/></svg>
+                        <span class="truncate">{{ $user->education_info }}</span>
                     </div>
                     @endif
                     {{-- Custom fields (Admin > Customization > Custom Fields) --}}
@@ -499,6 +517,24 @@ $socialDefs = [
                             <div>
                                 <p class="text-xs text-gray-400 mb-0.5">Website</p>
                                 <a href="{{ $user->website }}" target="_blank" class="text-brand-600 hover:underline text-sm truncate block">{{ $user->website }}</a>
+                            </div>
+                            @endif
+                            @if($user->relationship_status)
+                            <div>
+                                <p class="text-xs text-gray-400 mb-0.5">Relationship</p>
+                                <p class="text-sm text-gray-700 dark:text-gray-300 truncate">{{ \Illuminate\Support\Str::headline($user->relationship_status) }}</p>
+                            </div>
+                            @endif
+                            @if($user->work_info)
+                            <div>
+                                <p class="text-xs text-gray-400 mb-0.5">Work</p>
+                                <p class="text-sm text-gray-700 dark:text-gray-300 truncate">{{ $user->work_info }}</p>
+                            </div>
+                            @endif
+                            @if($user->education_info)
+                            <div>
+                                <p class="text-xs text-gray-400 mb-0.5">Education</p>
+                                <p class="text-sm text-gray-700 dark:text-gray-300 truncate">{{ $user->education_info }}</p>
                             </div>
                             @endif
                         </div>

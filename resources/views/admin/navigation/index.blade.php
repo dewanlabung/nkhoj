@@ -313,8 +313,14 @@
 
 {{-- MOBILE BOTTOM NAV TAB --}}
 <div x-show="tab === 'mobile'" id="mobile-nav" x-data="{
-    slots: @json($mobileNav),
-    iconPaths: @json($mobileNavIconPaths)
+    slots: {{ \Illuminate\Support\Js::from(array_values($mobileNav)) }},
+    iconPaths: {{ \Illuminate\Support\Js::from($mobileNavIconPaths) }},
+    armed: null,
+    dragFrom: null,
+    move(from, to) {
+        if (from === null || to < 0 || to >= this.slots.length || from === to) return;
+        this.slots.splice(to, 0, this.slots.splice(from, 1)[0]);
+    }
 }">
     <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
 
@@ -358,41 +364,51 @@
             <form method="POST" action="/admin/navigation/mobile-nav">
                 @csrf
                 <div class="space-y-3">
-                    @foreach($mobileNav as $i => $slot)
-                    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
+                    <template x-for="(slot, i) in slots" :key="i">
+                    <div class="mobile-slot bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5"
+                        :class="dragFrom === i && 'opacity-40'"
+                        :draggable="armed === i"
+                        @dragstart="dragFrom = i; $event.dataTransfer.effectAllowed = 'move'; $event.dataTransfer.setData('text/plain', String(i))"
+                        @dragover.prevent="if (dragFrom !== null && dragFrom !== i) { move(dragFrom, i); dragFrom = i; }"
+                        @drop.prevent
+                        @dragend="dragFrom = null; armed = null">
                         <div class="flex items-center gap-2 mb-4">
-                            <div class="w-6 h-6 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-xs font-bold text-gray-600 dark:text-gray-300 flex-shrink-0">{{ $i + 1 }}</div>
-                            @if($slot['type'] === 'center')
-                            <span class="text-xs font-semibold px-2 py-0.5 bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 rounded-full border border-brand-100 dark:border-brand-800/40">Center (elevated button)</span>
-                            @else
-                            <span class="text-xs font-semibold px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 rounded-full">Slot {{ $i + 1 }}</span>
-                            @endif
+                            <div class="cursor-grab active:cursor-grabbing text-gray-300 dark:text-gray-600 hover:text-gray-400 flex-shrink-0" title="Drag to reorder"
+                                @mousedown="armed = i" @mouseup="armed = null">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><circle cx="9" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="15" cy="19" r="1.5"/></svg>
+                            </div>
+                            <div class="w-6 h-6 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-xs font-bold text-gray-600 dark:text-gray-300 flex-shrink-0" x-text="i + 1"></div>
+                            <span x-show="i === 2" class="text-xs font-semibold px-2 py-0.5 bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 rounded-full border border-brand-100 dark:border-brand-800/40">Center (elevated button)</span>
+                            <span x-show="i !== 2" class="text-xs font-semibold px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 rounded-full" x-text="'Slot ' + (i + 1)"></span>
+                            <div class="ml-auto flex gap-0.5">
+                                <button type="button" @click="move(i, i - 1)" :disabled="i === 0" title="Move up" class="w-6 h-6 flex items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-25 disabled:pointer-events-none transition-colors">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg>
+                                </button>
+                                <button type="button" @click="move(i, i + 1)" :disabled="i === slots.length - 1" title="Move down" class="w-6 h-6 flex items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-25 disabled:pointer-events-none transition-colors">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                            </div>
                         </div>
                         <div class="grid grid-cols-3 gap-3">
                             <div>
                                 <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1.5">Icon</label>
-                                <select name="slots[{{ $i }}][icon]"
-                                    x-on:change="slots[{{ $i }}] = { ...slots[{{ $i }}], icon: $event.target.value }"
-                                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <select x-model="slot.icon" :name="'slots[' + i + '][icon]'" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
                                     @foreach($mobileNavIcons as $iconName)
-                                    <option value="{{ $iconName }}" {{ $slot['icon'] === $iconName ? 'selected' : '' }}>{{ ucfirst($iconName) }}</option>
+                                    <option value="{{ $iconName }}">{{ ucfirst($iconName) }}</option>
                                     @endforeach
                                 </select>
                             </div>
                             <div>
                                 <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1.5">Label</label>
-                                <input type="text" name="slots[{{ $i }}][label]" value="{{ $slot['label'] }}" maxlength="30"
-                                    x-on:input="slots[{{ $i }}] = { ...slots[{{ $i }}], label: $event.target.value }"
-                                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <input type="text" x-model="slot.label" :name="'slots[' + i + '][label]'" maxlength="30" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
                             </div>
                             <div>
                                 <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1.5">URL</label>
-                                <input type="text" name="slots[{{ $i }}][url]" value="{{ $slot['url'] }}" maxlength="255"
-                                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <input type="text" x-model="slot.url" :name="'slots[' + i + '][url]'" maxlength="255" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
                             </div>
                         </div>
                     </div>
-                    @endforeach
+                    </template>
                 </div>
                 <div class="mt-4">
                     <button class="w-full py-3 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-xl transition-colors">
@@ -403,7 +419,7 @@
 
             <div class="flex items-start gap-3 px-4 py-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/40 rounded-xl text-sm text-blue-700 dark:text-blue-400">
                 <svg class="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span>Slot 3 is always shown as an <strong>elevated circular button</strong>. Set its icon, label, and URL as desired. Changes take effect immediately on save.</span>
+                <span>Drag the dotted handle (or use the arrows) to reorder, then press <strong>Save</strong>. Slot 3 is always shown as an <strong>elevated circular button</strong>. Set its icon, label, and URL as desired. Changes take effect immediately on save.</span>
             </div>
         </div>
 

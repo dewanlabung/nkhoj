@@ -353,6 +353,57 @@ class ContentController extends BaseAdminController
         return back()->with('success', 'Recipe deleted.');
     }
 
+    // ── Communities ────────────────────────────────────────────
+
+    public function communities(Request $request)
+    {
+        $this->requireAdmin();
+        $query = \App\Domains\Community\Models\Community::with('creator');
+        if ($request->filled('q')) $query->where('name', 'like', '%' . $request->q . '%');
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
+        return view('admin.communities', [
+            'communities' => $query->latest()->paginate($perPage)->withQueryString(),
+            'stats' => [
+                'total'   => \App\Domains\Community\Models\Community::count(),
+                'public'  => \App\Domains\Community\Models\Community::where('privacy', 'public')->count(),
+                'pending_posts' => \App\Domains\Community\Models\CommunityPost::where('status', 'pending')->count(),
+            ],
+        ]);
+    }
+
+    public function bulkCommunityAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:feature,unfeature,delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        match ($data['action']) {
+            'feature'   => \App\Domains\Community\Models\Community::whereIn('id', $data['ids'])->update(['is_featured' => true]),
+            'unfeature' => \App\Domains\Community\Models\Community::whereIn('id', $data['ids'])->update(['is_featured' => false]),
+            'delete'    => \App\Domains\Community\Models\Community::whereIn('id', $data['ids'])->delete(),
+        };
+
+        return back()->with('success', 'Bulk action applied.');
+    }
+
+    public function toggleCommunityFeatured(int $id)
+    {
+        $this->requireAdmin();
+        $community = \App\Domains\Community\Models\Community::findOrFail($id);
+        $community->update(['is_featured' => !$community->is_featured]);
+        return back()->with('success', $community->is_featured ? 'Community featured.' : 'Community unfeatured.');
+    }
+
+    public function deleteCommunity(int $id)
+    {
+        $this->requireAdmin();
+        \App\Domains\Community\Models\Community::findOrFail($id)->delete();
+        return back()->with('success', 'Community deleted.');
+    }
+
     // ── Event Categories ─────────────────────────────────────────
 
     public function eventCategories()

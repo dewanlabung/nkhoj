@@ -184,6 +184,91 @@ class SettingsController extends BaseAdminController
         return back()->with('success', 'Saved.');
     }
 
+    // ── Notifications Settings ─────────────────────────────────
+
+    public function notificationsSettings()
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        return view('admin.notifications-settings', [
+            'types'    => \App\Domains\Notification\Models\NotificationPreference::types(),
+            'channels' => $s['notifications'] ?? [],
+        ]);
+    }
+
+    public function updateNotificationsChannels(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        $s['notifications']['email_enabled'] = $request->boolean('email_enabled');
+        $s['notifications']['push_enabled']  = $request->boolean('push_enabled');
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
+    public function updateNotificationsDefaults(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        foreach (array_keys(\App\Domains\Notification\Models\NotificationPreference::types()) as $type) {
+            $s['notifications']['defaults'][$type] = [
+                'in_app' => $request->boolean("in_app_{$type}"),
+                'email'  => $request->boolean("email_{$type}"),
+                'push'   => $request->boolean("push_{$type}"),
+            ];
+        }
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
+    // ── Accounts Settings ──────────────────────────────────────
+
+    public function accountsSettings()
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        return view('admin.accounts-settings', ['accounts' => $s['accounts'] ?? []]);
+    }
+
+    public function updateAccountsSettings(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        $s['accounts']['show_website']             = $request->boolean('show_website');
+        $s['accounts']['show_bio']                  = $request->boolean('show_bio');
+        $s['accounts']['show_relationship_status']  = $request->boolean('show_relationship_status');
+        $s['accounts']['show_work_info']            = $request->boolean('show_work_info');
+        $s['accounts']['show_education_info']       = $request->boolean('show_education_info');
+        $s['accounts']['allow_lock_profile']        = $request->boolean('allow_lock_profile');
+        $s['accounts']['social_platforms']          = array_values(array_intersect(
+            $request->input('social_platforms', []),
+            ['twitter', 'instagram', 'facebook', 'youtube', 'tiktok']
+        ));
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
+    // ── Chat Settings ───────────────────────────────────────────
+
+    public function chatSettings()
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        return view('admin.chat-settings', ['chat' => $s['chat'] ?? []]);
+    }
+
+    public function updateChatSettings(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        $s['chat']['enabled']                     = $request->boolean('enabled');
+        $s['chat']['seen_status_enabled']          = $request->boolean('seen_status_enabled');
+        $s['chat']['typing_status_enabled']        = $request->boolean('typing_status_enabled');
+        $s['chat']['delete_for_everyone_enabled']  = $request->boolean('delete_for_everyone_enabled');
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
     private function uploadBrandAsset(Request $request, string $field, string $settingKey): \Illuminate\Http\RedirectResponse
     {
         $this->requireAdmin();
