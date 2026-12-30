@@ -343,6 +343,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/recipes/{id}/toggle-featured', [AdminContent::class, 'toggleRecipeFeatured']);
     Route::delete('/recipes/{id}',               [AdminContent::class, 'deleteRecipe']);
 
+    // Communities
+    Route::get('/communities',                       [AdminContent::class, 'communities']);
+    Route::post('/communities/bulk',                 [AdminContent::class, 'bulkCommunityAction']);
+    Route::post('/communities/{id}/toggle-featured', [AdminContent::class, 'toggleCommunityFeatured']);
+    Route::delete('/communities/{id}',               [AdminContent::class, 'deleteCommunity']);
+
     // Comments
     Route::get('/comments',                  [AdminContent::class, 'comments']);
     Route::post('/comments/{id}/approve',    [AdminContent::class, 'approveComment']);
@@ -943,6 +949,26 @@ Route::put('/events/{event}',            [\App\Http\Controllers\EventController:
 Route::delete('/events/{event}',         [\App\Http\Controllers\EventController::class, 'destroy'])->whereNumber('event')->middleware('auth');
 Route::post('/events/{event}/attend',    [\App\Http\Controllers\EventController::class, 'attend'])->middleware('auth');
 Route::get('/events/{event}/attendees/export', [\App\Http\Controllers\EventController::class, 'exportAttendees'])->middleware('auth');
+
+// Communities
+Route::get('/communities',                        [\App\Domains\Community\Http\Controllers\CommunityController::class, 'index']);
+Route::get('/communities/create',                 [\App\Domains\Community\Http\Controllers\CommunityController::class, 'create'])->middleware('auth');
+Route::post('/communities',                        [\App\Domains\Community\Http\Controllers\CommunityController::class, 'store'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
+Route::get('/communities/{slug}',                  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'show']);
+Route::get('/communities/{slug}/settings',         [\App\Domains\Community\Http\Controllers\CommunityController::class, 'settings'])->middleware('auth');
+Route::put('/communities/{slug}/settings',         [\App\Domains\Community\Http\Controllers\CommunityController::class, 'updateSettings'])->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/join',            [\App\Domains\Community\Http\Controllers\CommunityController::class, 'join'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/communities/{slug}/leave',           [\App\Domains\Community\Http\Controllers\CommunityController::class, 'leave'])->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/members/{userId}/approve', [\App\Domains\Community\Http\Controllers\CommunityController::class, 'approveMember'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/members/{userId}/reject',  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'rejectMember'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/admins/{userId}/role',     [\App\Domains\Community\Http\Controllers\CommunityController::class, 'setAdminRole'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::delete('/communities/{slug}/admins/{userId}',        [\App\Domains\Community\Http\Controllers\CommunityController::class, 'removeAdmin'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/posts',           [\App\Domains\Community\Http\Controllers\CommunityController::class, 'storePost'])->middleware('auth', 'throttle:15,1', 'readonly.forbid');
+Route::post('/communities/{slug}/posts/{postId}/approve', [\App\Domains\Community\Http\Controllers\CommunityController::class, 'approvePost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/communities/{slug}/posts/{postId}/reject',  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'rejectPost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::delete('/communities/{slug}/posts/{postId}',       [\App\Domains\Community\Http\Controllers\CommunityController::class, 'destroyPost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/community-posts/{postId}/like',      [\App\Domains\Community\Http\Controllers\CommunityController::class, 'toggleLike'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/community-posts/{postId}/comments',  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'storeComment'])->whereNumber('postId')->middleware('auth', 'throttle:15,1', 'readonly.forbid');
 
 // ─── Live Streaming ───────────────────────────────────────────────────────────
 Route::get('/live',                        [\App\Http\Controllers\LiveStreamController::class, 'index']);
