@@ -85,7 +85,7 @@
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
             <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-3">Assign Role</h3>
             <div class="flex flex-wrap gap-2">
-                @foreach(['reader'=>['Member','bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'],'reporter'=>['Author','bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'],'editor'=>['Editor','bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'],'admin'=>['Super Admin','bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400']] as $val => [$lbl, $cls])
+                @foreach(['reader'=>['Member','bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'],'author'=>['Author','bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'],'editor'=>['Editor','bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'],'admin'=>['Super Admin','bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400']] as $val => [$lbl, $cls])
                 <label class="cursor-pointer">
                     <input type="radio" name="role" value="{{ $val }}" {{ $user->role === $val ? 'checked' : '' }} class="sr-only peer">
                     <span class="px-4 py-2 rounded-lg text-sm font-semibold border-2 border-transparent peer-checked:border-brand-500 {{ $cls }} block transition-all hover:ring-2 hover:ring-brand-300">

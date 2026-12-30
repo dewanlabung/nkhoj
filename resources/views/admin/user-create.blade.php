@@ -70,7 +70,7 @@
                 <div class="relative">
                     <select name="role"
                         class="w-full text-sm bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 dark:text-white rounded-lg px-3 py-2.5 pr-8 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all appearance-none">
-                        @foreach(['reader'=>'Member','reporter'=>'Author','editor'=>'Editor','admin'=>'Super Admin'] as $val => $label)
+                        @foreach(['reader'=>'Member','author'=>'Author','editor'=>'Editor','admin'=>'Super Admin'] as $val => $label)
                         <option value="{{ $val }}" {{ old('role','reader') === $val ? 'selected' : '' }}>{{ $label }}</option>
                         @endforeach
                     </select>
