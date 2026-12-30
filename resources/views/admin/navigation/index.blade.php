@@ -427,6 +427,17 @@
             <template x-for="(item, i) in items" :key="i">
                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
                     <div class="flex items-start gap-3">
+                        {{-- Move up/down (order drives both the desktop sidebar and the mobile grid) --}}
+                        <div class="flex flex-col gap-0.5 flex-shrink-0 pt-0.5">
+                            <button type="button" @click="if (i > 0) { const t = items[i - 1]; items[i - 1] = items[i]; items[i] = t; }" :disabled="i === 0" title="Move up"
+                                class="w-6 h-6 flex items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-25 disabled:pointer-events-none transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg>
+                            </button>
+                            <button type="button" @click="if (i < items.length - 1) { const t = items[i + 1]; items[i + 1] = items[i]; items[i] = t; }" :disabled="i === items.length - 1" title="Move down"
+                                class="w-6 h-6 flex items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-25 disabled:pointer-events-none transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                        </div>
                         {{-- Live icon/gradient preview --}}
                         <span class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
                             :style="'background:linear-gradient(135deg,' + (gradients[item.gradient] ? gradients[item.gradient][0] : '#6366f1') + ',' + (gradients[item.gradient] ? gradients[item.gradient][1] : '#8b5cf6') + ')'">
