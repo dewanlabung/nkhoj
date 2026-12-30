@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domains\Visa\Http\Controllers\VisaController as Web;
 use App\Domains\Visa\Models\VisaProfile;
 use App\Domains\Visa\Models\VisaQuiz;
+use App\Domains\Visa\Models\VisaRule;
 use App\Domains\Visa\Models\VisaType;
 use App\Domains\Visa\Services\VisaProgress;
 use Illuminate\Http\Request;
@@ -15,6 +16,12 @@ class VisaController extends ContentController
     public function types()
     {
         return $this->one(VisaType::where('is_active', true)->orderBy('sort')->get()->toArray());
+    }
+
+    /** Only rules a person has checked. */
+    public function rules()
+    {
+        return $this->one(VisaRule::visible()->orderBy('from_code')->get()->toArray());
     }
 
     public function quizzes()

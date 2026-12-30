@@ -413,6 +413,16 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/rewards',                   [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'index']);
     Route::post('/rewards',                  [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'save']);
     Route::post('/rewards/referrals/{id}/{action}', [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'decide'])->whereNumber('id')->whereIn('action', ['approve', 'reject', 'revoke']);
+    Route::controller(\App\Domains\Visa\Http\Controllers\VisaRuleAdminController::class)->prefix('visa')->group(function () {
+        Route::get('/rules',          'rules');
+        Route::post('/rules',         'saveRule');
+        Route::post('/rules/{id}',    'saveRule')->whereNumber('id');
+        Route::delete('/rules/{id}',  'deleteRule')->whereNumber('id');
+        Route::get('/updates',        'updates');
+        Route::post('/updates',       'read')->middleware('throttle:6,1,visa-ai');
+        Route::get('/updates/{id}',   'review')->whereNumber('id');
+        Route::post('/updates/{id}',  'decide')->whereNumber('id');
+    });
     Route::controller(\App\Domains\Visa\Http\Controllers\VisaAdminController::class)->prefix('visa')->group(function () {
         Route::get('/',                    'index');
         Route::post('/targets',            'saveTargets');
@@ -770,6 +780,7 @@ Route::prefix('visa')->group(function () {
     $visa = \App\Domains\Visa\Http\Controllers\VisaController::class;
     Route::get('/',                 [$visa, 'index']);
     Route::get('/test/{slug}',      [$visa, 'quiz']);
+    Route::get('/path',             [$visa, 'path']);
     Route::post('/me',              [$visa, 'save'])->middleware('auth', 'throttle:30,1,visa');
     Route::delete('/me',            [$visa, 'destroy'])->middleware('auth', 'throttle:30,1,visa');
     Route::get('/{code}',           [$visa, 'show'])->where('code', '[A-Z]-[0-9A-Z-]+');

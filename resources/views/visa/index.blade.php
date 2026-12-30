@@ -16,7 +16,10 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div><h1 class="text-2xl font-bold text-gray-900 dark:text-white">भिसा सेन्टर</h1>
             <p class="text-sm text-gray-500">आफ्नो भिसा र करारको दिन गन्नुहोस्, लक्ष्यको तयारी हेर्नुहोस्।</p></div>
-        <a href="#types" class="text-sm font-semibold text-brand-600">सबै भिसा हेर्नुहोस् →</a>
+        <div class="flex flex-wrap gap-2">
+            <a href="/visa/path" class="px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-semibold">भिसा बाटो खोज्नुहोस्</a>
+            <a href="#types" class="px-2 py-2 text-sm font-semibold text-brand-600">सबै भिसा हेर्नुहोस् →</a>
+        </div>
     </div>
     @if(session('success'))<p role="status" class="rounded-xl bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 px-4 py-3 text-sm">{{ session('success') }}</p>@endif
     <p class="rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 px-4 py-3 text-sm">यो जानकारी सहयोगका लागि मात्र हो। निर्णय अध्यागमन कार्यालयले गर्छ। पक्का गर्न <a href="https://www.hikorea.go.kr" target="_blank" rel="noopener" class="underline font-semibold">HiKorea</a> हेर्नुहोस् वा <strong>1345</strong> मा फोन गर्नुहोस्।</p>
@@ -100,9 +103,13 @@
         <fieldset>
             <legend class="text-sm font-bold text-gray-900 dark:text-white mb-2">लक्ष्यको तयारी</legend>
             <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
-                @foreach(['income' => 'वार्षिक आम्दानी (만원)', 'income_target' => 'आम्दानी लक्ष्य (만원)', 'kiip' => 'KIIP पूरा तह (0–5)', 'topik' => 'TOPIK तह (0–6)', 'volunteer' => 'स्वयंसेवा घण्टा', 'volunteer_target' => 'घण्टा लक्ष्य'] as $name => $text)
+                @foreach(['income' => 'वार्षिक आम्दानी (만원)', 'income_target' => 'आम्दानी लक्ष्य (만원)', 'kiip' => 'KIIP पूरा तह (0–5)', 'topik' => 'TOPIK तह (0–6)', 'volunteer' => 'स्वयंसेवा घण्टा', 'volunteer_target' => 'घण्टा लक्ष्य', 'age' => 'उमेर'] as $name => $text)
                 <label class="{{ $label }}">{{ $text }}<input type="number" inputmode="numeric" min="0" name="{{ $name }}" value="{{ old($name, $d[$name] ?? '') }}" class="{{ $field }}"></label>
                 @endforeach
+            </div>
+            <div class="grid sm:grid-cols-2 gap-3 mt-3 items-end">
+                <label class="{{ $label }}">उच्चतम शिक्षा<select name="degree" class="{{ $field }}"><option value="">—</option>@foreach(['डिग्री छैन', 'डिप्लोमा (전문학사)', 'स्नातक', 'स्नातकोत्तर', 'विद्यावारिधि'] as $k => $v)<option value="{{ $k }}" @selected((string) old('degree', $d['degree'] ?? '') === (string) $k)>{{ $v }}</option>@endforeach</select></label>
+                <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 pb-2"><input type="hidden" name="married" value="0"><input type="checkbox" name="married" value="1" @checked(old('married', $d['married'] ?? false))> म कोरियन नागरिकसँग विवाहित छु</label>
             </div>
             <div class="mt-3 space-y-1">
                 @foreach($targets['checklist'] as $item)

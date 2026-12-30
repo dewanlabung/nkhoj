@@ -8,6 +8,10 @@
     $stale = fn ($d) => !$d ? ['Not checked', 'text-amber-600'] : ($d->lt(now()->subDays(90)) ? ['Check again', 'text-amber-600'] : ['Checked ' . $d->format('Y-m-d'), 'text-gray-400']);
 @endphp
 <div class="space-y-4">
+    <div class="flex flex-wrap gap-2">
+        <a href="/admin/visa/rules" class="px-4 py-2 rounded-lg border border-indigo-300 text-indigo-600 text-sm font-semibold">Path rules</a>
+        <a href="/admin/visa/updates" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">AI updates</a>
+    </div>
     @if($errors->any())<p role="alert" class="{{ $card }} text-sm text-red-600">{{ $errors->first() }}</p>@endif
     <p class="text-sm text-gray-500">{{ number_format($members) }} members saved their visa details.@foreach($byVisa as $code => $n) <span class="whitespace-nowrap">· {{ $code }}: {{ $n }}</span>@endforeach</p>
     <section class="{{ $card }}">

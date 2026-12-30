@@ -47,9 +47,10 @@ Apps receive alerts through `/device-tokens` (FCM). The website's own browser al
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/visa/types` | The visa types the site describes. Public. |
+| GET | `/visa/rules` | Checked rules for changing from one visa to another. Public. |
 | GET | `/visa/tests` | Point tests with their choices and points. Public. |
 | GET | `/me/visa` (token) | Your dates, days left, timeline and goal progress. 60 a minute. |
-| PUT | `/me/visa` (write token) | Saves everything at once: `visa_code`, `visa_start`, `visa_end`, `contract_start`, `contract_end`, `remind`, `stages[]` (`code`, `start` and `end` as YYYY-MM), `goal_code`, `goal_date`, `income`, `kiip`, `topik`, `volunteer`, `checks[]`. 30 a minute. |
+| PUT | `/me/visa` (write token) | Saves everything at once: `visa_code`, `visa_start`, `visa_end`, `contract_start`, `contract_end`, `remind`, `stages[]` (`code`, `start` and `end` as YYYY-MM), `goal_code`, `goal_date`, `income`, `kiip`, `topik`, `volunteer`, `age`, `degree` (0–4), `married`, `checks[]`. 30 a minute. |
 | DELETE | `/me/visa` (write token) | Removes your saved details. |
 
 ## Reactions

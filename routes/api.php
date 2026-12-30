@@ -40,6 +40,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/polls',              [V1\PollController::class, 'index']);
         Route::get('/visa/types',         [V1\VisaController::class, 'types']);
         Route::get('/visa/tests',         [V1\VisaController::class, 'quizzes']);
+        Route::get('/visa/rules',         [V1\VisaController::class, 'rules']);
         Route::get('/reaction-types',     [V1\ReactionTypeController::class, 'index']);
         Route::get('/custom-fields',      [V1\CustomFieldController::class, 'index']);
         Route::get('/questions',          [V1\QuestionController::class, 'index']);

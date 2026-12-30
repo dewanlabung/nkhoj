@@ -1,0 +1,132 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domains\Visa\Models\VisaProposal;
+use App\Domains\Visa\Models\VisaQuiz;
+use App\Domains\Visa\Models\VisaRule;
+use App\Domains\Visa\Models\VisaType;
+use App\Domains\Visa\Services\PathFinder;
+use App\Models\UserEngagement\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class VisaPathTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private ?string $saved = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $path = storage_path('app/site_settings.json');
+        $this->saved = File::exists($path) ? File::get($path) : null;
+        app(\App\Services\SiteSettingsService::class)->merge(['gemini_api_key' => 'test-key']);
+    }
+
+    protected function tearDown(): void
+    {
+        $path = storage_path('app/site_settings.json');
+        $this->saved === null ? File::delete($path) : File::put($path, $this->saved);
+        parent::tearDown();
+    }
+
+    private function user(string $role = 'author'): User
+    {
+        return User::forceCreate(['uuid' => Str::uuid(), 'name' => 'Name ' . Str::random(4), 'username' => 'u' . Str::random(10),
+            'email' => Str::random(10) . '@example.com', 'password' => bcrypt('secret-pass-123'), 'role' => $role, 'email_verified_at' => now()]);
+    }
+
+    private function codes(array $result): array
+    {
+        return array_map(fn ($r) => implode('>', array_map(fn ($s) => $s['rule']->to_code, $r['steps'])), $result['routes']);
+    }
+
+    public function test_routes_follow_the_rules_and_never_suggest_marriage(): void
+    {
+        $finder = app(PathFinder::class);
+        $rules = VisaRule::all();
+        $this->assertSame(['E-7-4>F-2>F-5'], $this->codes($finder->find($rules, 'E-9', 'F-5', [])));
+
+        $married = $finder->find($rules, 'E-9', 'F-5', ['married' => 1]);
+        $this->assertSame(['F-6>F-5', 'E-7-4>F-2>F-5'], $this->codes($married));
+
+        $route = $finder->find($rules, 'E-9', 'F-5', ['kiip' => 2, 'years_korea' => 5])['routes'][0];
+        $this->assertSame(['met', 'unknown', 'unknown'], array_column($route['steps'][0]['conditions'], 'state'));
+        $this->assertSame(['short', 3], [$route['steps'][2]['conditions'][0]['state'], $route['steps'][2]['conditions'][0]['gap']]);
+
+        VisaRule::create(['from_code' => 'E-9', 'to_code' => 'F-2', 'status' => 'forbidden']);
+        $blocked = $finder->find(VisaRule::all(), 'E-9', 'F-2', []);
+        $this->assertTrue($blocked['forbidden']);
+        $this->assertSame(['E-7-4>F-2'], $this->codes($blocked));
+    }
+
+    public function test_members_see_only_checked_rules(): void
+    {
+        $this->get('/visa/path?from=E-9&to=E-7-4')->assertOk()->assertSee('भेटिएन')->assertDontSee('रोजगारदाताको सिफारिस');
+        $this->getJson('/api/v1/visa/rules')->assertOk()->assertJsonCount(0, 'data');
+        VisaRule::where('from_code', 'E-9')->where('to_code', 'E-7-4')->update(['checked_on' => now()]);
+        $this->getJson('/api/v1/visa/rules')->assertOk()->assertJsonCount(1, 'data');
+        $this->get('/visa/path?from=E-9&to=E-7-4')->assertOk()->assertSee('रोजगारदाताको सिफारिस');
+        $this->actingAs($this->user('admin'))->get('/visa/path?from=D-2&to=D-10')->assertOk()->assertSee('Admin preview')->assertSee('डिग्री पूरा');
+    }
+
+    public function test_admin_edits_rules(): void
+    {
+        $member = $this->user();
+        $this->actingAs($member)->get('/admin/visa/rules')->assertForbidden();
+        $this->actingAs($member)->post('/admin/visa/rules', [])->assertForbidden();
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->get('/admin/visa/rules')->assertOk()->assertSee('E-9 → E-7-4');
+        $form = ['from_code' => 'D-10', 'to_code' => 'F-2', 'status' => 'conditional', 'min_months' => 1, 'is_active' => 1];
+        $this->actingAs($admin)->post('/admin/visa/rules', $form)->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/admin/visa/rules', $form)->assertSessionHasErrors('to_code');
+        $this->actingAs($admin)->post('/admin/visa/rules', ['to_code' => 'D-10'] + $form)->assertSessionHasErrors('to_code');
+    }
+
+    public function test_the_ai_only_suggests_and_a_person_applies(): void
+    {
+        $answer = ['items' => [
+            ['kind' => 'field', 'field' => 'documents', 'value' => "राहदानी\n<script>x</script>फोटो", 'quote' => '여권 및 사진'],
+            ['kind' => 'rule', 'from' => 'E-9', 'to' => 'E-7-4', 'status' => 'conditional', 'min_months' => 48, 'conditions' => 'kiip >= 2 | KIIP तह २', 'quote' => 'not in the document'],
+            ['kind' => 'test', 'title' => 'E-7-4 official', 'pass_score' => 200, 'questions' => "उमेर\n- क | 10\n- ख | 20", 'quote' => '점수표'],
+            ['kind' => 'rule', 'from' => 'E-9', 'to' => 'Z-9', 'status' => 'open', 'quote' => '여권'],
+            ['kind' => 'field', 'field' => 'is_active', 'value' => '0', 'quote' => '여권'],
+            ['kind' => 'field', 'field' => 'summary', 'value' => 'no evidence'],
+        ]];
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode($answer, JSON_UNESCAPED_UNICODE)]]]]]])]);
+
+        $admin = $this->user('admin');
+        $form = ['visa_code' => 'E-9', 'source_label' => 'Manual', 'source_url' => 'https://www.hikorea.go.kr/x', 'text' => '필요 서류: 여권 및 사진. 점수표 참고.'];
+        $this->actingAs($this->user())->post('/admin/visa/updates', $form)->assertForbidden();
+        $this->actingAs($admin)->get('/admin/visa/updates')->assertOk();
+        $this->actingAs($admin)->post('/admin/visa/updates', $form)->assertSessionHasNoErrors();
+        $proposal = VisaProposal::latest('id')->first();
+        $this->assertSame(['field', 'rule', 'test'], array_column($proposal->items, 'kind'), 'unknown codes, fields and unquoted items are dropped');
+        $this->assertSame([true, false, true], array_column($proposal->items, 'found'));
+        $this->assertNull(VisaType::firstWhere('code', 'E-9')->documents, 'nothing changes before approval');
+        $this->actingAs($admin)->get("/admin/visa/updates/{$proposal->id}")->assertOk()->assertSee('not found');
+
+        // Tell members on this visa, apply the document list and the test, leave the doubtful rule.
+        $member = $this->user();
+        $this->actingAs($member)->post('/visa/me', ['visa_code' => 'E-9', 'remind' => 1]);
+        $this->actingAs($admin)->post("/admin/visa/updates/{$proposal->id}", ['action' => 'apply', 'accept' => [0, 2], 'verified' => 1, 'notify' => 1])->assertSessionHas('success');
+        $type = VisaType::firstWhere('code', 'E-9');
+        $this->assertSame("राहदानी\nxफोटो", $type->documents);
+        $this->assertNotNull($type->checked_on);
+        $this->assertNull(VisaRule::where('from_code', 'E-9')->where('to_code', 'E-7-4')->value('checked_on'));
+        $this->assertFalse(VisaQuiz::firstWhere('title', 'E-7-4 official')->is_active);
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $member->id)->where('type', 'visa')->count());
+        $this->actingAs($admin)->post("/admin/visa/updates/{$proposal->id}", ['action' => 'apply', 'accept' => [1]])->assertSessionHas('error');
+
+        $this->actingAs($admin)->post('/admin/visa/updates', ['visa_code' => 'E-9', 'source_label' => 'pdf', 'pdf' => UploadedFile::fake()->createWithContent('m.pdf', "%PDF-1.4\n%x")])->assertSessionHasNoErrors();
+        Http::assertSent(fn ($r) => ($r['contents'][0]['parts'][1]['inline_data']['mime_type'] ?? '') === 'application/pdf' && $r->header('x-goog-api-key') === ['test-key']);
+        $this->actingAs($admin)->post('/admin/visa/updates', ['visa_code' => 'E-9', 'source_label' => 'x', 'pdf' => UploadedFile::fake()->createWithContent('a.exe', 'MZ')])->assertSessionHasErrors('pdf');
+    }
+}

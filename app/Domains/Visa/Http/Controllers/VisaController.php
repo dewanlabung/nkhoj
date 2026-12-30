@@ -4,7 +4,9 @@ namespace App\Domains\Visa\Http\Controllers;
 
 use App\Domains\Visa\Models\VisaProfile;
 use App\Domains\Visa\Models\VisaQuiz;
+use App\Domains\Visa\Models\VisaRule;
 use App\Domains\Visa\Models\VisaType;
+use App\Domains\Visa\Services\PathFinder;
 use App\Domains\Visa\Services\VisaProgress;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -28,6 +30,21 @@ class VisaController extends Controller
             'types'     => VisaType::where('is_active', true)->orderBy('sort')->get(),
             'quizzes'   => VisaQuiz::where('is_active', true)->orderBy('title')->get(),
         ]);
+    }
+
+    public function path(Request $request, PathFinder $finder)
+    {
+        $profile = auth()->check() ? VisaProfile::firstWhere('user_id', auth()->id()) : null;
+        $types = VisaType::where('is_active', true)->orderBy('sort')->get();
+        $pick = fn (string $key, ?string $default) => $types->contains('code', $v = $request->query($key, $default)) ? $v : null;
+        $from = $pick('from', $profile?->visa_code);
+        $to = $pick('to', $profile?->details['goal_code'] ?? null);
+        // An admin can try the finder before the rules are checked.
+        $preview = (bool) auth()->user()?->isAdmin();
+        $rules = $preview ? VisaRule::where('is_active', true)->get() : VisaRule::visible()->get();
+        $result = $from && $to ? $finder->find($rules, $from, $to, $finder->facts($profile)) : ['routes' => [], 'forbidden' => false];
+
+        return view('visa.path', compact('types', 'from', 'to', 'result', 'preview'));
     }
 
     public function show(string $code)
@@ -89,6 +106,9 @@ class VisaController extends Controller
             'volunteer_target' => 'nullable|integer|min:0|max:100000',
             'kiip'             => 'nullable|integer|min:0|max:5',
             'topik'            => 'nullable|integer|min:0|max:6',
+            'age'              => 'nullable|integer|min:15|max:100',
+            'degree'           => 'nullable|integer|min:0|max:4',
+            'married'          => 'nullable|boolean',
             'checks'           => 'nullable|array|max:30',
             'checks.*'         => 'string|max:150',
         ];
@@ -100,7 +120,7 @@ class VisaController extends Controller
             ->map(fn ($s) => ['code' => $s['code'], 'start' => $s['start'], 'end' => !empty($s['end']) && $s['end'] >= $s['start'] ? $s['end'] : null])
             ->sortBy('start')->values()->all();
         $details = ['stages' => $stages];
-        foreach (['goal_code', 'goal_date', 'income', 'income_target', 'volunteer', 'volunteer_target', 'kiip', 'topik', 'checks'] as $key) {
+        foreach (['goal_code', 'goal_date', 'income', 'income_target', 'volunteer', 'volunteer_target', 'kiip', 'topik', 'age', 'degree', 'married', 'checks'] as $key) {
             $details[$key] = $data[$key] ?? null;
         }
 
