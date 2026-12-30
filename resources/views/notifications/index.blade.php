@@ -2,6 +2,9 @@
 @section('title', 'सूचनाहरू — nkhoj')
 
 @section('content')
+<a href="/account/notifications" class="mb-3 flex items-center justify-between gap-2 rounded-xl border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-200">
+    <span>Get alerts on your phone or computer</span><span aria-hidden="true">→</span>
+</a>
 <div class="max-w-2xl mx-auto">
     <h1 class="text-2xl font-bold text-gray-900 mb-6 font-nepali flex items-center gap-2">
         🔔 सूचनाहरू

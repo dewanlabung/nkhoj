@@ -408,6 +408,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::delete('/ads/{id}',               [AdminContent::class, 'deleteAd']);
 
     // Widgets
+    Route::get('/push',                      [\App\Domains\Notification\Http\Controllers\PushAdminController::class, 'index']);
+    Route::post('/push',                     [\App\Domains\Notification\Http\Controllers\PushAdminController::class, 'broadcast'])->middleware('throttle:5,1');
+    Route::get('/rewards',                   [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'index']);
+    Route::post('/rewards',                  [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'save']);
+    Route::post('/rewards/referrals/{id}/{action}', [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'decide'])->whereNumber('id')->whereIn('action', ['approve', 'reject', 'revoke']);
     Route::get('/widgets',                   [AdminSettings::class, 'widgets']);
     Route::post('/widgets',                  [AdminSettings::class, 'storeWidget']);
     Route::get('/widgets/{id}/edit',         [AdminSettings::class, 'editWidget']);
@@ -745,6 +750,15 @@ Route::middleware('auth')->prefix('support')->group(function () {
     Route::get('/{ticket}',      [\App\Http\Controllers\SupportController::class, 'show']);
     Route::post('/{ticket}/reply', [\App\Http\Controllers\SupportController::class, 'reply']);
     Route::post('/{ticket}/close', [\App\Http\Controllers\SupportController::class, 'close']);
+});
+
+// Phone and desktop alerts
+Route::middleware('auth')->prefix('push')->group(function () {
+    Route::get('/key',            [\App\Domains\Notification\Http\Controllers\PushController::class, 'key']);
+    Route::post('/subscribe',     [\App\Domains\Notification\Http\Controllers\PushController::class, 'subscribe'])->middleware('throttle:20,1');
+    Route::post('/unsubscribe',   [\App\Domains\Notification\Http\Controllers\PushController::class, 'unsubscribe'])->middleware('throttle:20,1');
+    Route::post('/test',          [\App\Domains\Notification\Http\Controllers\PushController::class, 'test'])->middleware('throttle:5,1');
+    Route::post('/preferences',   [\App\Domains\Notification\Http\Controllers\PushController::class, 'preferences']);
 });
 
 // GitHub deploy webhook (no auth, verified by HMAC secret)

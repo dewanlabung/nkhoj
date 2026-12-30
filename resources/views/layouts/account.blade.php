@@ -280,5 +280,6 @@ $__navTitle = match(true) {
     </div>
 </div>
 
+@auth @include('partials.push-signout') @endauth
 </body>
 </html>

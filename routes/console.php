@@ -25,6 +25,18 @@ Schedule::command('newsletter:send')->everyMinute()->withoutOverlapping();
 Schedule::command('gov:collect')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('gov:draft')->everyFiveMinutes()->withoutOverlapping(10);
 
+Artisan::command('push:send', function (\App\Domains\Notification\Services\PushQueue $queue) {
+    $result = $queue->sendDue();
+    \Illuminate\Support\Facades\Cache::forever('push:last_run', now()->toIso8601String());
+    $this->info("Sent {$result['sent']}, failed {$result['failed']}");
+})->purpose('Send queued phone and desktop alerts');
+Schedule::command('push:send')->everyMinute()->withoutOverlapping(5);
+
+Artisan::command('referrals:settle', function (\App\Domains\Rewards\Services\Referrals $referrals) {
+    $this->info('Handled ' . $referrals->settle());
+})->purpose('Pay invite rewards that have become due');
+Schedule::command('referrals:settle')->hourly();
+
 Schedule::command('schedule:health')->everyMinute();
 
 // AI auto-post generation — 6:00 AM and 5:00 PM server time. Daily and weekly topics

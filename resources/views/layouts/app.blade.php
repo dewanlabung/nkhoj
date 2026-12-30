@@ -401,6 +401,7 @@
 </nav>
 
 @include('components.session-warning')
+@auth @include('partials.push-signout') @endauth
 
 @stack('scripts')
 

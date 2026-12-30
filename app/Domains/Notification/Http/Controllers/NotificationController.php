@@ -29,20 +29,7 @@ class NotificationController extends Controller
         ];
 
         $items = $rows->map(function ($n) use ($icons) {
-            $data = $n->data ?? [];
-            $text = match ($n->type) {
-                'comment'  => ($data['commenter'] ?? 'Someone') . ' commented on "' . ($data['post_title'] ?? 'your post') . '"',
-                'follow'   => ($data['follower'] ?? 'Someone') . ' followed you',
-                'new_post' => ($data['author_name'] ?? 'Someone') . ' published "' . ($data['post_title'] ?? 'a new post') . '"',
-                'reaction' => 'Someone reacted to your post',
-                default    => 'New notification',
-            };
-            $url = match ($n->type) {
-                'comment'  => '/posts/' . ($data['post_slug'] ?? ''),
-                'follow'   => '/profile/' . ($data['username'] ?? ''),
-                'new_post' => '/posts/' . ($data['post_slug'] ?? ''),
-                default    => '/notifications',
-            };
+            [$text, $url] = $n->summary();
             return [
                 'id'   => $n->id,
                 'icon' => $icons[$n->type] ?? '🔔',
