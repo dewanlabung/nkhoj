@@ -63,6 +63,7 @@ class SocialAuthService
                 'email_verified_at' => now(),
                 'password'          => null,
             ]);
+            RegistrationService::recordInvite($user);
         }
 
         $this->linkAccount($user, $provider, $socialUser);

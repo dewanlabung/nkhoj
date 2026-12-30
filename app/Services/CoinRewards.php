@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Domains\Blog\Models\Comment;
 use App\Domains\Blog\Models\Post;
 use App\Domains\Blog\Models\Reaction;
+use App\Domains\QnA\Models\Answer;
 use App\Models\UserEngagement\User;
 use App\Models\UserEngagement\UserWallet;
 use App\Services\Badges\BadgeService;
@@ -14,6 +15,24 @@ use Illuminate\Support\Facades\DB;
 /** Pays coins for activity on a member's posts, then awards any badge they now qualify for. */
 class CoinRewards
 {
+    /** The defaults in config/coins.php, with whatever the admin changed. */
+    public static function rules(): array
+    {
+        $rules = config('coins');
+        foreach (self::settings()['rules'] as $reason => $change) {
+            if (isset($rules[$reason])) {
+                $rules[$reason] = array_merge($rules[$reason], $change);
+            }
+        }
+
+        return $rules;
+    }
+
+    public static function settings(): array
+    {
+        return (app(SiteSettingsService::class)->get()['rewards'] ?? []) + ['referrals_enabled' => true, 'rules' => []];
+    }
+
     public function saved(Model $model): void
     {
         if ($model instanceof Post) {
@@ -31,6 +50,12 @@ class CoinRewards
             if ($model->wasRecentlyCreated && $model->user_id) {
                 $this->fromReader($model->post_id, $model->user_id, 'reaction');
             }
+        } elseif ($model instanceof Answer) {
+            $asker = DB::table('questions')->where('id', $model->question_id)->value('user_id');
+            // Answering your own question earns nothing; one payment per question.
+            if ($model->wasRecentlyCreated && $model->user_id && (int) $asker !== (int) $model->user_id) {
+                $this->give((int) $model->user_id, 'answer', "answer:{$model->question_id}:{$model->user_id}");
+            }
         }
     }
 
@@ -44,7 +69,8 @@ class CoinRewards
 
     public function give(int $userId, string $reason, string $ref): bool
     {
-        $rule = config("coins.{$reason}");
+        $rule = self::rules()[$reason];
+        if ($rule['coins'] < 1) return false; // switched off by the admin
 
         $paid = DB::transaction(function () use ($userId, $reason, $ref, $rule) {
             $user = User::whereKey($userId)->lockForUpdate()->first(); // keeps the daily limit exact

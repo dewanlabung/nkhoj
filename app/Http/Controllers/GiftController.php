@@ -16,7 +16,11 @@ class GiftController extends Controller
         $sent   = VirtualGift::where('sender_id', auth()->id())->with('recipient')->latest()->limit(20)->get();
         $received = VirtualGift::where('recipient_id', auth()->id())->with('sender')->latest()->limit(20)->get();
         $earnings = DB::table('coin_awards')->where('user_id', auth()->id())->latest('id')->limit(10)->get();
-        return view('gifts.wallet', compact('wallet', 'sent', 'received', 'earnings'));
+        $rules = \App\Services\CoinRewards::rules();
+        $invites = DB::table('referrals as r')->join('users as u', 'u.id', '=', 'r.referred_id')->where('r.referrer_id', auth()->id())
+            ->latest('r.id')->limit(20)->get(['u.name', 'r.status', 'r.coins_paid', 'r.created_at']);
+        $inviteUrl = \App\Services\CoinRewards::settings()['referrals_enabled'] ? url('/register?ref=' . auth()->user()->username) : null;
+        return view('gifts.wallet', compact('wallet', 'sent', 'received', 'earnings', 'rules', 'invites', 'inviteUrl'));
     }
 
     public function send(Request $request, User $user)

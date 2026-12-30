@@ -36,6 +36,13 @@ on the website: one call returns `data.topics` (the tab bar), `data.active_topic
 |---|---|---|
 | GET | `/polls` | The 30 newest public polls with their answers and vote counts. Read limit 120 a minute. |
 
+## Points and invitations
+| Method | Path | What it returns |
+|---|---|---|
+| GET | `/me/rewards` (token) | Coin balance, the ways to earn, the invite link and its counts. 60 a minute. |
+
+Apps receive alerts through `/device-tokens` (FCM). The website's own browser alerts are not part of the app API.
+
 ## Reactions
 
 `GET reaction-types` lists the admin-managed reaction package (Admin > Customization >

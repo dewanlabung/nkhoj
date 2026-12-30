@@ -57,6 +57,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/device-tokens',    [V1\DeviceTokenController::class, 'register']);
         Route::delete('/device-tokens',  [V1\DeviceTokenController::class, 'unregister']);
 
+        Route::get('/me/rewards',        [V1\RewardController::class, 'show'])->middleware('throttle:60,1,rewards');
+
         // Account
         Route::get('/account/me',        [AccountApiController::class, 'me']);
         Route::get('/spam-guard/status', [V1\SpamGuardController::class, 'status'])->middleware('throttle:60,1,spam-status');

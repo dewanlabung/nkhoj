@@ -53,6 +53,8 @@
         ],
         'Reach' => [
             ['Announcements', 'alert', [['All announcements', '/admin/announcements'], ['Add new', '/admin/announcements/create'], ['Settings', '/admin/announcements/settings']]],
+            ['Push alerts', 'alert', '/admin/push'],
+            ['Points & referrals', 'wallet', '/admin/rewards'],
             ['Newsletter', 'send', [['Send', '/admin/newsletter/campaigns'], ['Subscribers & templates', '/admin/newsletter']]],
         ],
         'Tools' => [
