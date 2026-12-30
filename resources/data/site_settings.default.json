@@ -38,6 +38,12 @@
         "allow_lock_profile": true,
         "social_platforms": ["twitter", "instagram", "facebook", "youtube", "tiktok"]
     },
+    "chat": {
+        "enabled": true,
+        "seen_status_enabled": true,
+        "typing_status_enabled": true,
+        "delete_for_everyone_enabled": true
+    },
     "notifications": {
         "email_enabled": true,
         "push_enabled": true,

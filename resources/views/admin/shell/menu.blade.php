@@ -9,6 +9,7 @@
                 ['Localization', '/admin/localized-settings'], ['Sign-in', '/admin/auth-settings'], ['Email', '/admin/email-settings'],
                 ['Notifications', '/admin/notifications-settings'],
                 ['Accounts', '/admin/accounts-settings'],
+                ['Chat', '/admin/chat-settings'],
                 ['SEO', '/admin/seo'], ['Google News', '/admin/google-news'],
                 ['Security', '/admin/security'], ['Storage', '/admin/storage'], ['Cache', '/admin/cache'], ['Queue', '/admin/queue-settings'],
             ]],
