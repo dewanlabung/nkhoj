@@ -85,7 +85,7 @@ class PostController extends ContentController
             'slug'          => $this->slug('posts', $data['title'], 'post'),
             'title'         => $data['title'],
             'excerpt'       => $data['excerpt'] ?? null,
-            'body'          => $this->textToBlocks($data['body'] ?? ''),
+            'body'          => $this->textToBlocks($data['body'] ?? '', $request->user()->isEditor()),
             'status'        => $status,
             'post_format'   => 'article',
             'thumbnail_url' => $this->image('thumbnail', 'posts'),
@@ -107,7 +107,7 @@ class PostController extends ContentController
 
         $changes = array_intersect_key($data, array_flip(['title', 'excerpt', 'category_id', 'status']));
         if (array_key_exists('body', $data)) {
-            $changes['body'] = $this->textToBlocks($data['body'] ?? '');
+            $changes['body'] = $this->textToBlocks($data['body'] ?? '', $request->user()->isEditor());
         }
         if ($url = $this->image('thumbnail', 'posts')) {
             $changes['thumbnail_url'] = $url;

@@ -206,6 +206,22 @@ class Post extends Model
     }
 
     /** This post's saved custom field values, keyed by custom_field_id. */
+    /** Labels for whatever this post is still missing: SEO meta, Sources, FAQ. Admin content-health list. */
+    public function missingContentFields(): array
+    {
+        $missing = [];
+        if (!trim((string) $this->seo_title) || !trim((string) $this->seo_desc)) {
+            $missing[] = 'SEO';
+        }
+        if (!collect($this->sources ?? [])->contains(fn ($s) => !empty($s['label']) || !empty($s['url']))) {
+            $missing[] = 'Sources';
+        }
+        if (!collect($this->article_faq ?? [])->contains(fn ($f) => !empty($f['q']) && !empty($f['a']))) {
+            $missing[] = 'FAQ';
+        }
+        return $missing;
+    }
+
     public function customFieldValueMap(): array
     {
         return $this->customFieldValues()->pluck('value', 'custom_field_id')->all();

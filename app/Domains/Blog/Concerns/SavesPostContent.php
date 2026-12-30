@@ -4,12 +4,25 @@ namespace App\Domains\Blog\Concerns;
 
 use App\Domains\Blog\Models\Post as DomainPost;
 use App\Jobs\CreateNotification;
+use App\Support\TrustedHtml;
 
 /** How a post's text, tags and follower notices are saved, shared by the website and the app API. */
 trait SavesPostContent
 {
-    private function textToBlocks(string $text): array
+    /**
+     * $trustedHtml is true only for editor/admin authors (App\Core\Traits\HasRoles::isEditor()).
+     * For them, text that already looks like a formatted article (has real <h2>/<p>/<ul>/... tags —
+     * e.g. pasted from an AI draft) is kept as one HTML block instead of being exploded into
+     * separate per-line "paragraph" blocks, which show every tag as literal text once each line's
+     * content is escaped by the renderer. Plain members always get the safe per-line behaviour,
+     * regardless of what their text contains.
+     */
+    private function textToBlocks(string $text, bool $trustedHtml = false): array
     {
+        if ($trustedHtml && TrustedHtml::looksLikeHtml($text)) {
+            return [['type' => 'html', 'content' => TrustedHtml::sanitize(trim($text))]];
+        }
+
         $blocks = [];
         foreach (explode("\n", $text) as $line) {
             $line = trim($line);

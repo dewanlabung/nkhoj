@@ -136,7 +136,7 @@ class GenerateAiPost extends Command
             'slug'          => $slug,
             'title'         => $parsed['title'],
             'excerpt'       => $parsed['excerpt'],
-            'body'          => $this->textToBlocks($parsed['body']),
+            'body'          => $this->textToBlocks($parsed['body'], true),
             'status'        => 'draft',
             'post_format'   => 'article',
             'sources'       => [['label' => 'AI generated', 'url' => $topic->rss_source ?: '']],

@@ -147,7 +147,7 @@ class DashboardController extends Controller
             $slug = "{$base}-{$i}"; $i++;
         }
 
-        $bodyBlocks = $this->textToBlocks($data['body'] ?? '');
+        $bodyBlocks = $this->textToBlocks($data['body'] ?? '', auth()->user()->isEditor());
 
         $faqQ = $request->input('article_faq_q', []);
         $faqA = $request->input('article_faq_a', []);
@@ -307,7 +307,7 @@ class DashboardController extends Controller
             'category_id'    => $data['category_id'],
             'title'          => $data['title'],
             'excerpt'        => $data['excerpt'] ?? null,
-            'body'           => $this->textToBlocks($data['body'] ?? ''),
+            'body'           => $this->textToBlocks($data['body'] ?? '', auth()->user()->isEditor()),
             'status'         => $data['status'],
             'visibility'     => $data['visibility'] ?? 'public',
             'audience'       => $data['audience'] ?? $post->audience,
