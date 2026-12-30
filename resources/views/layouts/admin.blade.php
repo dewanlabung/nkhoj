@@ -81,6 +81,7 @@
     x-data="{
         dark: localStorage.getItem('adminDark') === '1',
         sidebarOpen: false,
+        search: false,
         toggleDark() {
             this.dark = !this.dark;
             localStorage.setItem('adminDark', this.dark ? '1' : '0');
@@ -88,7 +89,8 @@
             root.classList.toggle('dark', this.dark);
             root.dispatchEvent(new Event('classChange'));
         }
-    }">
+    }"
+    @keydown.window="if ($event.key === '/' && !search && !['INPUT','TEXTAREA'].includes($event.target.tagName) && !$event.target.isContentEditable) { $event.preventDefault(); search = true }">
 <div class="flex h-screen overflow-hidden">
 
     {{-- ─── SIDEBAR ─────────────────────────────────────────── --}}
@@ -102,6 +104,7 @@
     </div>
 
     @include('admin.shell.sidebar')
+    @include('admin.shell.search')
 
     {{-- ─── MAIN ──────────────────────────────────────────────── --}}
     <div class="flex-1 flex flex-col min-w-0">
@@ -120,6 +123,15 @@
             </div>
 
             <div class="flex items-center gap-2">
+
+                {{-- Search / command palette --}}
+                <button type="button" @click="search = true"
+                    class="w-9 h-9 flex items-center justify-center rounded-lg text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                    title="Search (/)">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19a8 8 0 100-16 8 8 0 000 16zm10 2l-6-6"/>
+                    </svg>
+                </button>
 
                 {{-- Dark mode toggle --}}
                 <button @click="toggleDark()"
