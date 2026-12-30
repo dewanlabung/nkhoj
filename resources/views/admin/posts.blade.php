@@ -87,8 +87,17 @@
     @endif
 </form>
 
+<form method="POST" action="/admin/posts/ai-complete-all" class="mb-4" onsubmit="return confirm('Ask AI to fill in missing SEO/FAQ/Sources for up to 20 flagged posts, from each post\'s own content only? This uses your configured Gemini key.')">
+    @csrf
+    <button class="text-sm px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-medium">✨ Complete all flagged with AI (up to 20)</button>
+    <a href="/admin/ai-content" class="text-xs text-gray-400 hover:text-gray-600 ml-2">Needs a Gemini key in AI Content settings</a>
+</form>
+
 @if(session('success'))
 <div class="mb-4 bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm">{{ session('success') }}</div>
+@endif
+@if(session('error'))
+<div class="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">{{ session('error') }}</div>
 @endif
 
 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
@@ -118,6 +127,12 @@
                     <button class="text-xs px-2 py-1 bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-lg hover:bg-brand-100 font-medium">Set</button>
                 </form>
                 <a href="/posts/{{ $post->id }}/edit" class="text-xs font-medium text-blue-500 hover:text-blue-700 px-2 py-1 bg-blue-50 dark:bg-blue-900/20 rounded-lg">Edit</a>
+                @if($_missing)
+                <form method="POST" action="/admin/posts/{{ $post->id }}/ai-complete" onsubmit="return confirm('Ask AI to complete {{ implode(', ', $_missing) }} for this post, from its own content only?')">
+                    @csrf
+                    <button class="text-xs font-medium text-amber-600 hover:text-amber-800 px-2 py-1 bg-amber-50 dark:bg-amber-900/20 rounded-lg">✨ AI</button>
+                </form>
+                @endif
                 <form method="POST" action="/admin/posts/{{ $post->id }}" onsubmit="return confirm('Delete permanently?')">
                     @csrf @method('DELETE')
                     <button class="text-xs font-medium text-red-400 hover:text-red-600 px-2 py-1 bg-red-50 dark:bg-red-900/20 rounded-lg">Delete</button>
@@ -193,6 +208,12 @@
                 <td class="px-5 py-3">
                     <div class="flex items-center gap-2">
                         <a href="/posts/{{ $post->id }}/edit" class="text-xs text-blue-500 hover:text-blue-700 font-medium">Edit</a>
+                        @if($_missing)
+                        <form method="POST" action="/admin/posts/{{ $post->id }}/ai-complete" title="Fill in {{ implode(', ', $_missing) }} with AI, from this post's own content" onsubmit="return confirm('Ask AI to complete {{ implode(', ', $_missing) }} for this post, from its own content only?')">
+                            @csrf
+                            <button class="text-xs font-semibold text-amber-600 hover:text-amber-800 bg-amber-50 dark:bg-amber-900/20 px-1.5 py-0.5 rounded transition-colors">✨ AI</button>
+                        </form>
+                        @endif
                         <form method="POST" action="/admin/posts/{{ $post->id }}/toggle-pro" title="{{ $post->is_pro ? 'Remove Pro lock' : 'Mark as Pro-only' }}">
                             @csrf
                             <button class="text-xs font-semibold {{ $post->is_pro ? 'text-brand-600 bg-brand-50 dark:bg-brand-900/20' : 'text-gray-400 hover:text-brand-600' }} px-1.5 py-0.5 rounded transition-colors">

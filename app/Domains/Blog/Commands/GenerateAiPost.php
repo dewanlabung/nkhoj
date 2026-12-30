@@ -151,34 +151,7 @@ class GenerateAiPost extends Command
 
     private function callGemini(string $prompt): ?string
     {
-        $url     = "https://generativelanguage.googleapis.com/v1beta/models/{$this->geminiModel}:generateContent?key={$this->geminiKey}";
-        $payload = json_encode([
-            'contents' => [['parts' => [['text' => $prompt]]]],
-            // Newer Gemini models count their thinking against this limit, so leave room for a full article.
-            'generationConfig' => ['temperature' => 0.7, 'maxOutputTokens' => 8192],
-        ]);
-
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $payload,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_TIMEOUT        => 60,
-        ]);
-
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($httpCode !== 200 || !$response) return null;
-
-        $data = json_decode($response, true);
-        $text = collect($data['candidates'][0]['content']['parts'] ?? [])
-            ->reject(fn ($part) => !empty($part['thought']))
-            ->pluck('text')->filter()->implode('');
-
-        return $text !== '' ? $text : null;
+        return app(\App\Services\GeminiClient::class)->generateText($prompt, $this->geminiKey, $this->geminiModel);
     }
 
     /** Makes a featured image with Gemini and saves it under public/uploads/posts. Null when it fails. */

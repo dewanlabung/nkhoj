@@ -7,6 +7,7 @@ use App\Domains\Blog\Http\Controllers\ThumbnailAiController;
 use App\Models\QnA\AiPostTopic;
 use App\Models\Blog\Category;
 use App\Models\Blog\Post;
+use App\Services\PostContentCompleter;
 use App\Services\SiteSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -112,5 +113,61 @@ class AiController extends BaseAdminController
         $this->requireAdmin();
         $post->delete();
         return back()->with('success', 'Draft deleted.');
+    }
+
+    /** Re-formats one post's own body into HTML and fills in missing SEO/FAQ/Sources — never invents new facts. */
+    public function completePost(Post $post, PostContentCompleter $completer)
+    {
+        $this->requireAdmin();
+        [$key, $model] = $this->geminiCreds();
+        if (!$key) {
+            return back()->with('error', 'Set a Gemini API key in AI Content settings first.');
+        }
+
+        try {
+            $completer->applyTo($post, $completer->complete($post, $key, $model));
+        } catch (\Throwable $e) {
+            return back()->with('error', 'AI completion failed: ' . $e->getMessage());
+        }
+
+        return back()->with('success', "Completed \"{$post->title}\" with AI.");
+    }
+
+    /** Same as completePost(), run over up to 20 flagged posts per click so one click can't run away. */
+    public function completeAllFlagged(PostContentCompleter $completer)
+    {
+        $this->requireAdmin();
+        [$key, $model] = $this->geminiCreds();
+        if (!$key) {
+            return back()->with('error', 'Set a Gemini API key in AI Content settings first.');
+        }
+
+        $posts = Post::where(function ($q) {
+            $q->whereNull('seo_title')->orWhere('seo_title', '')
+                ->orWhereNull('seo_desc')->orWhere('seo_desc', '')
+                ->orWhereNull('sources')->orWhere('sources', '[]')
+                ->orWhereNull('article_faq')->orWhere('article_faq', '[]');
+        })->limit(20)->get();
+
+        $done = 0;
+        $failed = 0;
+        foreach ($posts as $post) {
+            try {
+                $completer->applyTo($post, $completer->complete($post, $key, $model));
+                $done++;
+            } catch (\Throwable $e) {
+                $failed++;
+            }
+        }
+
+        $msg = "Completed {$done} post(s) with AI" . ($failed ? ", {$failed} failed" : '.') . ($posts->count() === 20 ? ' Run it again for the rest.' : '');
+        return back()->with($done ? 'success' : 'error', $done ? $msg : 'No posts were completed; check the Gemini key/model.');
+    }
+
+    /** @return array{0: string, 1: string} [gemini_api_key, gemini_model] */
+    private function geminiCreds(): array
+    {
+        $s = $this->settings->get();
+        return [$s['gemini_api_key'] ?? '', GenerateAiPost::resolveModel($s['gemini_model'] ?? null)];
     }
 }
