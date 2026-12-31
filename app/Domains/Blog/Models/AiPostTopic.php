@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class AiPostTopic extends Model
 {
     protected $fillable = [
-        'keyword', 'language', 'category_id', 'rss_source',
+        'keyword', 'instructions', 'language', 'category_id', 'rss_source',
         'frequency', 'is_active', 'last_run_at',
     ];
 
