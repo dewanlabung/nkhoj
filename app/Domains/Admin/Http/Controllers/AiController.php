@@ -42,6 +42,7 @@ class AiController extends BaseAdminController
         $this->requireAdmin();
         AiPostTopic::create([
             'keyword'     => $request->keyword,
+            'instructions' => $request->instructions ?: null,
             'language'    => $request->language ?? 'both',
             'category_id' => $request->category_id ?: null,
             'rss_source'  => $request->rss_source ?: null,

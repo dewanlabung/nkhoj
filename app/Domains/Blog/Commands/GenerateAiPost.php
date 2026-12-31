@@ -110,6 +110,18 @@ class GenerateAiPost extends Command
 
         $accuracy = "Do not invent numbers, dates, fees or laws. Use only facts from the context; where a fact is not in it, tell readers to check the official source.";
 
+        // The topic's own writing instructions, and recent titles so a twice-a-day topic doesn't repeat itself.
+        if (filled($topic->instructions)) {
+            $accuracy = "Instructions for this topic:\n" . trim($topic->instructions) . "\n\n" . $accuracy;
+        }
+        $recent = Post::where('category_id', $topic->category_id)
+            ->where('sources', 'like', '%"label":"AI generated"%')
+            ->where('created_at', '>=', now()->subDays(30))
+            ->latest()->limit(15)->pluck('title');
+        if ($topic->category_id && $recent->isNotEmpty()) {
+            $accuracy .= "\n\nThese titles were already written; choose a different sub-topic or angle:\n- " . $recent->implode("\n- ");
+        }
+
         $prompt = $isNepali
             ? "तपाईं एक नेपाली पत्रकार हुनुहुन्छ। निम्न विषयमा नेपाली भाषामा (देवनागरी लिपिमा) एउटा जानकारीमूलक लेख लेख्नुहोस्:\n\nविषय: {$topic->keyword}\n\nसन्दर्भ जानकारी:\n{$context}\n\nकृपया यो ढाँचामा जवाफ दिनुहोस्:\nSHIRSHAK: [लेखको शीर्षक]\nSARAMSH: [2-3 वाक्यको सारांश]\nLEKH:\n[पूरा लेख, कम्तीमा 400 शब्द, अनुच्छेदमा विभाजित]\nTAGS: [3-5 ट्याग, अल्पविरामले छुट्याइएका]\n\n{$accuracy}"
             : "You are a professional journalist. Write an informative article in English about the following topic:\n\nTopic: {$topic->keyword}\n\nContext from recent news:\n{$context}\n\nRespond in this exact format:\nTITLE: [Article title]\nEXCERPT: [2-3 sentence summary]\nBODY:\n[Full article, minimum 400 words, divided into paragraphs]\nTAGS: [3-5 tags, comma separated]\n\n{$accuracy}";

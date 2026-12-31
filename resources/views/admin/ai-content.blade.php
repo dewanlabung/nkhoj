@@ -102,6 +102,9 @@
                 <option value="manual">Manual only</option>
             </select>
 
+            <textarea name="instructions" rows="4" placeholder="Writing instructions for this topic (optional): audience, angle, what to include"
+                class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+
             <input type="url" name="rss_source" placeholder="RSS feed URL (optional)"
                 class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
 
@@ -148,6 +151,9 @@
                         <p class="font-medium text-gray-900 dark:text-white">{{ $topic->keyword }}</p>
                         @if($topic->category)
                         <p class="text-xs text-gray-400">{{ $topic->category->name_en }}</p>
+                        @endif
+                        @if($topic->instructions)
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2" title="{{ $topic->instructions }}">{{ $topic->instructions }}</p>
                         @endif
                     </td>
                     <td class="px-5 py-3 hidden sm:table-cell">
