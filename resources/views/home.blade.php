@@ -1,6 +1,10 @@
 @extends('layouts.app')
 @section('shell', 'off')
-@section('title', 'nkhoj — नेपाली समाचार')
+@php $__seo = app(\App\Services\SeoHelper::class); @endphp
+@section('title', $__seo->savedTitle('home', 'nkhoj — नेपाली समाचार'))
+@if($__homeDesc = $__seo->savedDescription('home'))
+@section('description', $__homeDesc)
+@endif
 
 @section('content')
 @include('hashtags._welcome')

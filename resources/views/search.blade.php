@@ -1,6 +1,10 @@
 @extends('layouts.app')
 @section('shell', 'left')
-@section('title', $query ? 'खोज: ' . $query . ' — nkhoj' : 'खोज — nkhoj')
+@php $__seo = app(\App\Services\SeoHelper::class); @endphp
+@section('title', $query ? $__seo->savedTitle('search', 'खोज: ' . $query . ' — nkhoj', ['query' => $query]) : 'खोज — nkhoj')
+@if($query && ($__searchDesc = $__seo->savedDescription('search', ['query' => $query])))
+@section('description', $__searchDesc)
+@endif
 
 @section('content')
 

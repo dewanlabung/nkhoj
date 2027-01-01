@@ -92,7 +92,7 @@ class RecipeController extends ContentController
                 'title'         => $data['title'],
                 'description'   => $data['description'] ?? null,
                 'body'          => $this->stepsToBody($data['steps'] ?? []),
-                'is_published'  => true,
+                'is_published'  => !\App\Services\PostApproval::holdsNew($request->user()),
                 'thumbnail_url' => $this->image('thumbnail', 'recipes'),
                 'cuisine_type'  => $data['cuisine_type'] ?? null,
                 'meal_type'     => $data['meal_type'] ?? null,

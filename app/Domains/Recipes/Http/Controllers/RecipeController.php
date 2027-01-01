@@ -182,7 +182,7 @@ class RecipeController extends Controller
                 'servings'      => $data['servings'] ?? null,
                 'ingredients'   => $ingredients,
                 'thumbnail_url' => $thumbnailUrl,
-                'is_published'  => true,
+                'is_published'  => !\App\Services\PostApproval::holdsNew(auth()->user()),
             ]);
 
             CustomFieldValues::apply($recipe, 'recipe', $customFieldInput);
@@ -191,6 +191,10 @@ class RecipeController extends Controller
         });
 
         $this->syncTagsOnto($recipe, $data['tags'] ?? '', $data['title'] . "\n" . ($data['description'] ?? ''));
+
+        if (!$recipe->is_published) {
+            return redirect('/recipe')->with('success', 'Your recipe is awaiting approval.');
+        }
 
         return redirect("/recipe/{$recipe->slug}")->with('success', 'Recipe published!');
     }

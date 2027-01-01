@@ -474,7 +474,7 @@ class SamajController extends Controller
 
         $data = $request->validate(['body' => 'required|string|max:5000']);
 
-        $status = $samaj->require_post_approval && !$samaj->isAdminOrMod($user) ? 'pending' : 'published';
+        $status = ($samaj->require_post_approval || \App\Services\PostApproval::holdsNew($user)) && !$samaj->isAdminOrMod($user) ? 'pending' : 'published';
 
         $post = SamajPost::create([
             'uuid'     => Str::uuid(),

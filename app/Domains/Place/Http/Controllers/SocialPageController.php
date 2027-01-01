@@ -359,7 +359,7 @@ class SocialPageController extends Controller
         $imageUrl = null;
         if ($request->hasFile('image')) {
             $file     = $request->file('image');
-            $filename = time() . '_post.' . $file->getClientOriginalExtension();
+            $filename = time() . '_post.' . $file->extension();
             $file->move(public_path('uploads/pages'), $filename);
             $imageUrl = '/uploads/pages/' . $filename;
         }
@@ -926,14 +926,14 @@ class SocialPageController extends Controller
 
         if ($request->hasFile('avatar')) {
             $file     = $request->file('avatar');
-            $filename = time() . '_avatar.' . $file->getClientOriginalExtension();
+            $filename = time() . '_avatar.' . $file->extension();
             $file->move(public_path('uploads/pages'), $filename);
             $data['avatar_url'] = '/uploads/pages/' . $filename;
         }
 
         if ($request->hasFile('cover')) {
             $file     = $request->file('cover');
-            $filename = time() . '_cover.' . $file->getClientOriginalExtension();
+            $filename = time() . '_cover.' . $file->extension();
             $file->move(public_path('uploads/pages'), $filename);
             $data['cover_url'] = '/uploads/pages/' . $filename;
         }
@@ -1092,7 +1092,7 @@ class SocialPageController extends Controller
         $imageUrl = null;
         if ($request->hasFile('image')) {
             $file     = $request->file('image');
-            $filename = time() . '_prod.' . $file->getClientOriginalExtension();
+            $filename = time() . '_prod.' . $file->extension();
             $file->move(public_path('uploads/pages'), $filename);
             $imageUrl = '/uploads/pages/' . $filename;
         }
@@ -1251,7 +1251,7 @@ class SocialPageController extends Controller
         $imageUrl = null;
         if ($request->hasFile('image')) {
             $file     = $request->file('image');
-            $filename = time() . '_story.' . $file->getClientOriginalExtension();
+            $filename = time() . '_story.' . $file->extension();
             $file->move(public_path('uploads/stories'), $filename);
             $imageUrl = '/uploads/stories/' . $filename;
         }

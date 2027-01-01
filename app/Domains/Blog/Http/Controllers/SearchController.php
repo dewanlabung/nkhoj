@@ -97,7 +97,7 @@ class SearchController extends Controller
                 ->orWhere('bio', 'like', $like))
                 ->count();
 
-            $counts['questions'] = Question::where(fn($q) => $q->whereRaw('MATCH(title,content) AGAINST(? IN BOOLEAN MODE)', [$ft])
+            $counts['questions'] = Question::where('status', '!=', 'pending')->where(fn($q) => $q->whereRaw('MATCH(title,content) AGAINST(? IN BOOLEAN MODE)', [$ft])
                 ->orWhere('title', 'like', $like))
                 ->count();
 
@@ -158,6 +158,7 @@ class SearchController extends Controller
                     ->withQueryString(),
 
                 'questions' => Question::with(['user', 'category'])
+                    ->where('status', '!=', 'pending')
                     ->where(fn($q) => $q->whereRaw('MATCH(title,content) AGAINST(? IN BOOLEAN MODE)', [$ft])
                         ->orWhere('title', 'like', $like))
                     ->orderByRaw("CASE WHEN title LIKE ? THEN 0 ELSE 1 END", [$like])
@@ -292,6 +293,7 @@ class SearchController extends Controller
                 ->limit(4)->get(),
 
             'questions' => Question::with('user')
+                ->where('status', '!=', 'pending')
                 ->where(fn($q) => $q->whereRaw('MATCH(title,content) AGAINST(? IN BOOLEAN MODE)', [$ft])
                     ->orWhere('title', 'like', $like))
                 ->orderByRaw("CASE WHEN title LIKE ? THEN 0 ELSE 1 END", [$like])
