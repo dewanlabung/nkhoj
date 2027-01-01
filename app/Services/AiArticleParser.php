@@ -78,8 +78,15 @@ class AiArticleParser
     /** Strips Markdown emphasis and any literal HTML tags Gemini's "plain text" sometimes includes. */
     public static function clean(string $text): string
     {
+        // Entities such as &lt;br&gt; or &nbsp; would otherwise show up as literal code.
+        $text = str_replace(['\\n', '\\r'], ' ', $text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = str_replace("\u{00A0}", ' ', $text);
+        $text = preg_replace('#<\s*(br|/p|/div|/li|/h[1-6])\b[^>]*>#i', ' ', $text);
         $text = strip_tags($text);
-        $text = str_replace(['**', '__', '##', '###'], '', $text);
+        $text = preg_replace('/[ \t]{2,}/u', ' ', $text);
+        $text = str_replace(['**', '__', '###', '##'], '', $text);
+        $text = preg_replace('/^\s*#+\s*/u', '', $text);
         return trim($text);
     }
 }

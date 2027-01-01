@@ -113,4 +113,11 @@ class AiArticleParserTest extends TestCase
         $this->assertCount(1, $parsed['faq']);
         $this->assertSame('Second question', $parsed['faq'][0]['q']);
     }
+
+    public function test_clean_removes_html_code_and_entities_without_joining_words(): void
+    {
+        $this->assertSame('नमस्ते साथी बोल्ड x', AiArticleParser::clean('नमस्ते&lt;br&gt;साथी&nbsp;**बोल्ड** <div>x</div>'));
+        $this->assertSame('शीर्षक', AiArticleParser::clean('## शीर्षक'));
+        $this->assertSame('외국인등록증 (विदेशी दर्ता कार्ड)', AiArticleParser::clean('외국인등록증 (विदेशी दर्ता कार्ड)'));
+    }
 }
