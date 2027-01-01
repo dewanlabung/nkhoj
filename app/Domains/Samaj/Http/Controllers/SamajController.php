@@ -306,10 +306,14 @@ class SamajController extends Controller
             ? $samaj->chapters()->withCount('members')->with('members')->orderByDesc('members_count')->get()
             : collect();
 
+        $mostHelpful = ($samaj->module_aid || $samaj->module_resources)
+            ? \App\Domains\Samaj\Services\SamajHelpfulness::topForMonth($samaj)
+            : collect();
+
         return view('samaj.show', compact(
             'samaj', 'posts', 'membershipStatus', 'isAdminOrMod', 'canPost', 'pendingMembers', 'pendingPosts', 'pendingResources',
             'timelineEntries', 'proposals', 'samajQuestions', 'samajArticles', 'samajEvents', 'aidPosts', 'samajResources', 'samajChapters',
-            'sort', 'isPinned', 'notificationLevel', 'isBuddy', 'memberAvatars', 'memberDirectory',
+            'mostHelpful', 'sort', 'isPinned', 'notificationLevel', 'isBuddy', 'memberAvatars', 'memberDirectory',
             'searchQuery', 'searchResults'
         ));
     }

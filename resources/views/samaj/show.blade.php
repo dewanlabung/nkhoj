@@ -217,7 +217,7 @@
 </div>
 @endif
 
-@if($samaj->mission || $samaj->goals || $samaj->rules)
+@if($samaj->mission || $samaj->goals || $samaj->rules || $mostHelpful->isNotEmpty())
 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 mb-5">
     <p class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">About {{ $samaj->name }}</p>
     @if($samaj->mission)<p class="text-sm text-gray-700 dark:text-gray-300"><strong>Mission:</strong> {{ $samaj->mission }}</p>@endif
@@ -227,6 +227,19 @@
         <summary class="text-xs font-semibold text-gray-500 cursor-pointer">Rules</summary>
         <p class="text-sm text-gray-600 dark:text-gray-300 mt-1 whitespace-pre-line">{{ $samaj->rules }}</p>
     </details>
+    @endif
+    @if($mostHelpful->isNotEmpty())
+    <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+        <p class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">🌟 Most helpful this month</p>
+        <div class="flex flex-wrap gap-3">
+            @foreach($mostHelpful as $row)
+            <a href="/profile/{{ $row['user']->username }}" class="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300 hover:underline">
+                <span class="font-semibold">{{ $row['user']->name }}</span>
+                <span class="text-xs text-gray-400">{{ $row['count'] }} {{ \Illuminate\Support\Str::plural('time', $row['count']) }}</span>
+            </a>
+            @endforeach
+        </div>
+    </div>
     @endif
 </div>
 @endif
