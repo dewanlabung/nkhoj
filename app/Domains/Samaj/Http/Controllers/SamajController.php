@@ -66,25 +66,30 @@ class SamajController extends Controller
             ->get()
             ->filter(fn (Topic $t) => $t->canBePostedToBy(auth()->user()));
 
-        return view('samaj.create', compact('topics'));
+        $defaults = app(\App\Services\Samaj\SamajSettingsService::class)->defaults();
+
+        return view('samaj.create', compact('topics', 'defaults'));
     }
 
     public function store(Request $request)
     {
+        $defaults = app(\App\Services\Samaj\SamajSettingsService::class)->defaults();
+
         $data = $request->validate([
-            'name'                   => 'required|string|max:120',
-            'description'            => 'nullable|string|max:3000',
-            'mission'                => 'nullable|string|max:2000',
-            'goals'                  => 'nullable|string|max:2000',
-            'category_id'            => 'nullable|exists:categories,id',
-            'privacy'                => 'required|in:public,closed,secret',
-            'require_post_approval'  => 'nullable|boolean',
-            'module_qna'             => 'nullable|boolean',
-            'module_articles'        => 'nullable|boolean',
-            'module_timeline'        => 'nullable|boolean',
-            'module_proposals'       => 'nullable|boolean',
-            'module_events'          => 'nullable|boolean',
-            'cover'                  => 'nullable|image|max:4096',
+            'name'                       => 'required|string|max:120',
+            'description'                => 'nullable|string|max:3000',
+            'mission'                    => 'nullable|string|max:2000',
+            'goals'                      => 'nullable|string|max:2000',
+            'category_id'                => 'nullable|exists:categories,id',
+            'privacy'                    => 'required|in:public,closed,secret',
+            'require_post_approval'      => 'nullable|boolean',
+            'member_post_limit_per_day'  => 'nullable|integer|min:0|max:1000',
+            'module_qna'                 => 'nullable|boolean',
+            'module_articles'            => 'nullable|boolean',
+            'module_timeline'            => 'nullable|boolean',
+            'module_proposals'           => 'nullable|boolean',
+            'module_events'              => 'nullable|boolean',
+            'cover'                      => 'nullable|image|max:4096',
         ]);
 
         if (!empty($data['category_id'])) {
@@ -108,28 +113,30 @@ class SamajController extends Controller
         }
 
         $requirePostApproval = $request->boolean('require_post_approval');
+        $postLimit = $data['member_post_limit_per_day'] ?? $defaults['default_member_post_limit_per_day'];
         $moduleFlags = [
-            'module_qna'        => $request->boolean('module_qna', true),
-            'module_articles'   => $request->boolean('module_articles', true),
-            'module_timeline'   => $request->boolean('module_timeline', true),
-            'module_proposals'  => $request->boolean('module_proposals', true),
-            'module_events'     => $request->boolean('module_events', false),
+            'module_qna'        => $request->boolean('module_qna', $defaults['default_module_qna']),
+            'module_articles'   => $request->boolean('module_articles', $defaults['default_module_articles']),
+            'module_timeline'   => $request->boolean('module_timeline', $defaults['default_module_timeline']),
+            'module_proposals'  => $request->boolean('module_proposals', $defaults['default_module_proposals']),
+            'module_events'     => $request->boolean('module_events', $defaults['default_module_events']),
         ];
 
-        $samaj = DB::transaction(function () use ($data, $slug, $coverUrl, $requirePostApproval, $moduleFlags) {
+        $samaj = DB::transaction(function () use ($data, $slug, $coverUrl, $requirePostApproval, $postLimit, $moduleFlags) {
             $samaj = Samaj::create([
-                'uuid'                   => Str::uuid(),
-                'name'                   => $data['name'],
-                'slug'                   => $slug,
-                'description'            => $data['description'] ?? null,
-                'mission'                => $data['mission'] ?? null,
-                'goals'                  => $data['goals'] ?? null,
-                'category_id'            => $data['category_id'] ?? null,
-                'created_by_id'          => auth()->id(),
-                'privacy'                => $data['privacy'],
-                'require_post_approval'  => $requirePostApproval,
-                'cover_url'              => $coverUrl,
-                'members_count'          => 1,
+                'uuid'                       => Str::uuid(),
+                'name'                       => $data['name'],
+                'slug'                       => $slug,
+                'description'                => $data['description'] ?? null,
+                'mission'                    => $data['mission'] ?? null,
+                'goals'                      => $data['goals'] ?? null,
+                'category_id'                => $data['category_id'] ?? null,
+                'created_by_id'              => auth()->id(),
+                'privacy'                    => $data['privacy'],
+                'require_post_approval'      => $requirePostApproval,
+                'member_post_limit_per_day'  => $postLimit,
+                'cover_url'                  => $coverUrl,
+                'members_count'              => 1,
                 ...$moduleFlags,
             ]);
 
@@ -360,6 +367,7 @@ class SamajController extends Controller
         $user = auth()->user();
 
         abort_unless($samaj->canPost($user), 403, 'Join this Samaj to post.');
+        abort_if($samaj->memberHitDailyPostLimit($user), 429, "You've reached this Samaj's limit of {$samaj->member_post_limit_per_day} posts a day. Try again tomorrow.");
 
         $data = $request->validate(['body' => 'required|string|max:5000']);
 
@@ -484,20 +492,21 @@ class SamajController extends Controller
         abort_unless(in_array($role, ['admin', 'moderator'], true), 403);
 
         $data = $request->validate([
-            'name'                  => 'required|string|max:120',
-            'description'           => 'nullable|string|max:3000',
-            'rules'                 => 'nullable|string|max:3000',
-            'mission'               => 'nullable|string|max:2000',
-            'goals'                 => 'nullable|string|max:2000',
-            'category_id'           => 'nullable|exists:categories,id',
-            'privacy'               => 'required|in:public,closed,secret',
-            'require_post_approval' => 'nullable|boolean',
-            'module_qna'            => 'nullable|boolean',
-            'module_articles'       => 'nullable|boolean',
-            'module_timeline'       => 'nullable|boolean',
-            'module_proposals'      => 'nullable|boolean',
-            'module_events'         => 'nullable|boolean',
-            'cover'                 => 'nullable|image|max:4096',
+            'name'                      => 'required|string|max:120',
+            'description'               => 'nullable|string|max:3000',
+            'rules'                     => 'nullable|string|max:3000',
+            'mission'                   => 'nullable|string|max:2000',
+            'goals'                     => 'nullable|string|max:2000',
+            'category_id'               => 'nullable|exists:categories,id',
+            'privacy'                   => 'required|in:public,closed,secret',
+            'require_post_approval'     => 'nullable|boolean',
+            'member_post_limit_per_day' => 'nullable|integer|min:0|max:1000',
+            'module_qna'                => 'nullable|boolean',
+            'module_articles'           => 'nullable|boolean',
+            'module_timeline'           => 'nullable|boolean',
+            'module_proposals'          => 'nullable|boolean',
+            'module_events'             => 'nullable|boolean',
+            'cover'                     => 'nullable|image|max:4096',
         ]);
 
         $coverUrl = $samaj->cover_url;
@@ -506,23 +515,35 @@ class SamajController extends Controller
         }
 
         $samaj->update([
-            'name'                  => $data['name'],
-            'description'           => $data['description'] ?? null,
-            'rules'                 => $data['rules'] ?? null,
-            'mission'               => $data['mission'] ?? null,
-            'goals'                 => $data['goals'] ?? null,
-            'category_id'           => $data['category_id'] ?? null,
-            'privacy'               => $data['privacy'],
-            'require_post_approval' => $request->boolean('require_post_approval'),
-            'module_qna'            => $request->boolean('module_qna'),
-            'module_articles'       => $request->boolean('module_articles'),
-            'module_timeline'       => $request->boolean('module_timeline'),
-            'module_proposals'      => $request->boolean('module_proposals'),
-            'module_events'         => $request->boolean('module_events'),
-            'cover_url'             => $coverUrl,
+            'name'                      => $data['name'],
+            'description'               => $data['description'] ?? null,
+            'rules'                     => $data['rules'] ?? null,
+            'mission'                   => $data['mission'] ?? null,
+            'goals'                     => $data['goals'] ?? null,
+            'category_id'               => $data['category_id'] ?? null,
+            'privacy'                   => $data['privacy'],
+            'require_post_approval'     => $request->boolean('require_post_approval'),
+            'member_post_limit_per_day' => $data['member_post_limit_per_day'] ?? $samaj->member_post_limit_per_day,
+            'module_qna'                => $request->boolean('module_qna'),
+            'module_articles'           => $request->boolean('module_articles'),
+            'module_timeline'           => $request->boolean('module_timeline'),
+            'module_proposals'          => $request->boolean('module_proposals'),
+            'module_events'             => $request->boolean('module_events'),
+            'cover_url'                 => $coverUrl,
         ]);
 
         return back()->with('success', 'Samaj settings updated.');
+    }
+
+    /** Clears the cover photo without needing a replacement upload. */
+    public function removeCover(string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isAdminOrMod(auth()->user()), 403);
+
+        $samaj->update(['cover_url' => null]);
+
+        return back()->with('success', 'Cover photo removed.');
     }
 
     public function setAdminRole(Request $request, string $slug, int $userId)

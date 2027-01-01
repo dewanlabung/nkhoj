@@ -63,8 +63,23 @@
 
             <div>
                 <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Cover image</label>
+                @if($samaj->cover_url)
+                <div class="flex items-center gap-3 mb-2">
+                    <img src="{{ $samaj->cover_url }}" alt="" class="h-12 w-20 object-cover rounded-lg border border-gray-200 dark:border-gray-600">
+                    <button type="submit" form="remove-cover-form" onclick="return confirm('Remove the cover photo?')" class="text-xs text-red-500 hover:underline">Remove cover</button>
+                </div>
+                @endif
                 <input type="file" name="cover" accept="image/*"
                        class="w-full text-sm text-gray-600 dark:text-gray-400 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-emerald-50 file:text-emerald-700 dark:file:bg-emerald-900/30 dark:file:text-emerald-400 file:text-sm file:font-semibold hover:file:bg-emerald-100">
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Member post limit (per day)</label>
+                <input type="number" name="member_post_limit_per_day" min="0" max="1000"
+                       value="{{ old('member_post_limit_per_day', $samaj->member_post_limit_per_day) }}"
+                       class="w-32 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                <p class="text-xs text-gray-400 mt-1">How many posts an ordinary member can make a day. Admins and moderators are never limited. 0 = unlimited.</p>
+                @error('member_post_limit_per_day')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
             </div>
 
             <div>
@@ -98,6 +113,10 @@
         </div>
 
         <button type="submit" class="w-full py-3 rounded-2xl font-bold text-white text-sm" style="background:linear-gradient(135deg,#059669,#0d9488)">Save Settings</button>
+    </form>
+
+    <form id="remove-cover-form" method="POST" action="/samaj/{{ $samaj->slug }}/cover" class="hidden">
+        @csrf @method('DELETE')
     </form>
 
     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">

@@ -252,4 +252,191 @@
 </div>
 </div>
 
+{{-- ═══════════════════ AI RECIPE GENERATOR ═══════════════════ --}}
+<div class="flex items-center justify-between mt-10 mb-6">
+    <div>
+        <h1 class="text-xl font-bold text-gray-900 dark:text-white">🍲 AI Recipe Generator</h1>
+        <p class="text-xs text-gray-400 mt-0.5">Same Gemini key/model as above. Drafts land unpublished for review — nothing goes live on its own.</p>
+    </div>
+    <form method="POST" action="/admin/ai-content/recipe-topics/run-all">
+        @csrf
+        <button class="px-4 py-2 bg-brand-500 text-white text-sm rounded-lg hover:bg-brand-600 font-medium flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            Run All Now
+        </button>
+    </form>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+{{-- LEFT: Module settings + Add Topic --}}
+<div class="lg:col-span-1 space-y-5">
+
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
+        <h2 class="font-semibold text-gray-900 dark:text-white text-sm mb-4">Recipe Module Settings</h2>
+        <form method="POST" action="/admin/ai-content/settings" class="space-y-3">
+            @csrf
+            <label class="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-400">
+                <input type="checkbox" name="ai_recipe_enabled" value="1" {{ $aiRecipeEnabled ? 'checked' : '' }} class="mt-0.5 rounded border-gray-300">
+                <span>Turn on AI recipe generation (off by default). The scheduled run and "Run All" do nothing while this is off.</span>
+            </label>
+            <label class="block text-xs text-gray-600 dark:text-gray-400">AI recipes per day, site-wide (0 turns it off)
+                <input type="number" name="ai_recipe_daily_limit" min="0" max="50" value="{{ $aiRecipeDailyLimit }}" class="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2">
+            </label>
+            <button class="w-full py-2 bg-gray-800 dark:bg-gray-600 text-white text-sm rounded-lg hover:bg-gray-700 font-medium">Save Settings</button>
+        </form>
+    </div>
+
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
+        <h2 class="font-semibold text-gray-900 dark:text-white text-sm mb-4">+ Add Recipe Topic</h2>
+        <form method="POST" action="/admin/ai-content/recipe-topics" class="space-y-3">
+            @csrf
+            <input type="text" name="keyword" placeholder="e.g. Nepali momo, quick dal bhat" required
+                class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+
+            <input type="text" name="cuisine_type" placeholder="Cuisine (optional): Nepali, Korean, fusion..."
+                class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+
+            <select name="category_id" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="">— Category (optional) —</option>
+                @foreach($categories as $cat)
+                <option value="{{ $cat->id }}">{{ $cat->name_en }}</option>
+                @endforeach
+            </select>
+
+            <select name="language" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="ne" selected>Nepali only</option>
+                <option value="both">Both (English + Nepali)</option>
+                <option value="en">English only</option>
+            </select>
+
+            <select name="frequency" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="weekly" selected>Weekly</option>
+                <option value="daily">Daily</option>
+                <option value="manual">Manual only</option>
+            </select>
+
+            <textarea name="instructions" rows="3" placeholder="Writing instructions (optional): dietary notes, angle, what to include"
+                class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+
+            <p class="text-xs text-gray-400">No source feed needed — a recipe topic is just an idea, not a factual claim to check.</p>
+
+            <button class="w-full py-2 bg-brand-500 text-white text-sm rounded-lg hover:bg-brand-600 font-medium">Add Topic</button>
+        </form>
+    </div>
+</div>
+
+{{-- RIGHT: Topics list + Drafts --}}
+<div class="lg:col-span-2 space-y-6">
+
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
+        <div class="px-5 py-3 border-b border-gray-100 dark:border-gray-700">
+            <h2 class="font-semibold text-gray-900 dark:text-white text-sm">Recipe Topics ({{ $recipeTopics->count() }})</h2>
+        </div>
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 dark:bg-gray-700 text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+                <tr>
+                    <th class="text-left px-5 py-3">Keyword</th>
+                    <th class="text-left px-5 py-3 hidden sm:table-cell">Lang</th>
+                    <th class="text-left px-5 py-3 hidden md:table-cell">Frequency</th>
+                    <th class="text-left px-5 py-3 hidden md:table-cell">Last Run</th>
+                    <th class="px-5 py-3"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50 dark:divide-gray-700">
+                @forelse($recipeTopics as $topic)
+                <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                    <td class="px-5 py-3">
+                        <p class="font-medium text-gray-900 dark:text-white">{{ $topic->keyword }}</p>
+                        @if($topic->cuisine_type)
+                        <p class="text-xs text-gray-400">{{ $topic->cuisine_type }}{{ $topic->category ? ' · ' . $topic->category->name_en : '' }}</p>
+                        @elseif($topic->category)
+                        <p class="text-xs text-gray-400">{{ $topic->category->name_en }}</p>
+                        @endif
+                    </td>
+                    <td class="px-5 py-3 hidden sm:table-cell">
+                        <span class="text-xs px-2 py-0.5 rounded-full {{ $topic->language === 'ne' ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300' }} font-medium">
+                            {{ strtoupper($topic->language) }}
+                        </span>
+                    </td>
+                    <td class="px-5 py-3 hidden md:table-cell text-gray-600 dark:text-gray-300 capitalize">{{ $topic->frequency }}</td>
+                    <td class="px-5 py-3 hidden md:table-cell text-gray-400 text-xs">
+                        {{ $topic->last_run_at ? $topic->last_run_at->diffForHumans() : 'Never' }}
+                    </td>
+                    <td class="px-5 py-3">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <form method="POST" action="/admin/ai-content/recipe-topics/{{ $topic->id }}/run">
+                                @csrf
+                                <button class="text-xs px-2 py-1 bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-lg hover:bg-brand-100 font-medium">▶ Run</button>
+                            </form>
+                            <form method="POST" action="/admin/ai-content/recipe-topics/{{ $topic->id }}/toggle">
+                                @csrf
+                                <button class="text-xs px-2 py-1 rounded-lg font-medium {{ $topic->is_active ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-400' }} hover:opacity-80">
+                                    {{ $topic->is_active ? 'Active' : 'Off' }}
+                                </button>
+                            </form>
+                            <form method="POST" action="/admin/ai-content/recipe-topics/{{ $topic->id }}" onsubmit="return confirm('Delete topic?')">
+                                @csrf @method('DELETE')
+                                <button class="text-xs text-red-400 hover:text-red-600">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                @empty
+                <tr><td colspan="5" class="text-center py-8 text-gray-400">No recipe topics yet. Add one on the left.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
+        <div class="px-5 py-3 border-b border-gray-100 dark:border-gray-700">
+            <h2 class="font-semibold text-gray-900 dark:text-white text-sm">AI Draft Recipes — Review & Publish ({{ $recipeDrafts->total() }})</h2>
+        </div>
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 dark:bg-gray-700 text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+                <tr>
+                    <th class="text-left px-5 py-3">Title</th>
+                    <th class="text-left px-5 py-3 hidden md:table-cell">Category</th>
+                    <th class="text-left px-5 py-3 hidden sm:table-cell">Created</th>
+                    <th class="px-5 py-3"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50 dark:divide-gray-700">
+                @forelse($recipeDrafts as $draft)
+                <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                    <td class="px-5 py-3">
+                        <a href="/recipe/{{ $draft->id }}/edit" class="font-medium text-gray-900 dark:text-white hover:text-brand-600 line-clamp-1 block max-w-xs" target="_blank">
+                            {{ $draft->title }}
+                        </a>
+                        <p class="text-xs text-gray-400 mt-0.5">{{ count($draft->ingredients ?? []) }} ingredients</p>
+                    </td>
+                    <td class="px-5 py-3 text-gray-500 dark:text-gray-400 hidden md:table-cell text-xs">{{ $draft->topic?->name_en ?? '—' }}</td>
+                    <td class="px-5 py-3 text-gray-400 text-xs hidden sm:table-cell">{{ $draft->created_at->diffForHumans() }}</td>
+                    <td class="px-5 py-3">
+                        <div class="flex items-center gap-2">
+                            <form method="POST" action="/admin/ai-content/recipe-drafts/{{ $draft->id }}/publish">
+                                @csrf
+                                <button class="text-xs px-2 py-1 bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 rounded-lg hover:bg-green-100 font-medium">Publish</button>
+                            </form>
+                            <form method="POST" action="/admin/ai-content/recipe-drafts/{{ $draft->id }}" onsubmit="return confirm('Delete this draft?')">
+                                @csrf @method('DELETE')
+                                <button class="text-xs text-red-400 hover:text-red-600">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                @empty
+                <tr><td colspan="4" class="text-center py-8 text-gray-400">No AI draft recipes yet. Run a topic to generate one.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+        @if($recipeDrafts->hasPages())
+        <div class="px-5 py-3 border-t border-gray-50 dark:border-gray-700">{{ $recipeDrafts->links() }}</div>
+        @endif
+    </div>
+
+</div>
+</div>
+
 @endsection

@@ -345,6 +345,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Samaj
     Route::get('/samaj',                       [AdminContent::class, 'samaj']);
+    Route::get('/samaj/settings',              [AdminContent::class, 'samajSettings']);
+    Route::put('/samaj/settings',              [AdminContent::class, 'updateSamajSettings']);
     Route::post('/samaj/bulk',                 [AdminContent::class, 'bulkSamajAction']);
     Route::post('/samaj/{id}/toggle-featured', [AdminContent::class, 'toggleSamajFeatured']);
     Route::delete('/samaj/{id}',               [AdminContent::class, 'deleteSamaj']);
@@ -704,6 +706,14 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/ai-content/settings',                 [AdminAi::class, 'updateGeminiSettings']);
     Route::post('/ai-content/drafts/{post}/publish',    [AdminAi::class, 'publishAiDraft']);
     Route::delete('/ai-content/drafts/{post}',          [AdminAi::class, 'deleteAiDraft']);
+
+    Route::post('/ai-content/recipe-topics',                        [AdminAi::class, 'storeAiRecipeTopic']);
+    Route::post('/ai-content/recipe-topics/run-all',                [AdminAi::class, 'runAllAiRecipeTopics']);
+    Route::post('/ai-content/recipe-topics/{topic}/toggle',         [AdminAi::class, 'toggleAiRecipeTopic']);
+    Route::post('/ai-content/recipe-topics/{topic}/run',            [AdminAi::class, 'runAiRecipeTopic']);
+    Route::delete('/ai-content/recipe-topics/{topic}',              [AdminAi::class, 'deleteAiRecipeTopic']);
+    Route::post('/ai-content/recipe-drafts/{recipe}/publish',       [AdminAi::class, 'publishAiRecipeDraft']);
+    Route::delete('/ai-content/recipe-drafts/{recipe}',             [AdminAi::class, 'deleteAiRecipeDraft']);
     Route::post('/posts/{post}/ai-complete',            [AdminAi::class, 'completePost']);
     Route::post('/posts/ai-complete-all',               [AdminAi::class, 'completeAllFlagged']);
 
@@ -1003,6 +1013,7 @@ Route::post('/samaj',                        [\App\Domains\Samaj\Http\Controller
 Route::get('/samaj/{slug}',                  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'show']);
 Route::get('/samaj/{slug}/settings',         [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'settings'])->middleware('auth');
 Route::put('/samaj/{slug}/settings',         [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'updateSettings'])->middleware('auth', 'readonly.forbid');
+Route::delete('/samaj/{slug}/cover',         [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'removeCover'])->middleware('auth', 'readonly.forbid');
 Route::post('/samaj/{slug}/join',            [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'join'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
 Route::post('/samaj/{slug}/leave',           [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'leave'])->middleware('auth', 'readonly.forbid');
 Route::post('/samaj/{slug}/invite',          [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'invite'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');

@@ -4,6 +4,8 @@ namespace App\Domains\Admin\Http\Controllers;
 
 use App\Domains\Blog\Commands\GenerateAiPost;
 use App\Domains\Blog\Http\Controllers\ThumbnailAiController;
+use App\Domains\Recipes\Models\AiRecipeTopic;
+use App\Domains\Recipes\Models\Recipe;
 use App\Models\QnA\AiPostTopic;
 use App\Models\Blog\Category;
 use App\Models\Blog\Post;
@@ -34,7 +36,16 @@ class AiController extends BaseAdminController
         $geminiModels = GenerateAiPost::MODELS;
         $aiImages    = !empty($s['ai_generate_images']);
 
-        return view('admin.ai-content', compact('topics', 'categories', 'drafts', 'geminiKey', 'geminiModel', 'geminiModels', 'aiImages'));
+        $recipeTopics = AiRecipeTopic::with('category')->latest()->get();
+        $recipeDrafts = Recipe::with('topic')->whereNotNull('ai_recipe_topic_id')
+            ->where('is_published', false)->latest()->paginate(20, ['*'], 'recipe_page');
+        $aiRecipeEnabled    = !empty($s['ai_recipe_enabled']);
+        $aiRecipeDailyLimit = (int) ($s['ai_recipe_daily_limit'] ?? 5);
+
+        return view('admin.ai-content', compact(
+            'topics', 'categories', 'drafts', 'geminiKey', 'geminiModel', 'geminiModels', 'aiImages',
+            'recipeTopics', 'recipeDrafts', 'aiRecipeEnabled', 'aiRecipeDailyLimit',
+        ));
     }
 
     public function storeAiTopic(Request $request)
@@ -113,8 +124,76 @@ class AiController extends BaseAdminController
         $s['ai_generate_images'] = $request->boolean('ai_generate_images');
         $s['ai_thumbnail_daily_limit'] = max(0, min(200, (int) $request->input('ai_thumbnail_daily_limit', ThumbnailAiController::DEFAULT_DAILY_LIMIT)));
         $s['gov_ai_daily_limit'] = max(0, min(200, (int) $request->input('gov_ai_daily_limit', \App\Domains\GovInfo\Services\NepaliDraftWriter::DEFAULT_DAILY_LIMIT)));
+        $s['ai_recipe_enabled'] = $request->boolean('ai_recipe_enabled');
+        $s['ai_recipe_daily_limit'] = max(0, min(50, (int) $request->input('ai_recipe_daily_limit', 5)));
         $this->settings->save($s);
         return redirect('/admin/ai-content')->with('success', 'AI settings saved.');
+    }
+
+    public function storeAiRecipeTopic(Request $request)
+    {
+        $this->requireAdmin();
+        AiRecipeTopic::create([
+            'keyword'      => $request->keyword,
+            'instructions' => $request->instructions ?: null,
+            'cuisine_type' => $request->cuisine_type ?: null,
+            'language'     => $request->language ?? 'ne',
+            'category_id'  => $request->category_id ?: null,
+            'frequency'    => in_array($request->frequency, ['daily', 'weekly', 'manual'], true) ? $request->frequency : 'weekly',
+            'is_active'    => true,
+        ]);
+        return redirect('/admin/ai-content')->with('success', 'Recipe topic added.');
+    }
+
+    public function toggleAiRecipeTopic(AiRecipeTopic $topic)
+    {
+        $this->requireAdmin();
+        $topic->update(['is_active' => !$topic->is_active]);
+        return back();
+    }
+
+    public function deleteAiRecipeTopic(AiRecipeTopic $topic)
+    {
+        $this->requireAdmin();
+        $topic->delete();
+        return redirect('/admin/ai-content')->with('success', 'Recipe topic deleted.');
+    }
+
+    public function runAiRecipeTopic(AiRecipeTopic $topic)
+    {
+        $this->requireAdmin();
+        $exitCode = Artisan::call('ai:generate-recipes', ['--topic' => $topic->id, '--force' => true]);
+        $output   = trim(Artisan::output());
+
+        if ($exitCode !== 0) {
+            $error = $output ?: 'Generation failed. Check your Gemini API key in AI Content settings.';
+            return redirect('/admin/ai-content')->with('error', $error);
+        }
+
+        $topic->update(['last_run_at' => now()]);
+        $msg = $output ?: 'Recipes generated for: ' . $topic->keyword;
+        return redirect('/admin/ai-content')->with('success', $msg);
+    }
+
+    public function runAllAiRecipeTopics()
+    {
+        $this->requireAdmin();
+        Artisan::call('ai:generate-recipes', ['--force' => true]);
+        return redirect('/admin/ai-content')->with('success', 'Recipe generation triggered for all active topics.');
+    }
+
+    public function publishAiRecipeDraft(Recipe $recipe)
+    {
+        $this->requireAdmin();
+        $recipe->update(['is_published' => true]);
+        return back()->with('success', 'Recipe published.');
+    }
+
+    public function deleteAiRecipeDraft(Recipe $recipe)
+    {
+        $this->requireAdmin();
+        $recipe->delete();
+        return back()->with('success', 'Draft recipe deleted.');
     }
 
     public function publishAiDraft(Post $post)

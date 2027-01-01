@@ -16,7 +16,7 @@ class Samaj extends Model
 
     protected $fillable = [
         'uuid', 'name', 'slug', 'description', 'rules', 'mission', 'goals', 'category_id', 'created_by_id',
-        'privacy', 'require_post_approval',
+        'privacy', 'require_post_approval', 'member_post_limit_per_day',
         'module_qna', 'module_articles', 'module_timeline', 'module_proposals', 'module_events',
         'cover_url', 'icon_url', 'members_count', 'posts_count', 'is_featured',
     ];
@@ -24,7 +24,8 @@ class Samaj extends Model
     protected function casts(): array
     {
         return [
-            'require_post_approval' => 'boolean',
+            'require_post_approval'     => 'boolean',
+            'member_post_limit_per_day' => 'integer',
             'module_qna'            => 'boolean',
             'module_articles'       => 'boolean',
             'module_timeline'       => 'boolean',
@@ -148,6 +149,24 @@ class Samaj extends Model
     public function canPost(?User $user): bool
     {
         return $this->membershipStatusFor($user) === 'approved';
+    }
+
+    /**
+     * Whether an ordinary member has hit their daily post cap — admins/mods are always
+     * exempt, and 0 means the Samaj's admin turned the limit off entirely.
+     */
+    public function memberHitDailyPostLimit(?User $user): bool
+    {
+        if ($this->isAdminOrMod($user) || $this->member_post_limit_per_day <= 0 || !$user) {
+            return false;
+        }
+
+        $postsToday = SamajPost::where('samaj_id', $this->id)
+            ->where('user_id', $user->id)
+            ->where('created_at', '>=', now()->startOfDay())
+            ->count();
+
+        return $postsToday >= $this->member_post_limit_per_day;
     }
 
     /** Admins able to approve another admin's timeline entry (everyone but its author — see SamajTimelineEntry). */
