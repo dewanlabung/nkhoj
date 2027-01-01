@@ -194,6 +194,42 @@
     </div>
 </div>
 
+{{-- ───────────────────────── Activity stats strip ───────────────────────── --}}
+@php
+    $_stats = collect([
+        ['icon' => '👥', 'label' => 'members', 'count' => $samaj->members_count],
+        ['icon' => '📝', 'label' => 'posts', 'count' => $samaj->posts_count],
+        $samaj->module_events ? ['icon' => '📅', 'label' => 'upcoming events', 'count' => $samajEvents->count()] : null,
+        $samaj->module_aid ? ['icon' => '🤝', 'label' => 'open help requests', 'count' => $aidPosts->count()] : null,
+        $samaj->module_resources ? ['icon' => '📌', 'label' => 'local resources', 'count' => $samajResources->count()] : null,
+        $samaj->module_chapters ? ['icon' => '📍', 'label' => 'chapters', 'count' => $samajChapters->count()] : null,
+    ])->filter();
+@endphp
+<div class="flex flex-wrap gap-2 mb-5">
+    @foreach($_stats as $stat)
+    <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-gray-800 shadow-sm text-xs text-gray-600 dark:text-gray-300">
+        <span>{{ $stat['icon'] }}</span>
+        <span class="font-bold text-gray-900 dark:text-white">{{ $stat['count'] }}</span>
+        <span>{{ $stat['label'] }}</span>
+    </div>
+    @endforeach
+</div>
+
+{{-- ───────────────────────── New-member welcome checklist ───────────────────────── --}}
+@if($onboardingChecklist->isNotEmpty())
+<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 mb-5 border border-emerald-100 dark:border-emerald-900/40">
+    <p class="text-xs font-bold text-emerald-600 uppercase tracking-wide mb-3">👋 Getting started in {{ $samaj->name }}</p>
+    <div class="space-y-2">
+        @foreach($onboardingChecklist as $step)
+        <div class="flex items-center gap-2 text-sm {{ $step['done'] ? 'text-gray-400 line-through' : 'text-gray-700 dark:text-gray-300' }}">
+            <span>{{ $step['done'] ? '✅' : '⬜' }}</span>
+            <span>{{ $step['label'] }}</span>
+        </div>
+        @endforeach
+    </div>
+</div>
+@endif
+
 @if(session('success'))
 <div class="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 text-green-700 dark:text-green-400 rounded-xl px-4 py-3 text-sm mb-5">{{ session('success') }}</div>
 @endif
@@ -538,7 +574,10 @@
             @endauth
         </div>
         @empty
-        <p class="text-sm text-gray-400">Nothing posted yet.</p>
+        <div class="text-center py-8">
+            <p class="text-sm text-gray-400">Nothing posted yet.</p>
+            <p class="text-xs text-gray-400 mt-1">Need a hand with paperwork, moving, or finding something in Korean? Post it above — someone in {{ $samaj->name }} may know exactly how to help.</p>
+        </div>
         @endforelse
     </div>
 </div>
@@ -594,7 +633,10 @@
             @endauth
         </div>
         @empty
-        <p class="text-sm text-gray-400">Nothing in the directory yet.</p>
+        <div class="text-center py-8">
+            <p class="text-sm text-gray-400">Nothing in the directory yet.</p>
+            <p class="text-xs text-gray-400 mt-1">Know a trustworthy Nepali-speaking doctor, lawyer or mechanic? Add the first recommendation above.</p>
+        </div>
         @endforelse
     </div>
 </div>

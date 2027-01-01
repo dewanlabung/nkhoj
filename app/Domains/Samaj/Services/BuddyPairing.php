@@ -38,6 +38,9 @@ class BuddyPairing
 
         $buddy->update(['last_buddy_assigned_at' => now()]);
 
+        SamajMember::where('samaj_id', $samaj->id)->where('user_id', $newcomer->id)
+            ->update(['buddy_met_at' => now()]);
+
         CreateNotification::dispatch($buddy->user_id, 'samaj_buddy_assigned', [
             'title'   => 'Say hi to a new member',
             'message' => "{$newcomer->name} just joined {$samaj->name} — you're their welcome buddy. Say hi!",

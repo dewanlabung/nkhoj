@@ -310,10 +310,22 @@ class SamajController extends Controller
             ? \App\Domains\Samaj\Services\SamajHelpfulness::topForMonth($samaj)
             : collect();
 
+        // Shown only until every step that applies is done, then it disappears for good.
+        $onboardingChecklist = collect();
+        if ($viewer && $membershipStatus === 'approved') {
+            $viewerMember = SamajMember::where('samaj_id', $samaj->id)->where('user_id', $viewer->id)->first();
+            if ($viewerMember) {
+                $steps = \App\Domains\Samaj\Services\SamajOnboardingChecklist::forMember($samaj, $viewer, $viewerMember);
+                if ($steps->contains(fn ($s) => !$s['done'])) {
+                    $onboardingChecklist = $steps;
+                }
+            }
+        }
+
         return view('samaj.show', compact(
             'samaj', 'posts', 'membershipStatus', 'isAdminOrMod', 'canPost', 'pendingMembers', 'pendingPosts', 'pendingResources',
             'timelineEntries', 'proposals', 'samajQuestions', 'samajArticles', 'samajEvents', 'aidPosts', 'samajResources', 'samajChapters',
-            'mostHelpful', 'sort', 'isPinned', 'notificationLevel', 'isBuddy', 'memberAvatars', 'memberDirectory',
+            'mostHelpful', 'onboardingChecklist', 'sort', 'isPinned', 'notificationLevel', 'isBuddy', 'memberAvatars', 'memberDirectory',
             'searchQuery', 'searchResults'
         ));
     }
