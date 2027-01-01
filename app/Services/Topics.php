@@ -75,6 +75,7 @@ class Topics
     public function feed(int $userId)
     {
         return Post::published()->with(['author', 'category'])
+            ->visibleTo(\App\Models\UserEngagement\User::find($userId))
             ->whereIn('category_id', $this->followedIds($userId))
             ->latest('published_at');
     }

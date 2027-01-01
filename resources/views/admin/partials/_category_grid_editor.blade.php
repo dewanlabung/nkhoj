@@ -43,7 +43,7 @@
             <select name="config[sort_mode]" x-model="sort"
                 class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2.5 py-2 bg-white">
                 <option value="manual">Manual order</option>
-                <option value="trending">Trending (auto-reorder)</option>
+                <option value="trending">Popular now (views and freshness)</option>
             </select>
         </div>
         <div>
@@ -54,9 +54,16 @@
     </div>
 
     <p x-show="sort === 'trending'" x-cloak class="text-xs text-gray-400 dark:text-gray-500">
-        Tiles re-rank every ~15 minutes by recent posts, questions, recipes and events in that topic.
-        Check <strong>Pin</strong> on a tile to keep it fixed instead of letting it move.
+        Topics are ranked every 10 minutes from activity: publishing earns 5 points plus views; comments, reactions,
+        answers, likes, sign-ups and follows earn points too. Points halve every two weeks, and quiet topics are left out.
+        Readers see ▲, ▼ or "New" comparing this week with last.
+        Check <strong>Pin</strong> on a tile to keep it fixed.
     </p>
+    <label x-show="sort === 'trending'" x-cloak class="block text-xs font-semibold text-gray-500 dark:text-gray-400">
+        Rotating places (change every hour, to give smaller topics a turn; 0 = none)
+        <input type="number" name="config[discover]" min="0" max="6" value="{{ $cgDiscover ?? 0 }}"
+            class="mt-1 w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2.5 py-2">
+    </label>
 
     <div class="flex items-center gap-3">
         <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">

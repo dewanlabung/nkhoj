@@ -15,6 +15,7 @@ class SearchController extends Controller
         $q = $request->validate(['q' => 'required|string|min:2|max:100'])['q'];
 
         $posts = Post::where('status', 'published')
+            ->visibleTo($request->user())
             ->where(fn($qb) => $qb->where('title', 'like', "%{$q}%")->orWhere('excerpt', 'like', "%{$q}%"))
             ->select('id', 'title', 'slug', 'thumbnail_url', 'published_at')
             ->limit(5)->get()->map(fn($p) => [...$p->toArray(), 'type' => 'post']);

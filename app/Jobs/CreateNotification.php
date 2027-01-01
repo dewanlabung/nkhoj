@@ -6,6 +6,7 @@ use App\Models\UserEngagement\DeviceToken;
 use App\Models\Notifications\Notification;
 use App\Models\Notifications\NotificationPreference;
 use App\Models\UserEngagement\User;
+use App\Services\SiteSettingsService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -32,14 +33,18 @@ class CreateNotification implements ShouldQueue
 
     public function handle(): void
     {
+        $siteSettings = app(SiteSettingsService::class)->get();
+        $notifSettings = $siteSettings['notifications'] ?? [];
+
         $pref = NotificationPreference::where('user_id', $this->userId)
             ->where('type', $this->type)
             ->first();
 
-        // Default: in_app on, email/push off — matches NotificationPreference::defaultsFor()
-        $inApp = $pref ? $pref->in_app : true;
-        $email = $pref ? $pref->email  : false;
-        $push  = $pref ? $pref->push   : false;
+        // No preference row yet: fall back to the admin-configured default for this type.
+        $default = $notifSettings['defaults'][$this->type] ?? ['in_app' => true, 'email' => false, 'push' => false];
+        $inApp = $pref ? $pref->in_app : (bool) ($default['in_app'] ?? true);
+        $email = $pref ? $pref->email  : (bool) ($default['email']  ?? false);
+        $push  = $pref ? $pref->push   : (bool) ($default['push']   ?? false);
 
         if ($inApp) {
             Notification::create([
@@ -49,11 +54,12 @@ class CreateNotification implements ShouldQueue
             ]);
         }
 
-        if ($email) {
+        // Admin-level kill switches take precedence over any per-user preference.
+        if ($email && ($notifSettings['email_enabled'] ?? true)) {
             $this->sendEmail();
         }
 
-        if ($push) {
+        if ($push && ($notifSettings['push_enabled'] ?? true)) {
             $this->sendFcmPush();
         }
     }

@@ -20,8 +20,8 @@ class Post extends Model
     public function autoThumbnailAccentColor(): ?string { return $this->category?->color; }
 
     protected $fillable = [
-        'uuid', 'author_id', 'category_id', 'slug',
-        'title', 'excerpt', 'body', 'status',
+        'uuid', 'author_id', 'samaj_id', 'category_id', 'slug',
+        'title', 'excerpt', 'body', 'status', 'audience',
         'is_featured', 'is_pro', 'view_count', 'published_at',
         'seo_title', 'seo_desc', 'thumbnail_url',
         'scheduled_at', 'post_format',
@@ -71,6 +71,12 @@ class Post extends Model
         return $this->belongsTo(User::class, 'author_id');
     }
 
+    /** Null unless this article was published inside a Samaj (group), scoped by samaj_id. */
+    public function samaj()
+    {
+        return $this->belongsTo(\App\Domains\Samaj\Models\Samaj::class);
+    }
+
     public function category()
     {
         return $this->belongsTo(Category::class);
@@ -92,6 +98,44 @@ class Post extends Model
                      ->where('is_spam_hidden', false)
                      ->whereNotNull('published_at')
                      ->where('published_at', '<=', now());
+    }
+
+    /**
+     * Social audience filter (public/friends/only_me), as a single SQL query — safe to chain
+     * into any feed/listing query. Separate from the unrelated "visibility" (public/members/
+     * private) field DashboardController::update() already validates for a membership-gating
+     * concept that doesn't have a column yet; this one is "audience".
+     */
+    public function scopeVisibleTo($query, ?\App\Models\UserEngagement\User $viewer)
+    {
+        $viewerId = $viewer?->id;
+
+        return $query->where(function ($q) use ($viewerId) {
+            $q->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_);
+
+            if ($viewerId) {
+                $q->orWhere('author_id', $viewerId)
+                  ->orWhere(function ($q2) use ($viewerId) {
+                      $q2->where('audience', \App\Core\Services\AudienceVisibility::FRIENDS)
+                         ->whereExists(function ($sub) use ($viewerId) {
+                             $sub->selectRaw(1)->from('followers as f1')
+                                 ->whereColumn('f1.follower_id', 'posts.author_id')
+                                 ->where('f1.following_id', $viewerId);
+                         })
+                         ->whereExists(function ($sub) use ($viewerId) {
+                             $sub->selectRaw(1)->from('followers as f2')
+                                 ->where('f2.follower_id', $viewerId)
+                                 ->whereColumn('f2.following_id', 'posts.author_id');
+                         });
+                  });
+            }
+        });
+    }
+
+    /** Single-row check for a show()-style controller action; use scopeVisibleTo for lists. */
+    public function isVisibleTo(?\App\Models\UserEngagement\User $viewer): bool
+    {
+        return \App\Core\Services\AudienceVisibility::canView($this->audience, $this->author_id, $viewer);
     }
 
     /** For post lists: every column except the (large) article body. */
@@ -168,6 +212,22 @@ class Post extends Model
     }
 
     /** This post's saved custom field values, keyed by custom_field_id. */
+    /** Labels for whatever this post is still missing: SEO meta, Sources, FAQ. Admin content-health list. */
+    public function missingContentFields(): array
+    {
+        $missing = [];
+        if (!trim((string) $this->seo_title) || !trim((string) $this->seo_desc)) {
+            $missing[] = 'SEO';
+        }
+        if (!collect($this->sources ?? [])->contains(fn ($s) => !empty($s['label']) || !empty($s['url']))) {
+            $missing[] = 'Sources';
+        }
+        if (!collect($this->article_faq ?? [])->contains(fn ($f) => !empty($f['q']) && !empty($f['a']))) {
+            $missing[] = 'FAQ';
+        }
+        return $missing;
+    }
+
     public function customFieldValueMap(): array
     {
         return $this->customFieldValues()->pluck('value', 'custom_field_id')->all();

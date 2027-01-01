@@ -91,6 +91,41 @@ class Widget extends Model
         ];
     }
 
+    /**
+     * Preset visual themes for the newsletter widget's box, kept to a fixed set
+     * of classes already compiled into the Tailwind build (tailwind.config.js
+     * content globs scan this file), the same approach as colorPresets().
+     */
+    public static function newsletterThemes(): array
+    {
+        return [
+            'gradient' => [
+                'label'  => 'Brand Gradient',
+                'box'    => 'bg-gradient-to-br from-brand-500 to-brand-600 dark:from-brand-600 dark:to-brand-700 text-white',
+                'desc'   => 'text-brand-100',
+                'input'  => 'text-gray-900 placeholder-gray-600 focus:ring-2 focus:ring-white',
+                'button' => 'bg-white hover:bg-brand-50 text-brand-600',
+                'note'   => 'text-brand-200',
+            ],
+            'card' => [
+                'label'  => 'Light Card',
+                'box'    => 'bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 text-gray-900 dark:text-white',
+                'desc'   => 'text-gray-400 dark:text-gray-500',
+                'input'  => 'bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-brand-500',
+                'button' => 'bg-brand-500 hover:bg-brand-600 text-white',
+                'note'   => 'text-gray-400 dark:text-gray-500',
+            ],
+            'dark' => [
+                'label'  => 'Dark',
+                'box'    => 'bg-gray-900 dark:bg-black text-white',
+                'desc'   => 'text-gray-300',
+                'input'  => 'bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:ring-2 focus:ring-brand-400',
+                'button' => 'bg-brand-500 hover:bg-brand-600 text-white',
+                'note'   => 'text-gray-400',
+            ],
+        ];
+    }
+
     public static function forPosition(string $position): \Illuminate\Database\Eloquent\Collection
     {
         return static::where('where_to_display', $position)
@@ -115,30 +150,104 @@ class Widget extends Model
         ];
     }
 
-    /**
-     * Content-activity score per Topic (category_id), used to sort category_grid
-     * tiles when a widget is set to "Trending" rather than a fixed manual order.
-     * Short-lived cache so the ranking actually reshuffles over time instead of
-     * staying frozen at whatever was trending when it was first computed.
-     */
-    public static function topicTrendingScores(int $days = 7): array
-    {
-        return Cache::remember("widget_topic_trending_{$days}d", 900, function () use ($days) {
-            $since = now()->subDays($days);
+    /** Days after which points are worth half. */
+    public const TOPIC_HALF_LIFE_DAYS = 14;
 
-            return Category::query()
-                ->withCount([
-                    'posts'     => fn ($q) => $q->where('created_at', '>=', $since),
-                    'questions' => fn ($q) => $q->where('created_at', '>=', $since),
-                    'events'    => fn ($q) => $q->where('created_at', '>=', $since),
-                    'recipes'   => fn ($q) => $q->where('created_at', '>=', $since),
-                ])
-                ->get(['id'])
-                ->mapWithKeys(fn ($c) => [
-                    $c->id => $c->posts_count + $c->questions_count + $c->events_count + $c->recipes_count,
-                ])
-                ->all();
+    /**
+     * Popularity of each topic, shared by the topic tiles, the homepage topic tabs, the blog hub and /topics.
+     *
+     * Publishing earns 5 points plus the item's views. What readers do earns points on the day they do it:
+     * comment 3, reaction 2, answer 4, question up-vote 1, recipe like 2, event sign-up 3, topic follow 3.
+     * Points halve every two weeks, so a topic rises while it is busy and sinks when it goes quiet.
+     * A sub-topic's points count for its parent too. A topic with nothing scores nothing.
+     *
+     * "week" and "before" are the same points without views (views carry no date) for the last seven days
+     * and the seven before them; they drive the rising and falling marks.
+     *
+     * @return array<int, array{score: float, week: float, before: float}>
+     */
+    public static function topicStats(): array
+    {
+        return Cache::remember('widget_topic_trending_7d', 600, function () {
+            $now = now();
+            $db = fn (string $table) => \Illuminate\Support\Facades\DB::table($table);
+            $posts = fn () => $db('posts as p')->where('p.status', 'published')->whereNull('p.deleted_at')
+                ->where('p.audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                ->where(fn ($w) => $w->whereNull('p.published_at')->orWhere('p.published_at', '<=', $now));
+            $questions = fn () => $db('questions as q')->whereNull('q.deleted_at');
+            $recipes = fn () => $db('recipes as r')->where('r.is_published', true);
+            $events = fn () => $db('events as e')->where('e.is_published', true);
+            $samajs = fn () => $db('samajs as cm')->whereNull('cm.deleted_at')->where('cm.privacy', 'public');
+
+            // [query, topic column, date column, points, extra points that carry no date (views)]
+            $sources = [
+                [$posts(), 'p.category_id', 'COALESCE(p.published_at, p.created_at)', 5, 'p.view_count'],
+                [$questions(), 'q.category_id', 'q.created_at', 5, 'q.views_count'],
+                [$recipes(), 'r.category_id', 'r.created_at', 5, 'r.views_count'],
+                [$events(), 'e.category_id', 'e.created_at', 5, '0'],
+                [$samajs(), 'cm.category_id', 'cm.created_at', 5, '0'],
+                [$posts()->join('comments as c', 'c.post_id', '=', 'p.id')->where('c.is_approved', true)->whereNull('c.deleted_at'), 'p.category_id', 'c.created_at', 3, '0'],
+                [$posts()->join('reactions as x', 'x.post_id', '=', 'p.id'), 'p.category_id', 'x.created_at', 2, '0'],
+                [$questions()->join('answers as a', 'a.question_id', '=', 'q.id')->where('a.is_spam_hidden', false), 'q.category_id', 'a.created_at', 4, '0'],
+                [$questions()->join('question_votes as v', 'v.question_id', '=', 'q.id')->where('v.vote', '>', 0), 'q.category_id', 'v.created_at', 1, '0'],
+                [$recipes()->join('recipe_likes as l', 'l.recipe_id', '=', 'r.id'), 'r.category_id', 'l.created_at', 2, '0'],
+                [$events()->join('event_attendees as t', 't.event_id', '=', 'e.id'), 'e.category_id', 't.created_at', 3, '0'],
+                [$db('topic_follows as f'), 'f.category_id', 'f.created_at', 3, '0'],
+            ];
+
+            $week = $now->copy()->subDays(7);
+            $fortnight = $now->copy()->subDays(14);
+            $stats = [];
+            foreach ($sources as [$query, $topic, $date, $points, $extra]) {
+                // Events and recipes gained a topic column later than the rest.
+                [$alias, $column] = explode('.', $topic);
+                $table = ['p' => 'posts', 'q' => 'questions', 'r' => 'recipes', 'e' => 'events', 'cm' => 'samajs', 'f' => 'topic_follows'][$alias];
+                if (!\Illuminate\Support\Facades\Schema::hasColumn($table, $column)) {
+                    continue;
+                }
+                $rows = $query->whereNotNull($topic)->groupBy($topic)->selectRaw(
+                    "{$topic} as topic,
+                     SUM(({$points} + {$extra}) * POW(0.5, GREATEST(TIMESTAMPDIFF(DAY, {$date}, ?), 0) / ?)) as score,
+                     SUM(CASE WHEN {$date} >= ? THEN {$points} ELSE 0 END) as week,
+                     SUM(CASE WHEN {$date} >= ? AND {$date} < ? THEN {$points} ELSE 0 END) as earlier",
+                    [$now, self::TOPIC_HALF_LIFE_DAYS, $week, $fortnight, $week]
+                )->get();
+                foreach ($rows as $row) {
+                    $was = $stats[$row->topic] ?? ['score' => 0, 'week' => 0, 'before' => 0];
+                    $stats[$row->topic] = ['score' => $was['score'] + (float) $row->score,
+                        'week' => $was['week'] + (float) $row->week, 'before' => $was['before'] + (float) $row->earlier];
+                }
+            }
+
+            foreach (Category::whereNotNull('parent_id')->pluck('parent_id', 'id') as $child => $parent) {
+                if (isset($stats[$child])) {
+                    foreach ($stats[$child] as $key => $value) {
+                        $stats[$parent][$key] = ($stats[$parent][$key] ?? 0) + $value;
+                    }
+                }
+            }
+
+            return $stats;
         });
+    }
+
+    /** @return array<int, float> */
+    public static function topicTrendingScores(): array
+    {
+        return array_map(fn ($s) => $s['score'], self::topicStats());
+    }
+
+    /** 'new', 'up', 'down' or null: how this week's activity compares with the week before. */
+    public static function topicMovement(?int $topicId): ?string
+    {
+        $s = self::topicStats()[$topicId] ?? null;
+
+        return match (true) {
+            !$s || $s['week'] == $s['before'] => null,
+            $s['before'] == 0 => 'new',
+            $s['week'] > $s['before'] => 'up',
+            default => 'down',
+        };
     }
 
     /**
@@ -198,15 +307,35 @@ class Widget extends Model
                 }
             }
             usort($rest, fn ($a, $b) => $scoreFor($b) <=> $scoreFor($a));
+            // Topics nobody has published in drop out, unless that would leave the box empty.
+            $live = array_values(array_filter($rest, fn ($tile) => $scoreFor($tile) > 0));
+            if ($live) {
+                $rest = $live;
+            }
             $tiles = array_merge($pinned, $rest);
+
+            // Optional: the last few places rotate hourly among the topics that did not make it.
+            $spots = min(max(0, (int) ($cfg['discover'] ?? 0)), max(0, $limit - count($pinned) - 1));
+            if ($spots > 0 && count($tiles) > $limit) {
+                $others = array_slice($tiles, $limit - $spots);
+                $hour = now()->format('YmdH');
+                usort($others, fn ($a, $b) => crc32($hour . ($a['link'] ?? $a['label'])) <=> crc32($hour . ($b['link'] ?? $b['label'])));
+                $tiles = array_merge(array_slice($tiles, 0, $limit - $spots), array_slice($others, 0, $spots));
+            }
         }
 
         $tiles = array_slice($tiles, 0, $limit);
+        $slugs = Cache::remember('widget_topic_slug_ids', 600, fn () => Category::pluck('id', 'slug')->all());
 
-        return array_map(function ($tile) use ($presets) {
+        return array_map(function ($tile) use ($presets, $sortMode, $slugs) {
+            $topicId = $tile['_category_id'] ?? null;
+            if (!$topicId && preg_match('#^/(?:topics|category)/([a-z0-9\-]+)#', $tile['link'] ?? '', $m)) {
+                $topicId = $slugs[$m[1]] ?? null;
+            }
             $preset = $presets[$tile['color_key'] ?? null] ?? null;
 
             return [
+                'move'  => $sortMode === 'trending' ? self::topicMovement($topicId) : null,
                 'icon'  => $tile['icon'] ?? '🔖',
                 'label' => $tile['label'] ?? '',
                 'href'  => $tile['link'] ?? (isset($tile['slug']) ? '/category/' . $tile['slug'] : '#'),
@@ -282,7 +411,8 @@ class Widget extends Model
         $items = collect();
 
         if (in_array('post', $types)) {
-            $q = Post::withoutBody()->published();
+            // Cached sitewide (not per-viewer) — public only.
+            $q = Post::withoutBody()->published()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_);
             if ($since) {
                 $q->where('published_at', '>=', $since);
             }
@@ -369,6 +499,19 @@ class Widget extends Model
             ->values()->all();
     }
 
+    /** The poll a Voting Poll widget shows: a chosen one, a random one, or the newest. Public polls only. */
+    public function poll(array $data = []): ?\Illuminate\Database\Eloquent\Model
+    {
+        $open = fn () => Poll::with('options')->where('audience', 'public')
+            ->where(fn ($w) => $w->whereNull('expires_at')->orWhere('expires_at', '>', now()));
+
+        return match ($this->config['poll_mode'] ?? 'latest') {
+            'chosen' => Poll::with('options')->where('audience', 'public')->find($this->config['poll_id'] ?? 0),
+            'random' => $open()->inRandomOrder()->first(),
+            default => $data['voting_poll'] ?? $open()->latest()->first(),
+        };
+    }
+
     /** Pre-fetches whatever data the given widgets need, shared by every page that renders widgets. */
     public static function dataFor(\Illuminate\Support\Collection $widgets): array
     {
@@ -377,8 +520,11 @@ class Widget extends Model
 
         if ($types->contains('popular_posts')) {
             $limit = self::limitFor($widgets, 'popular_posts');
+            // Cached sitewide (not per-viewer) — public only.
             $data['popular_posts'] = Cache::remember("widget_popular_posts_{$limit}", 600, fn () =>
-                Post::withoutBody()->with(['author', 'category'])->published()->orderByDesc('view_count')->limit($limit)->get());
+                Post::withoutBody()->with(['author', 'category'])->published()
+                    ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                    ->orderByDesc('view_count')->limit($limit)->get());
         }
         if ($types->contains('popular_tags') || $types->contains('related_searches')) {
             $limit = max(self::limitFor($widgets, 'popular_tags'), self::limitFor($widgets, 'related_searches'));
@@ -388,12 +534,15 @@ class Widget extends Model
         }
         if ($types->contains('recommended_posts')) {
             $limit = self::limitFor($widgets, 'recommended_posts');
+            // Cached sitewide (not per-viewer) — public only.
             $data['recommended_posts'] = Cache::remember("widget_recommended_posts_{$limit}", 600, fn () =>
-                Post::withoutBody()->with(['author', 'category'])->published()->latest('published_at')->limit($limit)->get());
+                Post::withoutBody()->with(['author', 'category'])->published()
+                    ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                    ->latest('published_at')->limit($limit)->get());
         }
         if ($types->contains('voting_poll')) {
             $data['voting_poll'] = Cache::remember('widget_voting_poll', 300, fn () =>
-                Poll::with('options')->latest()->first());
+                Poll::with('options')->where('audience', 'public')->latest()->first());
         }
         if ($types->contains('follow_us') || $types->contains('about_us') || $types->contains('social_proof')) {
             $path = storage_path('app/site_settings.json');
@@ -401,11 +550,14 @@ class Widget extends Model
         }
         if ($types->contains('comment_highlights')) {
             $limit = self::limitFor($widgets, 'comment_highlights');
+            // Cached sitewide — a comment on a friends-only/only-me post must not surface here
+            // (it would leak that post's title/slug to every visitor via this widget).
             $data['comment_highlights'] = Cache::remember("widget_comment_highlights_{$limit}", 300, fn () =>
                 Comment::with(['post:id,slug,title', 'author:id,name,username'])
                     ->approved()
                     ->whereNotNull('body')
                     ->where('body', '!=', '')
+                    ->whereHas('post', fn ($q) => $q->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_))
                     ->latest()
                     ->limit($limit)
                     ->get());

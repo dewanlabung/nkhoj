@@ -21,9 +21,9 @@ class HasRolesTraitTest extends TestCase
         $this->assertEqual($user->roleLabel(), 'Editor');
     }
 
-    public function test_reporter_role_label(): void
+    public function test_author_role_label(): void
     {
-        $user = User::factory()->create(['role' => 'reporter']);
+        $user = User::factory()->create(['role' => 'author']);
 
         $this->assertEqual($user->roleLabel(), 'Author');
     }

@@ -100,10 +100,18 @@ class DashboardController extends Controller
         $validFormats = ['article','sorted_list','table_of_contents','trivia_quiz','personality_quiz','poll'];
         if (!in_array($postFormat, $validFormats)) $postFormat = 'article';
 
+        $samaj = null;
+        if (request()->filled('samaj')) {
+            $samaj = \App\Domains\Samaj\Models\Samaj::where('slug', request('samaj'))->first();
+            if ($samaj && (!$samaj->module_articles || !$samaj->canPost(auth()->user()))) {
+                $samaj = null;
+            }
+        }
+
         if ($postFormat === 'poll') {
             return view('dashboard.create-poll', compact('categories', 'allTags'));
         }
-        return view('dashboard.create', compact('categories', 'allTags', 'postFormat', 'topicRequirement'));
+        return view('dashboard.create', compact('categories', 'allTags', 'postFormat', 'topicRequirement', 'samaj'));
     }
 
     public function store(Request $request)
@@ -114,6 +122,7 @@ class DashboardController extends Controller
             'body'          => 'nullable|string',
             'category_id'   => $this->topicRequirementRule($request->input('post_format')) . '|exists:categories,id',
             'status'        => 'in:draft,published',
+            'audience'      => ['nullable', \Illuminate\Validation\Rule::in(\App\Core\Services\AudienceVisibility::OPTIONS)],
             'post_format'   => 'nullable|string|max:50',
             'seo_title'     => 'nullable|string|max:160',
             'seo_desc'      => 'nullable|string|max:320',
@@ -126,6 +135,7 @@ class DashboardController extends Controller
             'sources.*.url'    => 'nullable|string|max:500',
             'article_faq_q'   => 'nullable|array',
             'article_faq_a'   => 'nullable|array',
+            'samaj_id'         => 'nullable|exists:samajs,id',
         ];
 
         $data = $request->validate($rules);
@@ -134,7 +144,15 @@ class DashboardController extends Controller
             $this->guardTopicChoice((int) $data['category_id'], $data['post_format'] ?? null);
         }
 
-        $thumbnailUrl = $data['thumbnail_url'] ?? null;
+        // A samaj_id is only honored when the Samaj actually allows Articles and the author is
+        // an approved member — never trust the hidden field alone.
+        $samaj = null;
+        if (!empty($data['samaj_id'])) {
+            $samaj = \App\Domains\Samaj\Models\Samaj::find($data['samaj_id']);
+            abort_if($samaj && (!$samaj->module_articles || !$samaj->canPost(auth()->user())), 403, 'You must be an approved member to write an article in this Samaj.');
+        }
+
+        $thumbnailUrl = $this->savedImageAddress($data['thumbnail_url'] ?? null);
         if ($request->hasFile('thumbnail')) {
             $thumbnailUrl = $this->saveOptimizedThumbnail($request->file('thumbnail'), 'posts');
         }
@@ -146,7 +164,7 @@ class DashboardController extends Controller
             $slug = "{$base}-{$i}"; $i++;
         }
 
-        $bodyBlocks = $this->textToBlocks($data['body'] ?? '');
+        $bodyBlocks = $this->textToBlocks($data['body'] ?? '', auth()->user()->isEditor());
 
         $faqQ = $request->input('article_faq_q', []);
         $faqA = $request->input('article_faq_a', []);
@@ -160,12 +178,14 @@ class DashboardController extends Controller
         $postData = [
             'uuid'          => Str::uuid(),
             'author_id'     => auth()->id(),
+            'samaj_id'      => $samaj?->id,
             'category_id'   => $data['category_id'],
             'slug'          => $slug,
             'title'         => $data['title'],
             'excerpt'       => $data['excerpt'] ?? null,
             'body'          => $bodyBlocks,
             'status'        => $data['status'] ?? 'draft',
+            'audience'      => $data['audience'] ?? 'public',
             'post_format'   => $data['post_format'] ?? 'article',
             'seo_title'     => $data['seo_title'] ?? null,
             'seo_desc'      => $data['seo_desc'] ?? null,
@@ -199,6 +219,10 @@ class DashboardController extends Controller
                 'caption'    => $post->title,
                 'expires_at' => now()->addHours(24),
             ]);
+        }
+
+        if ($samaj) {
+            return redirect("/samaj/{$samaj->slug}")->with('success', 'Article saved!');
         }
 
         return redirect('/posts/mine')->with('success', 'Article saved!');
@@ -244,6 +268,7 @@ class DashboardController extends Controller
             'category_id'   => 'nullable|exists:categories,id',
             'status'         => 'in:draft,published,scheduled,archived',
             'visibility'     => 'nullable|in:public,members,private',
+            'audience'       => ['nullable', \Illuminate\Validation\Rule::in(\App\Core\Services\AudienceVisibility::OPTIONS)],
             'scheduled_at'   => 'nullable|date',
             'seo_title'      => 'nullable|string|max:160',
             'seo_desc'       => 'nullable|string|max:320',
@@ -274,7 +299,9 @@ class DashboardController extends Controller
         }
         $data['category_id'] = $newTopicId;
 
-        $thumbnailUrl = $data['thumbnail_url'] ?? $post->thumbnail_url;
+        $thumbnailUrl = str_starts_with((string) ($data['thumbnail_url'] ?? ''), 'blob:')
+            ? $post->thumbnail_url
+            : ($data['thumbnail_url'] ?? $post->thumbnail_url);
         if ($request->hasFile('thumbnail')) {
             $thumbnailUrl = $this->saveOptimizedThumbnail($request->file('thumbnail'), 'posts');
         }
@@ -302,9 +329,10 @@ class DashboardController extends Controller
             'category_id'    => $data['category_id'],
             'title'          => $data['title'],
             'excerpt'        => $data['excerpt'] ?? null,
-            'body'           => $this->textToBlocks($data['body'] ?? ''),
+            'body'           => $this->textToBlocks($data['body'] ?? '', auth()->user()->isEditor()),
             'status'         => $data['status'],
             'visibility'     => $data['visibility'] ?? 'public',
+            'audience'       => $data['audience'] ?? $post->audience,
             'scheduled_at'   => $data['scheduled_at'] ?? null,
             'seo_title'      => $data['seo_title'] ?? null,
             'seo_desc'       => $data['seo_desc'] ?? null,
@@ -380,5 +408,10 @@ class DashboardController extends Controller
             'while_editable' => $post->status !== 'published',
             default          => false,
         };
+    }
+
+    private function savedImageAddress(?string $url): ?string
+    {
+        return $url && !str_starts_with($url, 'blob:') ? $url : null;
     }
 }

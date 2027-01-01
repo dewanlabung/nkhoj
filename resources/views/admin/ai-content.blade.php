@@ -64,6 +64,12 @@
                 <input type="checkbox" name="ai_generate_images" value="1" {{ $aiImages ? 'checked' : '' }} class="mt-0.5 rounded border-gray-300">
                 <span>Make a featured image for each draft with Gemini. Image generation is billed to this API key by Google.</span>
             </label>
+            <label class="block text-xs text-gray-600 dark:text-gray-400">AI thumbnail backgrounds per day, for the whole site (0 turns the button off)
+                <input type="number" name="ai_thumbnail_daily_limit" min="0" max="200" value="{{ app(\App\Services\SiteSettingsService::class)->get()['ai_thumbnail_daily_limit'] ?? \App\Domains\Blog\Http\Controllers\ThumbnailAiController::DEFAULT_DAILY_LIMIT }}" class="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2">
+            </label>
+            <label class="block text-xs text-gray-600 dark:text-gray-400">Nepali drafts from government notices per day (0 turns it off)
+                <input type="number" name="gov_ai_daily_limit" min="0" max="200" value="{{ app(\App\Services\SiteSettingsService::class)->get()['gov_ai_daily_limit'] ?? \App\Domains\GovInfo\Services\NepaliDraftWriter::DEFAULT_DAILY_LIMIT }}" class="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2">
+            </label>
             <button class="w-full py-2 bg-gray-800 dark:bg-gray-600 text-white text-sm rounded-lg hover:bg-gray-700 font-medium">Save Settings</button>
         </form>
     </div>
@@ -95,6 +101,9 @@
                 <option value="weekly">Weekly</option>
                 <option value="manual">Manual only</option>
             </select>
+
+            <textarea name="instructions" rows="4" placeholder="Writing instructions for this topic (optional): audience, angle, what to include"
+                class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
 
             <input type="url" name="rss_source" placeholder="RSS feed URL (optional)"
                 class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
@@ -146,6 +155,9 @@
                         <p class="font-medium text-gray-900 dark:text-white">{{ $topic->keyword }}</p>
                         @if($topic->category)
                         <p class="text-xs text-gray-400">{{ $topic->category->name_en }}</p>
+                        @endif
+                        @if($topic->instructions)
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2" title="{{ $topic->instructions }}">{{ $topic->instructions }}</p>
                         @endif
                     </td>
                     <td class="px-5 py-3 hidden sm:table-cell">

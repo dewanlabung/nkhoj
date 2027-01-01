@@ -59,7 +59,7 @@
                 <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5">Role</label>
                 <div class="relative">
                     <select name="role" class="w-full text-sm bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 dark:text-white rounded-lg px-3 py-2.5 pr-8 focus:outline-none focus:ring-2 focus:ring-brand-500 appearance-none">
-                        @foreach(['reader'=>'Member','reporter'=>'Author','editor'=>'Editor','admin'=>'Super Admin'] as $val => $lbl)
+                        @foreach(['reader'=>'Member','author'=>'Author','editor'=>'Editor','admin'=>'Super Admin'] as $val => $lbl)
                         <option value="{{ $val }}" {{ $user->role === $val ? 'selected' : '' }}>{{ $lbl }}</option>
                         @endforeach
                     </select>
@@ -215,4 +215,33 @@
     </div>
 </div>
 </form>
+
+{{-- Privacy override — separate action from the form above, same shared endpoint the user's own settings use --}}
+<div class="mt-5 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
+    <h3 class="text-sm font-bold text-gray-900 dark:text-white mb-1">Privacy override</h3>
+    <p class="text-xs text-gray-400 mb-3">Who can see this user's email address on their profile.</p>
+    <form method="POST" action="/admin/privacy/user/{{ $user->id }}" class="flex items-center gap-2">
+        @csrf @method('PATCH')
+        <select name="visibility" class="text-sm border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="public"  {{ ($user->email_visibility ?? 'only_me') === 'public'  ? 'selected' : '' }}>Public — anyone</option>
+            <option value="friends" {{ ($user->email_visibility ?? '') === 'friends' ? 'selected' : '' }}>Friends — mutual followers only</option>
+            <option value="only_me" {{ ($user->email_visibility ?? 'only_me') === 'only_me' ? 'selected' : '' }}>Only me</option>
+        </select>
+        <button class="text-sm px-4 py-2 bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-lg hover:bg-brand-100 font-medium">Set</button>
+    </form>
+</div>
+
+<div class="mt-5 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
+    <h3 class="text-sm font-bold text-gray-900 dark:text-white mb-1">Last seen override</h3>
+    <p class="text-xs text-gray-400 mb-3">Who can see this user's "Last seen" label and online dot on their profile.</p>
+    <form method="POST" action="/admin/privacy/user-last-seen/{{ $user->id }}" class="flex items-center gap-2">
+        @csrf @method('PATCH')
+        <select name="visibility" class="text-sm border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="public"  {{ ($user->last_seen_visibility ?? 'public') === 'public'  ? 'selected' : '' }}>Public — anyone</option>
+            <option value="friends" {{ ($user->last_seen_visibility ?? '') === 'friends' ? 'selected' : '' }}>Friends — mutual followers only</option>
+            <option value="only_me" {{ ($user->last_seen_visibility ?? '') === 'only_me' ? 'selected' : '' }}>Only me</option>
+        </select>
+        <button class="text-sm px-4 py-2 bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-lg hover:bg-brand-100 font-medium">Set</button>
+    </form>
+</div>
 @endsection

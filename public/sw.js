@@ -1,5 +1,5 @@
 // Bump VERSION to discard everything cached by an older worker.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const STATIC = `nkhoj-static-${VERSION}`;
 const IMAGES = `nkhoj-images-${VERSION}`;
 const OFFLINE_URL = '/offline.html';
@@ -50,6 +50,30 @@ async function staleWhileRevalidate(event) {
     }
     return refresh;
 }
+
+self.addEventListener('push', e => {
+    let data = {};
+    try { data = e.data.json(); } catch {}
+    e.waitUntil(self.registration.showNotification(data.title || 'NKHOJ', {
+        body: data.body || '',
+        icon: '/app-icons/icon-192.png',
+        badge: '/app-icons/icon-192.png',
+        tag: data.tag || undefined,
+        data: { url: data.url || '/notifications' },
+    }));
+});
+
+self.addEventListener('notificationclick', e => {
+    e.notification.close();
+    // Only ever a page of this site.
+    const target = new URL(e.notification.data?.url || '/notifications', location.origin);
+    const url = target.origin === location.origin ? target.href : location.origin + '/notifications';
+    e.waitUntil((async () => {
+        const open = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const same = open.find(c => c.url === url);
+        return same ? same.focus() : clients.openWindow(url);
+    })());
+});
 
 self.addEventListener('fetch', e => {
     const url = new URL(e.request.url);

@@ -52,11 +52,6 @@
             x-data="{
                 votes: {{ $question->votes }},
                 userVote: {{ $userQuestionVote ?? 'null' }},
-                following: {{ $isFollowing ? 'true' : 'false' }},
-                bookmarked: {{ $isBookmarked ? 'true' : 'false' }},
-                hasFlagged: {{ $hasFlagged ? 'true' : 'false' }},
-                showFlag: false,
-                showClose: false,
                 loading: false,
                 async vote(dir) {
                     if (this.loading) return;
@@ -70,19 +65,6 @@
                     this.loading = false;
                     if (!res.ok) { alert(d.message || 'Could not record your vote.'); return; }
                     this.votes = d.votes; this.userVote = d.userVote;
-                },
-                async toggleFollow() {
-                    const res = await fetch('/questions/{{ $question->id }}/follow', {method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content}});
-                    const d = await res.json(); this.following = d.following;
-                },
-                async toggleBookmark() {
-                    const res = await fetch('/questions/{{ $question->id }}/bookmark', {method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content}});
-                    const d = await res.json(); this.bookmarked = d.bookmarked;
-                },
-                async submitFlag(form) {
-                    const data = new FormData(form);
-                    const res = await fetch('/questions/{{ $question->id }}/flag', {method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content,'Accept':'application/json'},body:data});
-                    if (res.ok) { this.hasFlagged = true; this.showFlag = false; }
                 }
             }">
 
@@ -109,18 +91,14 @@
                         class="w-8 h-8 flex items-center justify-center rounded-lg transition-colors">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
                     </button>
-                    {{-- Bookmark --}}
-                    @auth
-                    <button @click="toggleBookmark()" title="Bookmark" class="mt-1 w-8 h-8 flex items-center justify-center rounded-lg transition-colors"
-                        :class="bookmarked ? 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' : 'text-gray-400 hover:text-amber-500 bg-gray-100 dark:bg-gray-700'">
-                        <svg class="w-4 h-4" :fill="bookmarked ? 'currentColor' : 'none'" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
-                    </button>
-                    @endauth
                 </div>
 
                 {{-- Content --}}
                 <div class="flex-1 min-w-0">
-                    <h1 class="text-xl font-bold text-gray-900 dark:text-white leading-snug mb-3">{{ $question->title }}</h1>
+                    <div class="flex items-start justify-between gap-2 mb-3">
+                        <h1 class="text-xl font-bold text-gray-900 dark:text-white leading-snug">{{ $question->title }}</h1>
+                        <x-post-menu :post="$question" type="question" :following="$isFollowing" :can-close="$canClose" class="flex-shrink-0" />
+                    </div>
 
                     {{-- Meta --}}
                     <div class="flex flex-wrap items-center gap-2 mb-4 text-xs text-gray-500">
@@ -209,52 +187,7 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
-                            {{-- Copy link --}}
-                            <button onclick="copyLink('{{ url()->current() }}')"
-                                class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-brand-50 dark:hover:bg-brand-900/20 hover:text-brand-600 transition-colors text-gray-500">
-                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                                Copy link
-                            </button>
-
-                            {{-- Follow --}}
-                            @auth
-                            <button @click="toggleFollow()"
-                                :class="following ? 'bg-brand-500 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-brand-50 hover:text-brand-600'"
-                                class="flex items-center gap-1 px-2.5 py-1 rounded-lg transition-colors text-xs font-medium">
-                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-                                <span x-text="following ? 'Following' : 'Follow'"></span>
-                            </button>
-
-                            {{-- Flag --}}
-                            <button @click="showFlag = !showFlag"
-                                :class="hasFlagged ? 'text-red-500 bg-red-50 dark:bg-red-900/20' : 'text-gray-400 hover:text-red-500 bg-gray-100 dark:bg-gray-700'"
-                                class="flex items-center gap-1 px-2.5 py-1 rounded-lg transition-colors text-xs"
-                                :title="hasFlagged ? 'Already flagged' : 'Flag this question'">
-                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6H11.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/></svg>
-                                <span x-text="hasFlagged ? 'Flagged' : 'Flag'"></span>
-                            </button>
-                            @endauth
-
-                            {{-- Edit (owner/admin) --}}
-                            @auth
-                            @if(auth()->id() === $question->user_id || in_array(auth()->user()->role, ['admin','editor']))
-                            <a href="/questions/{{ $question->id }}/edit"
-                                class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-brand-50 dark:hover:bg-brand-900/20 hover:text-brand-600 transition-colors text-xs">
-                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                Edit
-                            </a>
-                            @endif
-                            {{-- Close (admin/editor) --}}
-                            @if(in_array(auth()->user()->role, ['admin','editor']) && $question->status !== 'closed')
-                            <button @click="showClose = !showClose"
-                                class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 hover:bg-red-100 transition-colors text-xs">
-                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
-                                Close
-                            </button>
-                            @endif
-                            @endauth
-
-                            {{-- Share --}}
+                            {{-- Save/Report/Edit/Follow/Close all live in the (...) menu by the title now --}}
                             <span class="flex items-center gap-1">
                                 <a href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode(url()->current()) }}" target="_blank"
                                     class="w-7 h-7 flex items-center justify-center rounded-lg bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors text-[10px] font-bold">f</a>
@@ -265,37 +198,6 @@
                             </span>
                         </div>
                     </div>
-
-                    {{-- Flag form --}}
-                    <div x-show="showFlag && !hasFlagged" x-cloak class="mt-4 p-4 bg-red-50 dark:bg-red-900/20 rounded-xl border border-red-200 dark:border-red-800">
-                        <p class="text-sm font-semibold text-red-700 dark:text-red-400 mb-3">Report this question</p>
-                        <form @submit.prevent="submitFlag($el)">
-                            @csrf
-                            <div class="space-y-2 mb-3">
-                                @foreach(['spam' => 'Spam', 'off-topic' => 'Off-topic', 'duplicate' => 'Duplicate', 'inappropriate' => 'Inappropriate'] as $val => $lbl)
-                                <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="radio" name="reason" value="{{ $val }}" class="text-red-500" required>
-                                    <span class="text-sm text-gray-700 dark:text-gray-300">{{ $lbl }}</span>
-                                </label>
-                                @endforeach
-                            </div>
-                            <textarea name="note" rows="2" placeholder="Additional notes (optional)" class="w-full text-xs border border-red-200 dark:border-red-700 dark:bg-gray-700 rounded-lg px-3 py-2 mb-2 focus:outline-none focus:ring-2 focus:ring-red-400"></textarea>
-                            <button type="submit" class="px-4 py-2 bg-red-600 text-white text-xs font-semibold rounded-lg hover:bg-red-700">Submit Report</button>
-                        </form>
-                    </div>
-
-                    {{-- Close form (admin) --}}
-                    @auth @if(in_array(auth()->user()->role, ['admin','editor']))
-                    <div x-show="showClose" x-cloak class="mt-4 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl border border-gray-200 dark:border-gray-600">
-                        <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Close question</p>
-                        <form method="POST" action="/questions/{{ $question->id }}/close" class="space-y-2">
-                            @csrf
-                            <input type="text" name="reason" placeholder="Reason (e.g. off-topic, duplicate, no longer relevant)" required class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                            <input type="number" name="duplicate_of" placeholder="Duplicate of question ID (optional)" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                            <button type="submit" class="px-4 py-2 bg-gray-700 text-white text-xs font-semibold rounded-lg hover:bg-gray-800">Close Question</button>
-                        </form>
-                    </div>
-                    @endif @endauth
                 </div>
             </div>
         </div>

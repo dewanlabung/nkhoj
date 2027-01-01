@@ -21,7 +21,7 @@
 @endif
 
 {{-- Tab switcher --}}
-<div x-data="{ tab: window.location.hash === '#mobile-nav' ? 'mobile' : 'desktop' }" id="nav-tabs">
+<div x-data="{ tab: window.location.hash === '#mobile-nav' ? 'mobile' : (window.location.hash === '#app-menu' ? 'appmenu' : 'desktop') }" id="nav-tabs">
 <div class="flex gap-1 mb-6 border-b border-gray-200 dark:border-gray-700">
     <button @click="tab = 'desktop'" :class="tab === 'desktop' ? 'border-b-2 border-brand-500 text-brand-600 dark:text-brand-400' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'"
         class="px-4 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2">
@@ -32,6 +32,11 @@
         class="px-4 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2">
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
         Mobile Bottom Nav
+    </button>
+    <button @click="tab = 'appmenu'" :class="tab === 'appmenu' ? 'border-b-2 border-brand-500 text-brand-600 dark:text-brand-400' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'"
+        class="px-4 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        App Menu
     </button>
 </div>
 
@@ -308,8 +313,14 @@
 
 {{-- MOBILE BOTTOM NAV TAB --}}
 <div x-show="tab === 'mobile'" id="mobile-nav" x-data="{
-    slots: @json($mobileNav),
-    iconPaths: @json($mobileNavIconPaths)
+    slots: {{ \Illuminate\Support\Js::from(array_values($mobileNav)) }},
+    iconPaths: {{ \Illuminate\Support\Js::from($mobileNavIconPaths) }},
+    armed: null,
+    dragFrom: null,
+    move(from, to) {
+        if (from === null || to < 0 || to >= this.slots.length || from === to) return;
+        this.slots.splice(to, 0, this.slots.splice(from, 1)[0]);
+    }
 }">
     <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
 
@@ -353,41 +364,51 @@
             <form method="POST" action="/admin/navigation/mobile-nav">
                 @csrf
                 <div class="space-y-3">
-                    @foreach($mobileNav as $i => $slot)
-                    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
+                    <template x-for="(slot, i) in slots" :key="i">
+                    <div class="mobile-slot bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5"
+                        :class="dragFrom === i && 'opacity-40'"
+                        :draggable="armed === i"
+                        @dragstart="dragFrom = i; $event.dataTransfer.effectAllowed = 'move'; $event.dataTransfer.setData('text/plain', String(i))"
+                        @dragover.prevent="if (dragFrom !== null && dragFrom !== i) { move(dragFrom, i); dragFrom = i; }"
+                        @drop.prevent
+                        @dragend="dragFrom = null; armed = null">
                         <div class="flex items-center gap-2 mb-4">
-                            <div class="w-6 h-6 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-xs font-bold text-gray-600 dark:text-gray-300 flex-shrink-0">{{ $i + 1 }}</div>
-                            @if($slot['type'] === 'center')
-                            <span class="text-xs font-semibold px-2 py-0.5 bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 rounded-full border border-brand-100 dark:border-brand-800/40">Center (elevated button)</span>
-                            @else
-                            <span class="text-xs font-semibold px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 rounded-full">Slot {{ $i + 1 }}</span>
-                            @endif
+                            <div class="cursor-grab active:cursor-grabbing text-gray-300 dark:text-gray-600 hover:text-gray-400 flex-shrink-0" title="Drag to reorder"
+                                @mousedown="armed = i" @mouseup="armed = null">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><circle cx="9" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="15" cy="19" r="1.5"/></svg>
+                            </div>
+                            <div class="w-6 h-6 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-xs font-bold text-gray-600 dark:text-gray-300 flex-shrink-0" x-text="i + 1"></div>
+                            <span x-show="i === 2" class="text-xs font-semibold px-2 py-0.5 bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 rounded-full border border-brand-100 dark:border-brand-800/40">Center (elevated button)</span>
+                            <span x-show="i !== 2" class="text-xs font-semibold px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 rounded-full" x-text="'Slot ' + (i + 1)"></span>
+                            <div class="ml-auto flex gap-0.5">
+                                <button type="button" @click="move(i, i - 1)" :disabled="i === 0" title="Move up" class="w-6 h-6 flex items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-25 disabled:pointer-events-none transition-colors">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg>
+                                </button>
+                                <button type="button" @click="move(i, i + 1)" :disabled="i === slots.length - 1" title="Move down" class="w-6 h-6 flex items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-25 disabled:pointer-events-none transition-colors">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                            </div>
                         </div>
                         <div class="grid grid-cols-3 gap-3">
                             <div>
                                 <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1.5">Icon</label>
-                                <select name="slots[{{ $i }}][icon]"
-                                    x-on:change="slots[{{ $i }}] = { ...slots[{{ $i }}], icon: $event.target.value }"
-                                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <select x-model="slot.icon" :name="'slots[' + i + '][icon]'" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
                                     @foreach($mobileNavIcons as $iconName)
-                                    <option value="{{ $iconName }}" {{ $slot['icon'] === $iconName ? 'selected' : '' }}>{{ ucfirst($iconName) }}</option>
+                                    <option value="{{ $iconName }}">{{ ucfirst($iconName) }}</option>
                                     @endforeach
                                 </select>
                             </div>
                             <div>
                                 <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1.5">Label</label>
-                                <input type="text" name="slots[{{ $i }}][label]" value="{{ $slot['label'] }}" maxlength="30"
-                                    x-on:input="slots[{{ $i }}] = { ...slots[{{ $i }}], label: $event.target.value }"
-                                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <input type="text" x-model="slot.label" :name="'slots[' + i + '][label]'" maxlength="30" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
                             </div>
                             <div>
                                 <label class="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1.5">URL</label>
-                                <input type="text" name="slots[{{ $i }}][url]" value="{{ $slot['url'] }}" maxlength="255"
-                                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <input type="text" x-model="slot.url" :name="'slots[' + i + '][url]'" maxlength="255" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
                             </div>
                         </div>
                     </div>
-                    @endforeach
+                    </template>
                 </div>
                 <div class="mt-4">
                     <button class="w-full py-3 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-xl transition-colors">
@@ -398,12 +419,116 @@
 
             <div class="flex items-start gap-3 px-4 py-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/40 rounded-xl text-sm text-blue-700 dark:text-blue-400">
                 <svg class="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span>Slot 3 is always shown as an <strong>elevated circular button</strong>. Set its icon, label, and URL as desired. Changes take effect immediately on save.</span>
+                <span>Drag the dotted handle (or use the arrows) to reorder, then press <strong>Save</strong>. Slot 3 is always shown as an <strong>elevated circular button</strong>. Set its icon, label, and URL as desired. Changes take effect immediately on save.</span>
             </div>
         </div>
 
     </div>
 </div>{{-- /mobile tab --}}
+
+{{-- APP MENU TAB (module shortcuts shown as the desktop sidebar list AND the mobile "More" grid) --}}
+<div x-show="tab === 'appmenu'" id="app-menu" x-data="{
+    items: {{ \Illuminate\Support\Js::from($appMenu) }},
+    iconPaths: {{ \Illuminate\Support\Js::from($appMenuIcons) }},
+    gradients: {{ \Illuminate\Support\Js::from($appMenuGradients) }}
+}">
+    <div class="flex items-start gap-3 px-4 py-3 mb-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/40 rounded-xl text-sm text-blue-700 dark:text-blue-400">
+        <svg class="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>This single list drives <strong>both</strong> the desktop sidebar (left column on every page) and the mobile hamburger menu's tile grid — edit it once, it updates everywhere, Facebook-style.</span>
+    </div>
+
+    <form method="POST" action="/admin/navigation/app-menu">
+        @csrf
+        <div class="space-y-3">
+            <template x-for="(item, i) in items" :key="i">
+                <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
+                    <div class="flex items-start gap-3">
+                        {{-- Move up/down (order drives both the desktop sidebar and the mobile grid) --}}
+                        <div class="flex flex-col gap-0.5 flex-shrink-0 pt-0.5">
+                            <button type="button" @click="if (i > 0) { const t = items[i - 1]; items[i - 1] = items[i]; items[i] = t; }" :disabled="i === 0" title="Move up"
+                                class="w-6 h-6 flex items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-25 disabled:pointer-events-none transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg>
+                            </button>
+                            <button type="button" @click="if (i < items.length - 1) { const t = items[i + 1]; items[i + 1] = items[i]; items[i] = t; }" :disabled="i === items.length - 1" title="Move down"
+                                class="w-6 h-6 flex items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-25 disabled:pointer-events-none transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                        </div>
+                        {{-- Live icon/gradient preview --}}
+                        <span class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
+                            :style="'background:linear-gradient(135deg,' + (gradients[item.gradient] ? gradients[item.gradient][0] : '#6366f1') + ',' + (gradients[item.gradient] ? gradients[item.gradient][1] : '#8b5cf6') + ')'">
+                            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-html="'<path d=\'' + (iconPaths[item.icon] || '') + '\'></path>'"></svg>
+                        </span>
+
+                        <div class="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block mb-1">Icon</label>
+                                <select x-model="item.icon" :name="'items[' + i + '][icon]'"
+                                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <template x-for="iconKey in Object.keys(iconPaths)" :key="iconKey">
+                                        <option :value="iconKey" x-text="iconKey" :selected="item.icon === iconKey"></option>
+                                    </template>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block mb-1">Color</label>
+                                <select x-model="item.gradient" :name="'items[' + i + '][gradient]'"
+                                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <template x-for="gradKey in Object.keys(gradients)" :key="gradKey">
+                                        <option :value="gradKey" x-text="gradKey" :selected="item.gradient === gradKey"></option>
+                                    </template>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block mb-1">Label</label>
+                                <input type="text" x-model="item.label" :name="'items[' + i + '][label]'" maxlength="40"
+                                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block mb-1">URL</label>
+                                <input type="text" x-model="item.url" :name="'items[' + i + '][url]'" maxlength="255" placeholder="/path"
+                                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col items-end gap-2 flex-shrink-0 pt-0.5">
+                            <button type="button" @click="items.splice(i, 1)" title="Remove tile"
+                                class="w-7 h-7 flex items-center justify-center rounded-lg bg-red-50 dark:bg-red-900/30 text-red-500 dark:text-red-400 hover:bg-red-100 transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                            <label class="flex items-center gap-1.5 cursor-pointer" title="Visible to everyone">
+                                <input type="checkbox" x-model="item.is_active" class="rounded border-gray-300 text-brand-500 focus:ring-brand-500 w-3.5 h-3.5">
+                                <span class="text-[11px] text-gray-500 dark:text-gray-400">Active</span>
+                            </label>
+                            <input type="hidden" :name="'items[' + i + '][is_active]'" :value="item.is_active ? 1 : 0">
+                            <label class="flex items-center gap-1.5 cursor-pointer" title="Only show to admins/editors">
+                                <input type="checkbox" x-model="item.admin_only" class="rounded border-gray-300 text-brand-500 focus:ring-brand-500 w-3.5 h-3.5">
+                                <span class="text-[11px] text-gray-500 dark:text-gray-400">Admin only</span>
+                            </label>
+                            <input type="hidden" :name="'items[' + i + '][admin_only]'" :value="item.admin_only ? 1 : 0">
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <div class="flex items-center gap-3 mt-4">
+            <button type="button"
+                @click="items.push({ icon: 'pages', label: 'New Link', url: '/', gradient: 'indigo', is_active: true, admin_only: false })"
+                class="px-4 py-2.5 border border-dashed border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 text-sm font-semibold rounded-xl hover:border-brand-400 hover:text-brand-600 transition-colors">
+                + Add Tile
+            </button>
+            <button type="submit" class="flex-1 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-xl transition-colors">
+                Save App Menu
+            </button>
+        </div>
+    </form>
+
+    <div class="flex items-start gap-3 px-4 py-3 mt-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-100 dark:border-yellow-800/40 rounded-xl text-sm text-yellow-700 dark:text-yellow-400">
+        <svg class="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        <span>Inactive tiles are hidden everywhere. "Admin only" tiles (e.g. Admin Panel) only show to admins/editors.</span>
+    </div>
+</div>{{-- /app-menu tab --}}
 
 </div>{{-- /nav-tabs --}}
 

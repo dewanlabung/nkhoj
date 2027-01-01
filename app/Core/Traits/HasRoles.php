@@ -9,7 +9,7 @@ trait HasRoles
         return match($this->role ?? 'member') {
             'admin'    => 'Super Admin',
             'editor'   => 'Editor',
-            'reporter' => 'Author',
+            'author'   => 'Author',
             default    => 'Member',
         };
     }
@@ -19,7 +19,7 @@ trait HasRoles
         return match($this->role ?? 'member') {
             'admin'    => 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
             'editor'   => 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
-            'reporter' => 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+            'author'   => 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
             default    => 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
         };
     }

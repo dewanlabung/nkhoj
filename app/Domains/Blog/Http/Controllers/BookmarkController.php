@@ -17,12 +17,12 @@ class BookmarkController extends Controller
     {
         $filter     = $request->query('type', 'all');
         $collection = $request->query('collection');
-        $typeMap    = $this->bookmarkService->getTypeMap();
+        $typeMap    = $this->bookmarkService->getTypeMap() + ['question' => \App\Domains\QnA\Models\Question::class];
 
         $query = auth()->user()->bookmarks()->with('bookmarkable')->latest();
 
         if ($filter !== 'all' && isset($typeMap[$filter])) {
-            $query->where('bookmarkable_type', $typeMap[$filter]);
+            $query->whereIn('bookmarkable_type', Bookmark::typesFor($typeMap[$filter]));
         }
         if ($collection) {
             $query->where('collection_id', $collection);
@@ -45,7 +45,7 @@ class BookmarkController extends Controller
     public function toggle(Request $request)
     {
         $request->validate([
-            'type' => 'required|in:post,page',
+            'type' => 'required|in:post,page,recipe,event,poll',
             'id'   => 'required|integer',
         ]);
 

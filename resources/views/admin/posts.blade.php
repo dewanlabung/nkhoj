@@ -73,18 +73,31 @@
 </div>
 
 {{-- Search --}}
-<form method="GET" class="flex gap-2 mb-4">
+<form method="GET" class="flex gap-2 mb-4 items-center">
     @if(request('status'))<input type="hidden" name="status" value="{{ request('status') }}">@endif
     <input type="text" name="q" value="{{ request('q') }}" placeholder="Search posts..."
         class="text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500 w-64">
     <button class="px-4 py-2 bg-brand-500 text-white text-sm rounded-lg hover:bg-brand-600 font-medium">Search</button>
-    @if(request('q') || request('status'))
+    <label class="flex items-center gap-1.5 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 cursor-pointer">
+        <input type="checkbox" name="incomplete" value="1" onchange="this.form.submit()" {{ request('incomplete') ? 'checked' : '' }}>
+        ⚠️ Missing SEO/FAQ/Sources only
+    </label>
+    @if(request('q') || request('status') || request('incomplete'))
     <a href="/admin/posts" class="px-4 py-2 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-300 text-sm rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-50">Clear</a>
     @endif
 </form>
 
+<form method="POST" action="/admin/posts/ai-complete-all" class="mb-4" onsubmit="return confirm('Ask AI to fill in missing SEO/FAQ/Sources for up to 20 flagged posts, from each post\'s own content only? This uses your configured Gemini key.')">
+    @csrf
+    <button class="text-sm px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-medium">✨ Complete all flagged with AI (up to 20)</button>
+    <a href="/admin/ai-content" class="text-xs text-gray-400 hover:text-gray-600 ml-2">Needs a Gemini key in AI Content settings</a>
+</form>
+
 @if(session('success'))
 <div class="mb-4 bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm">{{ session('success') }}</div>
+@endif
+@if(session('error'))
+<div class="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">{{ session('error') }}</div>
 @endif
 
 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
@@ -98,6 +111,9 @@
                 <div class="flex-1">
                     <a href="/posts/{{ $post->slug }}" class="font-medium text-gray-900 dark:text-white hover:text-brand-600 block mb-0.5" target="_blank">{{ $post->title }}</a>
                     <p class="text-xs text-gray-400 mb-2">{{ $post->created_at->format('d M Y') }} · {{ $post->category?->name_en }}</p>
+                    @if($_missing = $post->missingContentFields())
+                    <p class="text-xs text-amber-600 mb-2">⚠️ Missing {{ implode(', ', $_missing) }}</p>
+                    @endif
                 </div>
             </label>
             <div class="flex flex-wrap items-center gap-2 pl-6">
@@ -111,6 +127,12 @@
                     <button class="text-xs px-2 py-1 bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-lg hover:bg-brand-100 font-medium">Set</button>
                 </form>
                 <a href="/posts/{{ $post->id }}/edit" class="text-xs font-medium text-blue-500 hover:text-blue-700 px-2 py-1 bg-blue-50 dark:bg-blue-900/20 rounded-lg">Edit</a>
+                @if($_missing)
+                <form method="POST" action="/admin/posts/{{ $post->id }}/ai-complete" onsubmit="return confirm('Ask AI to complete {{ implode(', ', $_missing) }} for this post, from its own content only?')">
+                    @csrf
+                    <button class="text-xs font-medium text-amber-600 hover:text-amber-800 px-2 py-1 bg-amber-50 dark:bg-amber-900/20 rounded-lg">✨ AI</button>
+                </form>
+                @endif
                 <form method="POST" action="/admin/posts/{{ $post->id }}" onsubmit="return confirm('Delete permanently?')">
                     @csrf @method('DELETE')
                     <button class="text-xs font-medium text-red-400 hover:text-red-600 px-2 py-1 bg-red-50 dark:bg-red-900/20 rounded-lg">Delete</button>
@@ -134,6 +156,7 @@
                 <th class="text-left px-5 py-3 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide hidden lg:table-cell">Format</th>
                 <th class="text-left px-5 py-3 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">Views</th>
                 <th class="text-left px-5 py-3 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">Status</th>
+                <th class="text-left px-5 py-3 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide hidden lg:table-cell">Audience</th>
                 <th class="px-5 py-3"></th>
             </tr>
         </thead>
@@ -149,6 +172,10 @@
                     <p class="text-xs text-gray-400 mt-0.5">{{ $post->created_at->format('d M Y') }} · {{ $post->category?->name_en }}</p>
                     @if($post->scheduled_at)
                     <p class="text-xs text-blue-500 mt-0.5">🕐 Scheduled: {{ $post->scheduled_at->format('d M Y H:i') }}</p>
+                    @endif
+                    @php $_missing = $post->missingContentFields(); @endphp
+                    @if($_missing)
+                    <p class="text-xs text-amber-600 mt-0.5" title="Missing: {{ implode(', ', $_missing) }}">⚠️ Missing {{ implode(', ', $_missing) }}</p>
                     @endif
                 </td>
                 <td class="px-5 py-3 text-gray-600 dark:text-gray-300">{{ $post->author?->name }}</td>
@@ -167,9 +194,26 @@
                         <button class="text-xs px-2 py-1.5 bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-lg hover:bg-brand-100 font-medium">Set</button>
                     </form>
                 </td>
+                <td class="px-5 py-3 hidden lg:table-cell">
+                    <form method="POST" action="/admin/privacy/post/{{ $post->id }}" class="flex items-center gap-1">
+                        @csrf @method('PATCH')
+                        <select name="visibility" class="text-xs border border-gray-200 dark:border-gray-600 rounded-lg px-2 py-1.5 bg-white dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="public"  {{ ($post->audience ?? 'public') === 'public'  ? 'selected' : '' }}>Public</option>
+                            <option value="friends" {{ ($post->audience ?? '') === 'friends' ? 'selected' : '' }}>Friends</option>
+                            <option value="only_me" {{ ($post->audience ?? '') === 'only_me' ? 'selected' : '' }}>Only me</option>
+                        </select>
+                        <button class="text-xs px-2 py-1.5 bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-lg hover:bg-brand-100 font-medium">Set</button>
+                    </form>
+                </td>
                 <td class="px-5 py-3">
                     <div class="flex items-center gap-2">
                         <a href="/posts/{{ $post->id }}/edit" class="text-xs text-blue-500 hover:text-blue-700 font-medium">Edit</a>
+                        @if($_missing)
+                        <form method="POST" action="/admin/posts/{{ $post->id }}/ai-complete" title="Fill in {{ implode(', ', $_missing) }} with AI, from this post's own content" onsubmit="return confirm('Ask AI to complete {{ implode(', ', $_missing) }} for this post, from its own content only?')">
+                            @csrf
+                            <button class="text-xs font-semibold text-amber-600 hover:text-amber-800 bg-amber-50 dark:bg-amber-900/20 px-1.5 py-0.5 rounded transition-colors">✨ AI</button>
+                        </form>
+                        @endif
                         <form method="POST" action="/admin/posts/{{ $post->id }}/toggle-pro" title="{{ $post->is_pro ? 'Remove Pro lock' : 'Mark as Pro-only' }}">
                             @csrf
                             <button class="text-xs font-semibold {{ $post->is_pro ? 'text-brand-600 bg-brand-50 dark:bg-brand-900/20' : 'text-gray-400 hover:text-brand-600' }} px-1.5 py-0.5 rounded transition-colors">
@@ -184,7 +228,7 @@
                 </td>
             </tr>
             @empty
-            <tr><td colspan="7" class="text-center py-12 text-gray-400 dark:text-gray-500">No posts found.</td></tr>
+            <tr><td colspan="8" class="text-center py-12 text-gray-400 dark:text-gray-500">No posts found.</td></tr>
             @endforelse
         </tbody>
     </table>

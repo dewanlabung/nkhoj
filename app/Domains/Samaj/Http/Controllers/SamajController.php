@@ -1,0 +1,731 @@
+<?php
+
+namespace App\Domains\Samaj\Http\Controllers;
+
+use App\Domains\Blog\Models\Category as Topic;
+use App\Domains\Samaj\Models\Samaj;
+use App\Domains\Samaj\Models\SamajAdmin;
+use App\Domains\Samaj\Models\SamajMember;
+use App\Domains\Samaj\Models\SamajPost;
+use App\Domains\Samaj\Models\SamajPostComment;
+use App\Domains\Samaj\Models\SamajPostLike;
+use App\Http\Controllers\Controller;
+use App\Jobs\CreateNotification;
+use App\Services\ContentViews;
+use App\Traits\SavesOptimizedThumbnail;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class SamajController extends Controller
+{
+    use SavesOptimizedThumbnail;
+
+    public function index(Request $request)
+    {
+        $tab = $request->query('tab', 'all');
+        $search = $request->query('q');
+        $viewer = auth()->user();
+
+        // members_count is a maintained counter column, not withCount() — see Samaj::members_count.
+        $query = Samaj::visibleTo($viewer)->with('topic');
+
+        if ($search) {
+            $query->where('name', 'like', "%{$search}%");
+        }
+
+        if ($request->filled('topic')) {
+            $query->where('category_id', (int) $request->query('topic'));
+        }
+
+        if ($tab === 'mine' && $viewer) {
+            $query->where(function ($q) use ($viewer) {
+                $q->whereHas('admins', fn ($a) => $a->where('user_id', $viewer->id))
+                  ->orWhereHas('members', fn ($m) => $m->where('user_id', $viewer->id)->where('status', 'approved'));
+            });
+        } elseif ($tab === 'invited' && $viewer) {
+            $query->whereHas('members', fn ($m) => $m->where('user_id', $viewer->id)->where('status', 'invited'));
+        } elseif ($tab === 'featured') {
+            $query->where('is_featured', true);
+        }
+
+        $samajs = $query->orderByDesc('members_count')->paginate(12)->withQueryString();
+
+        $topics = Topic::roots()->enabled()->orderBy('sort_order')->get();
+
+        return view('samaj.index', compact('samajs', 'tab', 'search', 'topics'));
+    }
+
+    public function create()
+    {
+        abort_if(auth()->user()?->is_read_only, 403);
+
+        $topics = Topic::roots()->enabled()->orderBy('sort_order')
+            ->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])
+            ->get()
+            ->filter(fn (Topic $t) => $t->canBePostedToBy(auth()->user()));
+
+        return view('samaj.create', compact('topics'));
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'name'                   => 'required|string|max:120',
+            'description'            => 'nullable|string|max:3000',
+            'mission'                => 'nullable|string|max:2000',
+            'goals'                  => 'nullable|string|max:2000',
+            'category_id'            => 'nullable|exists:categories,id',
+            'privacy'                => 'required|in:public,closed,secret',
+            'require_post_approval'  => 'nullable|boolean',
+            'module_qna'             => 'nullable|boolean',
+            'module_articles'        => 'nullable|boolean',
+            'module_timeline'        => 'nullable|boolean',
+            'module_proposals'       => 'nullable|boolean',
+            'module_events'          => 'nullable|boolean',
+            'cover'                  => 'nullable|image|max:4096',
+        ]);
+
+        if (!empty($data['category_id'])) {
+            $topic = Topic::find($data['category_id']);
+            if (!$topic || !$topic->is_active) {
+                throw ValidationException::withMessages(['category_id' => 'Pick a topic that is open to new posts.']);
+            }
+            if (!$topic->canBePostedToBy(auth()->user())) {
+                throw ValidationException::withMessages(['category_id' => 'Only ' . lcfirst($topic->whoCanPostLabel()) . ' can create a Samaj in ' . $topic->name_en . '.']);
+            }
+        }
+
+        $slug = Str::slug($data['name']);
+        $base = $slug ?: 'samaj';
+        $i = 1;
+        while (Samaj::where('slug', $slug)->exists()) { $slug = "{$base}-{$i}"; $i++; }
+
+        $coverUrl = null;
+        if ($request->hasFile('cover')) {
+            $coverUrl = $this->saveOptimizedThumbnail($request->file('cover'), 'samaj');
+        }
+
+        $requirePostApproval = $request->boolean('require_post_approval');
+        $moduleFlags = [
+            'module_qna'        => $request->boolean('module_qna', true),
+            'module_articles'   => $request->boolean('module_articles', true),
+            'module_timeline'   => $request->boolean('module_timeline', true),
+            'module_proposals'  => $request->boolean('module_proposals', true),
+            'module_events'     => $request->boolean('module_events', false),
+        ];
+
+        $samaj = DB::transaction(function () use ($data, $slug, $coverUrl, $requirePostApproval, $moduleFlags) {
+            $samaj = Samaj::create([
+                'uuid'                   => Str::uuid(),
+                'name'                   => $data['name'],
+                'slug'                   => $slug,
+                'description'            => $data['description'] ?? null,
+                'mission'                => $data['mission'] ?? null,
+                'goals'                  => $data['goals'] ?? null,
+                'category_id'            => $data['category_id'] ?? null,
+                'created_by_id'          => auth()->id(),
+                'privacy'                => $data['privacy'],
+                'require_post_approval'  => $requirePostApproval,
+                'cover_url'              => $coverUrl,
+                'members_count'          => 1,
+                ...$moduleFlags,
+            ]);
+
+            SamajAdmin::create(['samaj_id' => $samaj->id, 'user_id' => auth()->id(), 'role' => 'admin']);
+            SamajMember::create(['samaj_id' => $samaj->id, 'user_id' => auth()->id(), 'status' => 'approved']);
+
+            return $samaj;
+        });
+
+        return redirect("/samaj/{$samaj->slug}")->with('success', 'Samaj created!');
+    }
+
+    public function show(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->with(['topic', 'admins.user'])->firstOrFail();
+        $viewer = auth()->user();
+
+        abort_unless($samaj->isVisibleTo($viewer), 403, 'This Samaj is private.');
+
+        if (ContentViews::record('samaj', $samaj->id, $request)) {
+            $samaj->increment('view_count');
+        }
+
+        $membershipStatus = $samaj->membershipStatusFor($viewer);
+        $isAdminOrMod = $samaj->isAdminOrMod($viewer);
+        $canPost = $samaj->canPost($viewer);
+
+        // "Most relevant" ranks by engagement (likes+comments) like the FB Groups sort control;
+        // "newest" is the plain chronological feed. Default matches the pre-redesign behaviour.
+        $sort = $request->query('sort') === 'relevant' ? 'relevant' : 'newest';
+
+        $posts = SamajPost::where('samaj_id', $samaj->id)
+            ->where('status', 'published')
+            ->where('is_spam_hidden', false)
+            ->with(['author', 'comments.user'])
+            ->withCount('comments')
+            ->when($sort === 'relevant', fn ($q) => $q->orderByRaw('(likes_count + comments_count) DESC')->latest())
+            ->when($sort === 'newest', fn ($q) => $q->latest())
+            ->paginate(15)
+            ->withQueryString();
+
+        $pendingMembers = $isAdminOrMod
+            ? SamajMember::where('samaj_id', $samaj->id)->where('status', 'pending')->with('user')->latest()->get()
+            : collect();
+
+        // A dedicated queue (FB's "View pending posts"), separate from the main wall so admins
+        // aren't hunting for "Awaiting approval" badges mixed into the regular feed. A non-admin
+        // author still sees their own pending post here (same as before the redesign), just not
+        // mixed into everyone else's wall.
+        $pendingPosts = SamajPost::where('samaj_id', $samaj->id)->where('status', 'pending')
+            ->when(!$isAdminOrMod, fn ($q) => $viewer ? $q->where('user_id', $viewer->id) : $q->whereRaw('1=0'))
+            ->with('author')->latest()->get();
+
+        $memberRow = $samaj->memberRowFor($viewer);
+        $isPinned = (bool) $memberRow?->pinned_at;
+        $notificationLevel = $memberRow?->notification_level ?? 'all';
+
+        $memberAvatars = $samaj->approvedUsers()->limit(6)->get(['users.id', 'users.name', 'users.avatar_url']);
+
+        $timelineEntries = $samaj->module_timeline
+            ? ($isAdminOrMod
+                ? $samaj->timelineEntries()->with(['author', 'approvedBy'])->orderByDesc('occurred_on')->get()
+                : $samaj->timelineEntries()->visible()->with('author')->orderByDesc('occurred_on')->get())
+            : collect();
+
+        $proposals = $samaj->module_proposals
+            ? $samaj->proposals()->with('author')->latest()->get()
+            : collect();
+
+        // Q&A and Articles reuse the site-wide Questions/Posts tables, scoped by samaj_id,
+        // rather than separate Samaj-only tables (see .claude/new-module-playbook.md decision).
+        $samajQuestions = $samaj->module_qna
+            ? \App\Domains\QnA\Models\Question::where('samaj_id', $samaj->id)->where('status', '!=', 'pending')
+                ->with('user')->withCount('answers')->latest()->limit(5)->get()
+            : collect();
+
+        $samajArticles = $samaj->module_articles
+            ? \App\Domains\Blog\Models\Post::where('samaj_id', $samaj->id)->published()
+                ->with('author')->latest('published_at')->limit(5)->get()
+            : collect();
+
+        return view('samaj.show', compact(
+            'samaj', 'posts', 'membershipStatus', 'isAdminOrMod', 'canPost', 'pendingMembers', 'pendingPosts',
+            'timelineEntries', 'proposals', 'samajQuestions', 'samajArticles',
+            'sort', 'isPinned', 'notificationLevel', 'memberAvatars'
+        ));
+    }
+
+    public function join(string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+
+        $existing = SamajMember::where('samaj_id', $samaj->id)->where('user_id', $user->id)->first();
+
+        // A standing invite is accepted by joining, not re-requested.
+        if ($existing && $existing->status === 'invited') {
+            return $this->acceptInvite($slug);
+        }
+
+        abort_if($existing !== null, 422);
+
+        $status = $samaj->privacy === 'public' ? 'approved' : 'pending';
+
+        SamajMember::create(['samaj_id' => $samaj->id, 'user_id' => $user->id, 'status' => $status]);
+
+        if ($status === 'approved') {
+            $samaj->increment('members_count');
+            return back()->with('success', 'You joined ' . $samaj->name . '.');
+        }
+
+        foreach ($samaj->admins as $admin) {
+            CreateNotification::dispatch($admin->user_id, 'samaj_join_request', [
+                'title'   => 'New join request',
+                'message' => $user->name . ' wants to join ' . $samaj->name,
+                'url'     => "/samaj/{$samaj->slug}",
+            ]);
+        }
+
+        return back()->with('success', 'Your request to join has been sent for approval.');
+    }
+
+    public function leave(string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+
+        abort_if($samaj->isOwner($user), 422, "As the Samaj's creator you can't leave — transfer it or ask an admin to delete it instead.");
+
+        DB::transaction(function () use ($samaj, $user) {
+            $member = SamajMember::where('samaj_id', $samaj->id)->where('user_id', $user->id)->first();
+            if ($member) {
+                if ($member->status === 'approved') {
+                    $samaj->decrement('members_count');
+                }
+                $member->delete();
+            }
+            SamajAdmin::where('samaj_id', $samaj->id)->where('user_id', $user->id)->delete();
+        });
+
+        return redirect('/samaj')->with('success', 'You left ' . $samaj->name . '.');
+    }
+
+    public function approveMember(string $slug, int $userId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isAdminOrMod(auth()->user()), 403);
+
+        $member = SamajMember::where('samaj_id', $samaj->id)->where('user_id', $userId)->where('status', 'pending')->firstOrFail();
+        $member->update(['status' => 'approved']);
+        $samaj->increment('members_count');
+
+        CreateNotification::dispatch($userId, 'samaj_join_approved', [
+            'title'   => 'Request approved',
+            'message' => 'You\'re now a member of ' . $samaj->name . '.',
+            'url'     => "/samaj/{$samaj->slug}",
+        ]);
+
+        return back()->with('success', 'Member approved.');
+    }
+
+    public function rejectMember(string $slug, int $userId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isAdminOrMod(auth()->user()), 403);
+
+        SamajMember::where('samaj_id', $samaj->id)->where('user_id', $userId)->where('status', 'pending')->delete();
+
+        return back()->with('success', 'Request rejected.');
+    }
+
+    public function invite(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isAdminOrMod(auth()->user()), 403);
+
+        $data = $request->validate(['username' => 'required|string|exists:users,username']);
+
+        $target = \App\Models\UserEngagement\User::where('username', $data['username'])->firstOrFail();
+
+        abort_if(
+            SamajMember::where('samaj_id', $samaj->id)->where('user_id', $target->id)->exists(),
+            422,
+            'That person already has a membership status with this Samaj.'
+        );
+
+        SamajMember::create([
+            'samaj_id'      => $samaj->id,
+            'user_id'       => $target->id,
+            'invited_by_id' => auth()->id(),
+            'status'        => 'invited',
+        ]);
+
+        CreateNotification::dispatch($target->id, 'samaj_invite', [
+            'title'   => 'You\'re invited to join ' . $samaj->name,
+            'message' => auth()->user()->name . ' invited you to join ' . $samaj->name . '.',
+            'url'     => "/samaj/{$samaj->slug}",
+        ]);
+
+        return back()->with('success', 'Invited ' . $target->name . '.');
+    }
+
+    public function acceptInvite(string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+
+        $invite = SamajMember::where('samaj_id', $samaj->id)->where('user_id', $user->id)->where('status', 'invited')->firstOrFail();
+        $invite->update(['status' => 'approved']);
+        $samaj->increment('members_count');
+
+        return back()->with('success', 'You joined ' . $samaj->name . '.');
+    }
+
+    public function declineInvite(string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+
+        SamajMember::where('samaj_id', $samaj->id)->where('user_id', $user->id)->where('status', 'invited')->delete();
+
+        return back()->with('success', 'Invite declined.');
+    }
+
+    public function storePost(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to post.');
+
+        $data = $request->validate(['body' => 'required|string|max:5000']);
+
+        $status = $samaj->require_post_approval && !$samaj->isAdminOrMod($user) ? 'pending' : 'published';
+
+        $post = SamajPost::create([
+            'uuid'     => Str::uuid(),
+            'samaj_id' => $samaj->id,
+            'user_id'  => $user->id,
+            'body'     => $data['body'],
+            'status'   => $status,
+        ]);
+
+        if ($status === 'published') {
+            $samaj->increment('posts_count');
+        } else {
+            foreach ($samaj->admins as $admin) {
+                CreateNotification::dispatch($admin->user_id, 'samaj_post_pending', [
+                    'title'   => 'Post awaiting approval',
+                    'message' => $user->name . ' posted in ' . $samaj->name,
+                    'url'     => "/samaj/{$samaj->slug}",
+                ]);
+            }
+        }
+
+        return back()->with('success', $status === 'published' ? 'Posted!' : 'Your post is awaiting approval.');
+    }
+
+    public function approvePost(string $slug, int $postId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isAdminOrMod(auth()->user()), 403);
+
+        $post = SamajPost::where('samaj_id', $samaj->id)->where('id', $postId)->where('status', 'pending')->firstOrFail();
+        $post->update(['status' => 'published']);
+        $samaj->increment('posts_count');
+
+        return back()->with('success', 'Post approved.');
+    }
+
+    public function rejectPost(string $slug, int $postId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isAdminOrMod(auth()->user()), 403);
+
+        SamajPost::where('samaj_id', $samaj->id)->where('id', $postId)->where('status', 'pending')
+            ->update(['status' => 'rejected']);
+
+        return back()->with('success', 'Post rejected.');
+    }
+
+    public function destroyPost(string $slug, int $postId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $post = SamajPost::where('samaj_id', $samaj->id)->where('id', $postId)->firstOrFail();
+
+        abort_unless($post->user_id === auth()->id() || $samaj->isAdminOrMod(auth()->user()), 403);
+
+        if ($post->status === 'published') {
+            $samaj->decrement('posts_count');
+        }
+        $post->delete();
+
+        return back()->with('success', 'Post deleted.');
+    }
+
+    public function toggleLike(int $postId)
+    {
+        $post = SamajPost::findOrFail($postId);
+        $user = auth()->user();
+
+        $like = SamajPostLike::where('samaj_post_id', $post->id)->where('user_id', $user->id)->first();
+
+        if ($like) {
+            $like->delete();
+            $post->decrement('likes_count');
+            $liked = false;
+        } else {
+            SamajPostLike::create(['samaj_post_id' => $post->id, 'user_id' => $user->id]);
+            $post->increment('likes_count');
+            $liked = true;
+        }
+
+        return response()->json(['liked' => $liked, 'likes_count' => $post->fresh()->likes_count]);
+    }
+
+    public function storeComment(Request $request, int $postId)
+    {
+        $post = SamajPost::with('samaj')->findOrFail($postId);
+        abort_unless($post->samaj->canPost(auth()->user()), 403);
+
+        $data = $request->validate(['body' => 'required|string|max:2000']);
+
+        SamajPostComment::create(['samaj_post_id' => $post->id, 'user_id' => auth()->id(), 'body' => $data['body']]);
+        $post->increment('comments_count');
+
+        if ($post->user_id !== auth()->id()) {
+            CreateNotification::dispatch($post->user_id, 'samaj_post_comment', [
+                'title'   => 'New comment',
+                'message' => auth()->user()->name . ' commented on your post in ' . $post->samaj->name,
+                'url'     => "/samaj/{$post->samaj->slug}",
+            ]);
+        }
+
+        return back()->with('success', 'Comment added.');
+    }
+
+    public function settings(string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->with(['admins.user', 'topic'])->firstOrFail();
+        abort_unless($samaj->isAdminOrMod(auth()->user()), 403);
+
+        $topics = Topic::roots()->enabled()->orderBy('sort_order')->get();
+
+        return view('samaj.settings', compact('samaj', 'topics'));
+    }
+
+    public function updateSettings(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $role = $samaj->adminRoleFor(auth()->user());
+        abort_unless(in_array($role, ['admin', 'moderator'], true), 403);
+
+        $data = $request->validate([
+            'name'                  => 'required|string|max:120',
+            'description'           => 'nullable|string|max:3000',
+            'rules'                 => 'nullable|string|max:3000',
+            'mission'               => 'nullable|string|max:2000',
+            'goals'                 => 'nullable|string|max:2000',
+            'category_id'           => 'nullable|exists:categories,id',
+            'privacy'               => 'required|in:public,closed,secret',
+            'require_post_approval' => 'nullable|boolean',
+            'module_qna'            => 'nullable|boolean',
+            'module_articles'       => 'nullable|boolean',
+            'module_timeline'       => 'nullable|boolean',
+            'module_proposals'      => 'nullable|boolean',
+            'module_events'         => 'nullable|boolean',
+            'cover'                 => 'nullable|image|max:4096',
+        ]);
+
+        $coverUrl = $samaj->cover_url;
+        if ($request->hasFile('cover')) {
+            $coverUrl = $this->saveOptimizedThumbnail($request->file('cover'), 'samaj');
+        }
+
+        $samaj->update([
+            'name'                  => $data['name'],
+            'description'           => $data['description'] ?? null,
+            'rules'                 => $data['rules'] ?? null,
+            'mission'               => $data['mission'] ?? null,
+            'goals'                 => $data['goals'] ?? null,
+            'category_id'           => $data['category_id'] ?? null,
+            'privacy'               => $data['privacy'],
+            'require_post_approval' => $request->boolean('require_post_approval'),
+            'module_qna'            => $request->boolean('module_qna'),
+            'module_articles'       => $request->boolean('module_articles'),
+            'module_timeline'       => $request->boolean('module_timeline'),
+            'module_proposals'      => $request->boolean('module_proposals'),
+            'module_events'         => $request->boolean('module_events'),
+            'cover_url'             => $coverUrl,
+        ]);
+
+        return back()->with('success', 'Samaj settings updated.');
+    }
+
+    public function setAdminRole(Request $request, string $slug, int $userId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->adminRoleFor(auth()->user()) === 'admin', 403);
+
+        $data = $request->validate(['role' => 'required|in:admin,moderator,editor']);
+
+        abort_unless(
+            SamajMember::where('samaj_id', $samaj->id)->where('user_id', $userId)->where('status', 'approved')->exists(),
+            422
+        );
+
+        SamajAdmin::updateOrCreate(
+            ['samaj_id' => $samaj->id, 'user_id' => $userId],
+            ['role' => $data['role']]
+        );
+
+        return back()->with('success', 'Role updated.');
+    }
+
+    public function removeAdmin(string $slug, int $userId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->adminRoleFor(auth()->user()) === 'admin', 403);
+        abort_if($userId === auth()->id(), 422, "Leave the Samaj to step down, don't remove yourself here.");
+        abort_if($userId === $samaj->created_by_id, 422, "The Samaj's creator can't be removed as admin.");
+
+        SamajAdmin::where('samaj_id', $samaj->id)->where('user_id', $userId)->delete();
+
+        return back()->with('success', 'Removed as admin.');
+    }
+
+    public function storeTimelineEntry(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->isAdminOrMod($user), 403);
+        abort_unless($samaj->module_timeline, 404);
+
+        $data = $request->validate([
+            'type'        => 'required|in:milestone,meeting,event,announcement',
+            'title'       => 'required|string|max:160',
+            'body'        => 'nullable|string|max:5000',
+            'occurred_on' => 'required|date',
+        ]);
+
+        // A lone admin's own entry would otherwise be permanently stuck awaiting a second
+        // approver that doesn't exist yet — see the class docblock on SamajTimelineEntry.
+        $autoApprove = $samaj->adminCount() <= 1;
+
+        $samaj->timelineEntries()->create([
+            'created_by_id' => $user->id,
+            'type'          => $data['type'],
+            'title'         => $data['title'],
+            'body'          => $data['body'] ?? null,
+            'occurred_on'   => $data['occurred_on'],
+            'status'        => $autoApprove ? 'approved' : 'pending',
+            'approved_by_id'=> $autoApprove ? $user->id : null,
+            'approved_at'   => $autoApprove ? now() : null,
+        ]);
+
+        return back()->with('success', $autoApprove ? 'Added to the timeline.' : 'Added — awaiting another admin\'s approval.');
+    }
+
+    public function approveTimelineEntry(string $slug, int $entryId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->isAdminOrMod($user), 403);
+
+        $entry = $samaj->timelineEntries()->where('id', $entryId)->where('status', 'pending')->firstOrFail();
+        abort_if($entry->created_by_id === $user->id, 422, 'A different admin has to approve this entry.');
+
+        $entry->update(['status' => 'approved', 'approved_by_id' => $user->id, 'approved_at' => now()]);
+
+        return back()->with('success', 'Timeline entry approved.');
+    }
+
+    public function rejectTimelineEntry(string $slug, int $entryId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->isAdminOrMod($user), 403);
+
+        $entry = $samaj->timelineEntries()->where('id', $entryId)->where('status', 'pending')->firstOrFail();
+        abort_if($entry->created_by_id === $user->id, 422, 'A different admin has to review this entry.');
+
+        $entry->update(['status' => 'rejected', 'approved_by_id' => $user->id, 'approved_at' => now()]);
+
+        return back()->with('success', 'Timeline entry rejected.');
+    }
+
+    public function storeProposal(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to propose something.');
+        abort_unless($samaj->module_proposals, 404);
+
+        $data = $request->validate([
+            'title'           => 'required|string|max:160',
+            'body'            => 'required|string|max:5000',
+            'voting_deadline' => 'required|date|after:now',
+        ]);
+
+        $samaj->proposals()->create([
+            'created_by_id'   => $user->id,
+            'title'           => $data['title'],
+            'body'            => $data['body'],
+            'voting_deadline' => $data['voting_deadline'],
+            'status'          => 'open',
+        ]);
+
+        return back()->with('success', 'Proposal opened for voting.');
+    }
+
+    public function voteProposal(Request $request, string $slug, int $proposalId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403, 'Only approved members can vote.');
+
+        $proposal = $samaj->proposals()->where('id', $proposalId)->where('status', 'open')->firstOrFail();
+        abort_if($proposal->isPastDeadline(), 422, 'Voting has closed on this proposal.');
+
+        $data = $request->validate(['choice' => 'required|in:yes,no,abstain']);
+
+        \App\Domains\Samaj\Models\SamajVote::updateOrCreate(
+            ['samaj_proposal_id' => $proposal->id, 'user_id' => $user->id],
+            ['choice' => $data['choice']]
+        );
+
+        \App\Domains\Samaj\Services\ProposalVoting::retally($proposal);
+
+        return back()->with('success', 'Vote recorded.');
+    }
+
+    public function closeProposal(string $slug, int $proposalId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isAdminOrMod(auth()->user()), 403);
+
+        $proposal = $samaj->proposals()->where('id', $proposalId)->where('status', 'open')->firstOrFail();
+        \App\Domains\Samaj\Services\ProposalVoting::decide($proposal);
+
+        return back()->with('success', 'Proposal closed: ' . $proposal->fresh()->status . '.');
+    }
+
+    /** Pin/unpin this Samaj on the current member's own list — a personal bookmark, not a moderation action. */
+    public function togglePin(string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to pin it.');
+
+        $member = $samaj->memberRowFor($user);
+        $member->update(['pinned_at' => $member->pinned_at ? null : now()]);
+
+        return back()->with('success', $member->pinned_at ? 'Pinned ' . $samaj->name . '.' : 'Unpinned ' . $samaj->name . '.');
+    }
+
+    public function setNotificationLevel(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to manage its notifications.');
+
+        $data = $request->validate(['level' => 'required|in:all,highlights,off']);
+
+        $samaj->memberRowFor($user)->update(['notification_level' => $data['level']]);
+
+        return back()->with('success', 'Notification setting updated.');
+    }
+
+    /**
+     * On-demand AI check of a wall post for unverified visa/immigration claims — run when a
+     * reader clicks "Check with AI", not automatically on every post. Keeps the AI gateway call
+     * (network latency, external dependency) off the post-creation write path, the same way
+     * AIController's endpoints are triggered interactively rather than fired on every save; see
+     * App\Services\AI\FactCheckAgent and the samaj_fact_check prompt for what it actually checks.
+     */
+    public function factCheckPost(string $slug, int $postId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isVisibleTo(auth()->user()), 403);
+
+        $post = SamajPost::where('samaj_id', $samaj->id)->where('id', $postId)->firstOrFail();
+
+        try {
+            $result = app(\App\Services\AI\OrchestratorAgent::class)->handle('fact_check', [
+                'content' => $post->body,
+                'context' => 'samaj_post',
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'verdict' => 'caution',
+                'summary' => 'Could not reach the AI checker right now — try again shortly.',
+                'flags'   => [],
+            ], 200);
+        }
+
+        return response()->json($result);
+    }
+}

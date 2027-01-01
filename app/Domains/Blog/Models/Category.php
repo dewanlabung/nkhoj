@@ -114,6 +114,11 @@ class Category extends Model
         return $this->hasMany(Poll::class);
     }
 
+    public function samajs()
+    {
+        return $this->hasMany(\App\Domains\Samaj\Models\Samaj::class);
+    }
+
     public function parent()
     {
         return $this->belongsTo(Category::class, 'parent_id');
@@ -187,7 +192,7 @@ class Category extends Model
 
         return match ($this->who_can_post) {
             'staff'   => false,
-            'authors' => $user->role === 'reporter',
+            'authors' => $user->role === 'author',
             'pro'     => method_exists($user, 'hasPro') && $user->hasPro(),
             default   => true,
         };

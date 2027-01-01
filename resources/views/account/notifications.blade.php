@@ -8,6 +8,8 @@
 
     @if(session('success'))<div class="mb-4 px-4 py-3 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 rounded-xl text-sm">{{ session('success') }}</div>@endif
 
+    @include('partials.push-settings')
+
     <form method="POST" action="/account/newsletter" class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 dark:border-gray-700 p-4">
         @csrf
         <label class="flex items-center gap-2 text-sm font-medium text-gray-800 dark:text-gray-200">
@@ -23,7 +25,7 @@
             <span>Event</span>
             <span class="w-16 text-center">In-App</span>
             <span class="w-16 text-center">Email</span>
-            <span class="w-16 text-center">Push</span>
+            <span class="w-16 text-center">App push</span>
         </div>
 
         <div class="divide-y divide-gray-50 dark:divide-gray-700/50">

@@ -64,30 +64,8 @@
     </div>
 </div>
 
-@elseif($type === 'voting_poll' && !empty($data['voting_poll']))
-@php $poll = $data['voting_poll']; $total = $poll->options->sum('votes_count'); @endphp
-<div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
-    <h3 class="font-bold text-gray-900 dark:text-white mb-1 text-sm">📊 {{ $title }}</h3>
-    <p class="text-xs text-gray-500 dark:text-gray-400 mb-3 font-nepali">{{ $poll->question }}</p>
-    <div class="space-y-2">
-        @foreach($poll->options as $opt)
-        @php $pct = $total > 0 ? round($opt->votes_count / $total * 100) : 0; @endphp
-        <form method="POST" action="/polls/{{ $poll->id }}/vote">
-            @csrf
-            <button name="option_id" value="{{ $opt->id }}" class="w-full text-left group">
-                <div class="flex justify-between text-xs text-gray-700 dark:text-gray-300 mb-0.5">
-                    <span class="font-nepali">{{ $opt->text }}</span>
-                    <span class="font-bold text-brand-500">{{ $pct }}%</span>
-                </div>
-                <div class="h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                    <div class="h-full bg-brand-500 group-hover:bg-brand-600 rounded-full transition-all" style="width: {{ $pct }}%"></div>
-                </div>
-            </button>
-        </form>
-        @endforeach
-    </div>
-    <p class="text-xs text-gray-400 mt-2 text-right">{{ number_format($total) }} votes</p>
-</div>
+@elseif($type === 'voting_poll' && ($_widgetPoll = $widget->poll($data)))
+@include('partials.poll-card', ['poll' => $_widgetPoll, 'heading' => $title])
 
 @elseif($type === 'follow_us')
 @php $settings = $data['settings'] ?? []; @endphp
@@ -119,17 +97,34 @@
 </div>
 
 @elseif($type === 'newsletter')
-<div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
-    <h3 class="font-bold text-gray-900 dark:text-white mb-1 text-sm">📧 {{ $title }}</h3>
-    <p class="text-xs text-gray-400 dark:text-gray-500 mb-3 font-nepali">नयाँ समाचार सिधै इमेलमा पाउनुहोस्।</p>
+@php
+$nlCfg = $widget->config ?? [];
+$nlThemes = \App\Models\Core\Widget::newsletterThemes();
+$nlTheme = $nlThemes[$nlCfg['theme'] ?? 'gradient'] ?? $nlThemes['gradient'];
+$nlDescription = $nlCfg['description'] ?? 'नयाँ समाचार सिधै इमेलमा पाउनुहोस्।';
+$nlPlaceholder = $nlCfg['placeholder'] ?? 'Your email...';
+$nlButtonLabel = $nlCfg['button_label'] ?? 'Subscribe';
+$nlPrivacyNote = $nlCfg['privacy_note'] ?? '';
+@endphp
+<div class="rounded-2xl p-5 shadow-sm {{ $nlTheme['box'] }}">
+    <h3 class="font-bold mb-1 text-sm">{{ $title }}</h3>
+    @if($nlDescription)
+    <p class="text-xs mb-3 font-nepali {{ $nlTheme['desc'] }}">{{ $nlDescription }}</p>
+    @endif
     <form method="POST" action="/newsletter/subscribe" class="space-y-2">
         @csrf
-        <input type="email" name="email" placeholder="your@email.com" required
-            class="w-full text-sm bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 dark:text-white rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all">
-        <button class="w-full py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold rounded-lg transition-colors">
-            Subscribe
+        <input type="email" name="email" placeholder="{{ $nlPlaceholder }}" required maxlength="150" value="{{ old('email') }}"
+            class="w-full text-sm rounded-lg px-3 py-2.5 focus:outline-none transition-all {{ $nlTheme['input'] }}">
+        <button class="w-full py-2.5 text-sm font-bold rounded-lg transition-colors {{ $nlTheme['button'] }}">
+            {{ $nlButtonLabel }}
         </button>
+        @error('email')
+        <p class="text-red-300 text-xs">{{ $message }}</p>
+        @enderror
     </form>
+    @if($nlPrivacyNote)
+    <p class="text-xs mt-3 {{ $nlTheme['note'] }}">{{ $nlPrivacyNote }}</p>
+    @endif
 </div>
 
 @elseif($type === 'about_us')
@@ -160,6 +155,7 @@ $cats = $widget->resolveCategoryGridTiles();
            class="flex flex-col items-center gap-1.5 p-2.5 rounded-xl transition-colors cursor-pointer {{ $cat['bg'] }}">
             <span class="text-2xl leading-none">{{ $cat['icon'] }}</span>
             <span class="text-[10px] font-semibold leading-tight text-center {{ $cat['text'] }}">{{ $cat['label'] }}</span>
+            @include('partials.topic-movement', ['move' => $cat['move'] ?? null])
         </a>
         @endforeach
     </div>

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'My Wallet — नखोज')
 @section('content')
-<div class="max-w-2xl mx-auto space-y-6">
+<div class="space-y-6">
 
     {{-- Balance card --}}
     <div class="bg-gradient-to-br from-brand-500 to-brand-700 rounded-2xl p-6 text-white shadow-lg">
@@ -13,10 +13,36 @@
         <p class="text-xs opacity-70 mt-2">Use coins to send virtual gifts to creators you love</p>
     </div>
 
+    @if($inviteUrl)
+    <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5" x-data="{ copied: false,
+        async share() {
+            const url = @js($inviteUrl);
+            if (navigator.share) { try { await navigator.share({ url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+            try { await navigator.clipboard.writeText(url); this.copied = true; } catch (e) { window.prompt('Copy your invite link', url); }
+        } }">
+        <h2 class="text-base font-bold text-gray-900 dark:text-white mb-1">Invite friends</h2>
+        <p class="text-sm text-gray-500 mb-3">You get <strong>{{ $rules['referral']['coins'] }}</strong> coins and your friend gets <strong>{{ $rules['welcome']['coins'] }}</strong>, once they are a day old on the site and have posted, commented, asked or answered something.</p>
+        <div class="flex flex-wrap gap-2">
+            <input readonly value="{{ $inviteUrl }}" aria-label="Your invite link" onfocus="this.select()" class="flex-1 min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent dark:bg-gray-800 text-gray-900 dark:text-white px-3 py-2 text-sm">
+            <button type="button" @click="share()" class="px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-semibold"><span x-text="copied ? 'Copied' : 'Share'">Share</span></button>
+        </div>
+        @if($invites->isNotEmpty())
+        <ul class="mt-3 border-t border-gray-100 dark:border-gray-700 pt-2">
+            @foreach($invites as $invite)
+            <li class="flex justify-between gap-2 py-1 text-sm text-gray-600 dark:text-gray-300">
+                <span class="truncate">{{ $invite->name }}</span>
+                <span class="whitespace-nowrap text-xs font-semibold">{{ ['pending' => 'Waiting for activity', 'review' => 'Being checked', 'rewarded' => '+' . $invite->coins_paid . ' coins', 'rejected' => 'Not counted', 'revoked' => 'Removed'][$invite->status] ?? $invite->status }}</span>
+            </li>
+            @endforeach
+        </ul>
+        @endif
+    </div>
+    @endif
+
     {{-- Earning --}}
     <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5">
         <h2 class="text-base font-bold text-gray-900 dark:text-white mb-3">How to earn coins</h2>
-        @foreach(config('coins') as $rule)
+        @foreach(collect($rules)->where('coins', '>', 0) as $rule)
         <div class="flex justify-between gap-3 py-1.5 text-sm text-gray-700 dark:text-gray-300">
             <span>{{ $rule['label'] }}</span>
             <span class="whitespace-nowrap"><strong class="text-brand-500">+{{ $rule['coins'] }}</strong> · up to {{ $rule['daily'] }} a day</span>
@@ -27,7 +53,7 @@
         <div class="mt-3 border-t border-gray-100 dark:border-gray-700 pt-3">
             @foreach($earnings as $e)
             <div class="flex justify-between text-xs text-gray-500 py-0.5">
-                <span>{{ config("coins.{$e->reason}.label", $e->reason) }} · {{ \Carbon\Carbon::parse($e->created_at)->diffForHumans() }}</span>
+                <span>{{ $rules[$e->reason]['label'] ?? $e->reason }} · {{ \Carbon\Carbon::parse($e->created_at)->diffForHumans() }}</span>
                 <span class="font-bold">+{{ $e->coins }}</span>
             </div>
             @endforeach

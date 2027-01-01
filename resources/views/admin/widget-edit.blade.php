@@ -92,6 +92,7 @@
         @php
             $listLimit = old('config.limit', $widget->config['limit'] ?? \App\Models\Core\Widget::LIST_WIDGET_DEFAULTS[$widget->type] ?? 5);
         @endphp
+            @include('admin.partials._poll_widget_fields', ['pollConfig' => $widget->config ?? []])
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5"
              x-show="['popular_posts','popular_tags','recommended_posts','comment_highlights','related_searches'].includes(type)" x-cloak>
             <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-4">Items to show</h3>
@@ -110,6 +111,7 @@
             $cgTileSource = old('config.tile_source', $widget->config['tile_source'] ?? 'manual');
             $cgSortMode = old('config.sort_mode', $widget->config['sort_mode'] ?? 'manual');
             $cgLimit = old('config.limit', $widget->config['limit'] ?? 9);
+            $cgDiscover = old('config.discover', $widget->config['discover'] ?? 0);
         @endphp
         @include('admin.partials._category_grid_editor')
 
@@ -126,6 +128,16 @@
             $spLinks = old('config.social_links', $widget->config['social_links'] ?? []);
         @endphp
         @include('admin.partials._social_proof_editor')
+
+        @php
+            $nlThemes = \App\Models\Core\Widget::newsletterThemes();
+            $nlDescription = old('config.description', $widget->config['description'] ?? null);
+            $nlPlaceholder = old('config.placeholder', $widget->config['placeholder'] ?? null);
+            $nlButtonLabel = old('config.button_label', $widget->config['button_label'] ?? null);
+            $nlPrivacyNote = old('config.privacy_note', $widget->config['privacy_note'] ?? null);
+            $nlThemeKey = old('config.theme', $widget->config['theme'] ?? 'gradient');
+        @endphp
+        @include('admin.partials._newsletter_editor')
 
         <div class="flex justify-end">
             <button class="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg transition-colors">

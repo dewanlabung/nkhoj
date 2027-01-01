@@ -184,6 +184,91 @@ class SettingsController extends BaseAdminController
         return back()->with('success', 'Saved.');
     }
 
+    // ── Notifications Settings ─────────────────────────────────
+
+    public function notificationsSettings()
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        return view('admin.notifications-settings', [
+            'types'    => \App\Domains\Notification\Models\NotificationPreference::types(),
+            'channels' => $s['notifications'] ?? [],
+        ]);
+    }
+
+    public function updateNotificationsChannels(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        $s['notifications']['email_enabled'] = $request->boolean('email_enabled');
+        $s['notifications']['push_enabled']  = $request->boolean('push_enabled');
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
+    public function updateNotificationsDefaults(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        foreach (array_keys(\App\Domains\Notification\Models\NotificationPreference::types()) as $type) {
+            $s['notifications']['defaults'][$type] = [
+                'in_app' => $request->boolean("in_app_{$type}"),
+                'email'  => $request->boolean("email_{$type}"),
+                'push'   => $request->boolean("push_{$type}"),
+            ];
+        }
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
+    // ── Accounts Settings ──────────────────────────────────────
+
+    public function accountsSettings()
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        return view('admin.accounts-settings', ['accounts' => $s['accounts'] ?? []]);
+    }
+
+    public function updateAccountsSettings(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        $s['accounts']['show_website']             = $request->boolean('show_website');
+        $s['accounts']['show_bio']                  = $request->boolean('show_bio');
+        $s['accounts']['show_relationship_status']  = $request->boolean('show_relationship_status');
+        $s['accounts']['show_work_info']            = $request->boolean('show_work_info');
+        $s['accounts']['show_education_info']       = $request->boolean('show_education_info');
+        $s['accounts']['allow_lock_profile']        = $request->boolean('allow_lock_profile');
+        $s['accounts']['social_platforms']          = array_values(array_intersect(
+            $request->input('social_platforms', []),
+            ['twitter', 'instagram', 'facebook', 'youtube', 'tiktok']
+        ));
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
+    // ── Chat Settings ───────────────────────────────────────────
+
+    public function chatSettings()
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        return view('admin.chat-settings', ['chat' => $s['chat'] ?? []]);
+    }
+
+    public function updateChatSettings(Request $request)
+    {
+        $this->requireAdmin();
+        $s = $this->settings->get();
+        $s['chat']['enabled']                     = $request->boolean('enabled');
+        $s['chat']['seen_status_enabled']          = $request->boolean('seen_status_enabled');
+        $s['chat']['typing_status_enabled']        = $request->boolean('typing_status_enabled');
+        $s['chat']['delete_for_everyone_enabled']  = $request->boolean('delete_for_everyone_enabled');
+        $this->settings->save($s);
+        return back()->with('success', 'Saved.');
+    }
+
     private function uploadBrandAsset(Request $request, string $field, string $settingKey): \Illuminate\Http\RedirectResponse
     {
         $this->requireAdmin();
@@ -322,6 +407,9 @@ class SettingsController extends BaseAdminController
             'config.tile_source'                => 'nullable|string|in:manual,topics',
             'config.sort_mode'                  => 'nullable|string|in:manual,trending',
             'config.limit'                       => 'nullable|integer|min:1|max:24',
+            'config.discover'                    => 'nullable|integer|min:0|max:6',
+            'config.poll_mode'                   => 'nullable|string|in:latest,chosen,random',
+            'config.poll_id'                     => 'nullable|integer|exists:polls,id',
             'config.categories'                 => 'nullable|array',
             'config.categories.*.icon'          => 'nullable|string|max:20',
             'config.categories.*.label'         => 'nullable|string|max:60',
@@ -337,6 +425,11 @@ class SettingsController extends BaseAdminController
             'config.social_links.*.platform'     => 'nullable|string|max:30',
             'config.social_links.*.url'          => 'nullable|url|max:300',
             'config.social_links.*.followers'    => 'nullable|string|max:20',
+            'config.description'                 => 'nullable|string|max:200',
+            'config.placeholder'                 => 'nullable|string|max:60',
+            'config.button_label'                => 'nullable|string|max:40',
+            'config.privacy_note'                => 'nullable|string|max:150',
+            'config.theme'                        => 'nullable|string|in:' . implode(',', array_keys(Widget::newsletterThemes())),
         ];
     }
 
@@ -359,6 +452,7 @@ class SettingsController extends BaseAdminController
                 'tile_source'        => $posted['tile_source'] ?? 'manual',
                 'sort_mode'          => $posted['sort_mode'] ?? 'manual',
                 'limit'              => (int) ($posted['limit'] ?? 9),
+                'discover'           => (int) ($posted['discover'] ?? 0),
                 'categories'         => collect($posted['categories'] ?? [])
                     ->filter(fn ($c) => !empty($c['label']))
                     ->map(fn ($c) => $c + ['pinned' => !empty($c['pinned'])])
@@ -370,6 +464,9 @@ class SettingsController extends BaseAdminController
                 'window_hours' => (int) ($posted['window_hours'] ?? 24),
                 'limit'        => (int) ($posted['limit'] ?? 5),
             ];
+        } elseif ($type === 'voting_poll') {
+            $mode = $posted['poll_mode'] ?? 'latest';
+            $data['config'] = ['poll_mode' => $mode, 'poll_id' => $mode === 'chosen' ? (int) ($posted['poll_id'] ?? 0) : null];
         } elseif ($type === 'social_proof') {
             $data['config'] = [
                 'reader_count' => $posted['reader_count'] ?? null,
@@ -377,6 +474,14 @@ class SettingsController extends BaseAdminController
                 'social_links' => collect($posted['social_links'] ?? [])
                     ->filter(fn ($l) => !empty($l['url']))
                     ->values()->all(),
+            ];
+        } elseif ($type === 'newsletter') {
+            $data['config'] = [
+                'description'   => $posted['description'] ?? null,
+                'placeholder'   => $posted['placeholder'] ?? null,
+                'button_label'  => $posted['button_label'] ?? null,
+                'privacy_note'  => $posted['privacy_note'] ?? null,
+                'theme'         => array_key_exists($posted['theme'] ?? null, Widget::newsletterThemes()) ? $posted['theme'] : 'gradient',
             ];
         } elseif (isset(Widget::LIST_WIDGET_DEFAULTS[$type])) {
             $data['config']['limit'] = max(1, min(24, (int) ($posted['limit'] ?? Widget::LIST_WIDGET_DEFAULTS[$type])));

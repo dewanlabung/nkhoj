@@ -24,7 +24,7 @@ class TopicController extends Controller
         $q = trim((string) $request->query('q'));
 
         $topics = Topic::enabled()->roots()
-            ->withCount(['posts', 'followers'])
+            ->withCount(['posts' => fn ($query) => $query->published(), 'followers'])
             ->with(['children' => fn ($query) => $query->enabled()])
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
                 ->where('name_en', 'like', "%{$q}%")
@@ -32,6 +32,10 @@ class TopicController extends Controller
             ->when($tab === 'following', fn ($query) => $query->whereIn('id', $followedIds))
             ->orderBy('sort_order')
             ->get();
+
+        // Same order as the topic widgets: what is being read comes first, empty topics last.
+        $scores = \App\Models\Core\Widget::topicTrendingScores();
+        $topics = $topics->sortByDesc(fn ($topic) => $scores[$topic->id] ?? 0)->values();
 
         return view('topics.index', [
             'topics' => $topics, 'tab' => $tab, 'q' => $q,
@@ -49,7 +53,8 @@ class TopicController extends Controller
         $ids = $topic->children->pluck('id')->push($topic->id);
         $sort = $request->query('sort') === 'top' ? 'top' : 'latest';
         $format = $request->query('type');
-        $base = fn () => Post::published()->whereIn('category_id', $ids);
+        // Not cached — safe to personalize per viewer; $members stays consistent with $posts.
+        $base = fn () => Post::published()->visibleTo(auth()->user())->whereIn('category_id', $ids);
 
         $posts = $base()->with(['author', 'category'])
             ->when($format, fn ($q) => $q->where('post_format', $format))

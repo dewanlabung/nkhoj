@@ -56,17 +56,80 @@
                         class="flex-1 border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-r-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
                 </div>
             </div>
+            @php $accounts = $accounts ?? []; @endphp
+            @if($accounts['show_bio'] ?? true)
             <div>
                 <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Bio</label>
                 <textarea name="bio" rows="3" maxlength="500" placeholder="Tell us about yourself..."
                     class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none">{{ old('bio', $user->bio) }}</textarea>
                 <p class="text-xs text-gray-400 mt-1">Max 500 characters</p>
             </div>
+            @endif
+            @if($accounts['show_website'] ?? true)
             <div>
                 <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Website</label>
                 <input type="url" name="website" value="{{ old('website', $user->website) }}" placeholder="https://..."
                     class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
             </div>
+            @endif
+            @if($accounts['show_relationship_status'] ?? true)
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Relationship Status</label>
+                <select name="relationship_status"
+                    class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="">— Not shown —</option>
+                    @foreach(['single' => 'Single', 'in_a_relationship' => 'In a relationship', 'engaged' => 'Engaged', 'married' => 'Married', 'complicated' => "It's complicated"] as $value => $label)
+                    <option value="{{ $value }}" @selected(old('relationship_status', $user->relationship_status) === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            @endif
+            @if($accounts['show_work_info'] ?? true)
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Work Info</label>
+                <input type="text" name="work_info" value="{{ old('work_info', $user->work_info) }}" maxlength="150" placeholder="e.g. Software Engineer at Acme"
+                    class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            @endif
+            @if($accounts['show_education_info'] ?? true)
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Education Info</label>
+                <input type="text" name="education_info" value="{{ old('education_info', $user->education_info) }}" maxlength="150" placeholder="e.g. Tribhuvan University"
+                    class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            @endif
+            @php
+                $socialDefs = ['twitter' => 'X (Twitter)', 'instagram' => 'Instagram', 'facebook' => 'Facebook', 'youtube' => 'YouTube', 'tiktok' => 'TikTok'];
+                $userSocialLinks = $user->social_links ?? [];
+            @endphp
+            @if(count($accounts['social_platforms'] ?? []))
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Social Links</label>
+                <div class="space-y-2">
+                    @foreach($accounts['social_platforms'] as $platform)
+                    @if(isset($socialDefs[$platform]))
+                    <input type="url" name="social_links[{{ $platform }}]" value="{{ old('social_links.' . $platform, $userSocialLinks[$platform] ?? '') }}"
+                        placeholder="{{ $socialDefs[$platform] }} URL"
+                        class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    @endif
+                    @endforeach
+                </div>
+            </div>
+            @endif
+            @if($accounts['allow_lock_profile'] ?? true)
+            <div class="flex items-center px-3.5 py-3 border border-gray-200 dark:border-gray-600 rounded-xl" x-data="{ on: {{ old('is_private', $user->is_private) ? 'true' : 'false' }} }">
+                <div class="flex-1 min-w-0 pr-4">
+                    <p class="text-sm font-medium text-gray-800 dark:text-gray-200">Lock Profile</p>
+                    <p class="text-xs text-gray-400 mt-0.5">New followers must be approved by you before they can see your profile and posts.</p>
+                </div>
+                <button type="button" @click="on = !on"
+                    :class="on ? 'bg-brand-500' : 'bg-gray-200 dark:bg-gray-600'"
+                    class="relative inline-flex h-5 w-9 flex-shrink-0 rounded-full transition-colors duration-200">
+                    <span :class="on ? 'translate-x-4' : 'translate-x-0.5'" class="inline-block mt-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200"></span>
+                </button>
+                <input type="hidden" name="is_private" :value="on ? '1' : '0'">
+            </div>
+            @endif
             <div>
                 <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Country</label>
                 <select name="country_code" id="country"
@@ -120,6 +183,34 @@
             <span class="text-xs text-yellow-600 dark:text-yellow-400 font-semibold">Unverified</span>
             @endif
         </div>
+
+        <form method="POST" action="/privacy/user/{{ $user->id }}" class="mt-4 flex items-center gap-3">
+            @csrf @method('PATCH')
+            <label for="email_visibility" class="text-sm text-gray-600 dark:text-gray-300">Who can see this email on your profile</label>
+            <select name="visibility" id="email_visibility" onchange="this.form.submit()"
+                class="border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="public" @selected($user->email_visibility === 'public')>Everyone</option>
+                <option value="friends" @selected($user->email_visibility === 'friends')>Friends (mutual follows)</option>
+                <option value="only_me" @selected($user->email_visibility === 'only_me')>Only me</option>
+            </select>
+        </form>
+    </div>
+
+    {{-- Last seen / online status visibility --}}
+    <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
+        <h2 class="font-bold text-gray-900 dark:text-white mb-2">Last Seen &amp; Online Status</h2>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Controls the "Last seen" label and green online dot on your profile.</p>
+
+        <form method="POST" action="/privacy/user-last-seen/{{ $user->id }}" class="flex items-center gap-3">
+            @csrf @method('PATCH')
+            <label for="last_seen_visibility" class="text-sm text-gray-600 dark:text-gray-300">Who can see this</label>
+            <select name="visibility" id="last_seen_visibility" onchange="this.form.submit()"
+                class="border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="public" @selected($user->last_seen_visibility === 'public')>Everyone</option>
+                <option value="friends" @selected($user->last_seen_visibility === 'friends')>Friends (mutual follows)</option>
+                <option value="only_me" @selected($user->last_seen_visibility === 'only_me')>Only me</option>
+            </select>
+        </form>
     </div>
 </div>
 @endsection

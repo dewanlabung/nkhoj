@@ -18,6 +18,7 @@ use App\Domains\Admin\Http\Controllers\UserController as AdminUser;
 use App\Domains\Admin\Http\Controllers\ContentController as AdminContent;
 use App\Domains\Admin\Http\Controllers\SettingsController as AdminSettings;
 use App\Domains\Admin\Http\Controllers\SearchIndexController as AdminSearchIndex;
+use App\Domains\Admin\Http\Controllers\CronjobController as AdminCronjob;
 use App\Domains\Admin\Http\Controllers\ReactionAdminController;
 use App\Domains\Admin\Http\Controllers\CustomFieldAdminController;
 use App\Domains\Admin\Http\Controllers\MembershipAdminController as AdminMembership;
@@ -63,6 +64,7 @@ Route::middleware('auth')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/posts/create', [DashboardController::class, 'create']);
     Route::get('/posts/mine', [DashboardController::class, 'index']);
+    Route::post('/thumbnails/ai-background', [\App\Domains\Blog\Http\Controllers\ThumbnailAiController::class, 'store'])->middleware('throttle:6,1,thumb-ai', 'readonly.forbid');
     Route::post('/posts', [DashboardController::class, 'store'])->middleware('readonly.forbid');
     Route::get('/posts/{id}/edit', [DashboardController::class, 'edit'])->whereNumber('id');
     Route::put('/posts/{id}', [DashboardController::class, 'update'])->whereNumber('id');
@@ -92,6 +94,14 @@ Route::post('/account/newsletter',      [\App\Http\Controllers\NewsletterPrefere
 // Polls (public JSON endpoints)
 Route::post('/polls/{pollId}/vote',    [PollController::class, 'vote'])->middleware('throttle:10,1');
 Route::get('/polls/{pollId}/results',  [PollController::class, 'results']);
+Route::get('/polls',                   [PollController::class, 'index']);
+Route::get('/polls/{pollId}',          [PollController::class, 'show'])->whereNumber('pollId');
+Route::middleware('auth')->group(function () {
+    Route::get('/polls/{pollId}/edit',      [PollController::class, 'edit'])->whereNumber('pollId');
+    Route::put('/polls/{pollId}',           [PollController::class, 'update'])->whereNumber('pollId');
+    Route::patch('/polls/{pollId}/privacy', [PollController::class, 'privacy'])->whereNumber('pollId');
+    Route::delete('/polls/{pollId}',        [PollController::class, 'destroy'])->whereNumber('pollId');
+});
 
 // Comments (auth or guest)
 Route::post('/posts/{slug}/comments', [CommentController::class, 'store'])->middleware('throttle:15,1', 'readonly.forbid');
@@ -154,9 +164,18 @@ Route::get('/profile', fn () => ($username = auth()->user()->username)
     : redirect('/account/personal-info'))->middleware('auth');
 Route::get('/profile/{username}', [\App\Http\Controllers\ProfileController::class, 'show']);
 Route::post('/follow/{id}', [\App\Http\Controllers\ProfileController::class, 'follow'])->middleware('auth');
+Route::get('/account/follow-requests', [\App\Http\Controllers\ProfileController::class, 'followRequests'])->middleware('auth');
+Route::post('/account/follow-requests/{id}/approve', [\App\Http\Controllers\ProfileController::class, 'approveFollowRequest'])->middleware('auth');
+Route::post('/account/follow-requests/{id}/decline', [\App\Http\Controllers\ProfileController::class, 'declineFollowRequest'])->middleware('auth');
 
 // Reactions (works guest + auth)
 Route::post('/react/{postId}', [\App\Http\Controllers\ReactionController::class, 'store'])->middleware('throttle:30,1');
+
+// Audience/privacy — one shared endpoint for "who can see this" across content types (post, user's own email)
+Route::patch('/privacy/{type}/{id}', [\App\Core\Http\Controllers\AudienceController::class, 'update'])
+    ->middleware('auth', 'throttle:30,1')
+    ->whereIn('type', ['post', 'user', 'user-last-seen'])
+    ->whereNumber('id');
 
 // Bookmarks + following feed (auth only)
 // User media library (TinyMCE image browser + upload)
@@ -201,6 +220,21 @@ Route::post('/announcements/{announcement}/dismiss', [\App\Domains\Announcement\
 
 // Admin panel
 Route::middleware('auth')->prefix('admin')->group(function () {
+    // Government information sources
+    Route::controller(\App\Domains\GovInfo\Http\Controllers\SourceAdminController::class)->prefix('gov-sources')->group(function () {
+        Route::get('/', 'index');
+        Route::get('/create', 'create');
+        Route::post('/', 'store');
+        Route::get('/{id}/edit', 'edit')->whereNumber('id');
+        Route::put('/{id}', 'update')->whereNumber('id');
+        Route::post('/{id}/toggle', 'toggle')->whereNumber('id');
+        Route::get('/articles', 'articles');
+        Route::post('/articles/{id}/draft', 'draft')->whereNumber('id')->middleware('throttle:10,1,gov-draft');
+        Route::post('/{id}/test', 'test')->whereNumber('id')->middleware('throttle:20,1,gov-test');
+        Route::post('/{id}/collect', 'collect')->whereNumber('id')->middleware('throttle:20,1,gov-collect');
+        Route::delete('/{id}', 'destroy')->whereNumber('id');
+    });
+
     Route::controller(\App\Domains\Announcement\Http\Controllers\Admin\AnnouncementAdminController::class)->prefix('announcements')->group(function () {
         Route::get('/', 'index');
         Route::get('/create', 'create');
@@ -218,6 +252,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/search-analytics', [AdminDashboard::class, 'searchAnalytics']);
     Route::get('/search-index',          [AdminSearchIndex::class, 'show']);
     Route::post('/search-index/rebuild', [AdminSearchIndex::class, 'rebuild']);
+
+    // Cronjob
+    Route::get('/tools/cronjob',             [AdminCronjob::class, 'index']);
+    Route::post('/tools/cronjob',            [AdminCronjob::class, 'save']);
+    Route::post('/tools/cronjob/reset-key',  [AdminCronjob::class, 'resetKey']);
+    Route::post('/tools/cronjob/test',       [AdminCronjob::class, 'testNow']);
 
     // Users
     Route::get('/users',                          [AdminUser::class, 'users']);
@@ -303,6 +343,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/recipes/{id}/toggle-featured', [AdminContent::class, 'toggleRecipeFeatured']);
     Route::delete('/recipes/{id}',               [AdminContent::class, 'deleteRecipe']);
 
+    // Samaj
+    Route::get('/samaj',                       [AdminContent::class, 'samaj']);
+    Route::post('/samaj/bulk',                 [AdminContent::class, 'bulkSamajAction']);
+    Route::post('/samaj/{id}/toggle-featured', [AdminContent::class, 'toggleSamajFeatured']);
+    Route::delete('/samaj/{id}',               [AdminContent::class, 'deleteSamaj']);
+
     // Comments
     Route::get('/comments',                  [AdminContent::class, 'comments']);
     Route::post('/comments/{id}/approve',    [AdminContent::class, 'approveComment']);
@@ -332,6 +378,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::patch('/reactions/{id}',          [ReactionAdminController::class, 'update'])->whereNumber('id');
     Route::post('/reactions/{id}/toggle',    [ReactionAdminController::class, 'toggle'])->whereNumber('id');
     Route::delete('/reactions/{id}',         [ReactionAdminController::class, 'destroy'])->whereNumber('id');
+
+    // Privacy/audience override — same shared type=>column map as the user-facing endpoint
+    Route::patch('/privacy/{type}/{id}', [\App\Domains\Admin\Http\Controllers\AudienceAdminController::class, 'update'])
+        ->whereIn('type', ['post', 'user', 'user-last-seen'])
+        ->whereNumber('id');
 
     // Custom Fields (Customization)
     Route::get('/custom-fields',                 [CustomFieldAdminController::class, 'index']);
@@ -373,6 +424,34 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::delete('/ads/{id}',               [AdminContent::class, 'deleteAd']);
 
     // Widgets
+    Route::get('/push',                      [\App\Domains\Notification\Http\Controllers\PushAdminController::class, 'index']);
+    Route::post('/push',                     [\App\Domains\Notification\Http\Controllers\PushAdminController::class, 'broadcast'])->middleware('throttle:5,1');
+    Route::get('/rewards',                   [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'index']);
+    Route::post('/rewards',                  [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'save']);
+    Route::post('/rewards/referrals/{id}/{action}', [\App\Domains\Admin\Http\Controllers\RewardsAdminController::class, 'decide'])->whereNumber('id')->whereIn('action', ['approve', 'reject', 'revoke']);
+    Route::controller(\App\Domains\Visa\Http\Controllers\VisaRuleAdminController::class)->prefix('visa')->group(function () {
+        Route::get('/rules',          'rules');
+        Route::post('/rules',         'saveRule');
+        Route::post('/rules/{id}',    'saveRule')->whereNumber('id');
+        Route::delete('/rules/{id}',  'deleteRule')->whereNumber('id');
+        Route::get('/updates',        'updates');
+        Route::post('/updates',       'read')->middleware('throttle:6,1,visa-ai');
+        Route::get('/updates/{id}',   'review')->whereNumber('id');
+        Route::post('/updates/{id}',  'decide')->whereNumber('id');
+    });
+    Route::controller(\App\Domains\Visa\Http\Controllers\VisaAdminController::class)->prefix('visa')->group(function () {
+        Route::get('/',                    'index');
+        Route::post('/targets',            'saveTargets');
+        Route::get('/types/create',        'editType');
+        Route::post('/types',              'saveType');
+        Route::get('/types/{id}',          'editType')->whereNumber('id');
+        Route::post('/types/{id}',         'saveType')->whereNumber('id');
+        Route::get('/tests/create',        'editQuiz');
+        Route::post('/tests',              'saveQuiz');
+        Route::get('/tests/{id}',          'editQuiz')->whereNumber('id');
+        Route::post('/tests/{id}',         'saveQuiz')->whereNumber('id');
+        Route::delete('/tests/{id}',       'deleteQuiz')->whereNumber('id');
+    });
     Route::get('/widgets',                   [AdminSettings::class, 'widgets']);
     Route::post('/widgets',                  [AdminSettings::class, 'storeWidget']);
     Route::get('/widgets/{id}/edit',         [AdminSettings::class, 'editWidget']);
@@ -427,6 +506,13 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/settings/social',                     [AdminSettings::class, 'updateSettingsSocial']);
     Route::post('/settings/analytics',                  [AdminSettings::class, 'updateSettingsAnalytics']);
     Route::post('/settings/behaviour',                  [AdminSettings::class, 'updateSettingsBehaviour']);
+    Route::get('/notifications-settings',               [AdminSettings::class, 'notificationsSettings']);
+    Route::post('/notifications-settings/channels',     [AdminSettings::class, 'updateNotificationsChannels']);
+    Route::post('/notifications-settings/defaults',     [AdminSettings::class, 'updateNotificationsDefaults']);
+    Route::get('/accounts-settings',                    [AdminSettings::class, 'accountsSettings']);
+    Route::post('/accounts-settings',                   [AdminSettings::class, 'updateAccountsSettings']);
+    Route::get('/chat-settings',                        [AdminSettings::class, 'chatSettings']);
+    Route::post('/chat-settings',                       [AdminSettings::class, 'updateChatSettings']);
     Route::get('/appearance',                           [AdminSettings::class, 'appearance']);
     Route::post('/appearance',                          [AdminSettings::class, 'updateAppearance']);
     Route::get('/auth-settings',                        [AdminSettings::class, 'authSettings']);
@@ -507,6 +593,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/navigation/reorder',       [\App\Http\Controllers\NavigationController::class, 'reorder']);
     Route::post('/navigation/quick-add',     [\App\Http\Controllers\NavigationController::class, 'quickAdd']);
     Route::post('/navigation/mobile-nav',    [\App\Http\Controllers\NavigationController::class, 'updateMobileNav']);
+    Route::post('/navigation/app-menu',      [\App\Http\Controllers\NavigationController::class, 'updateAppMenu']);
     Route::put('/navigation/{id}',           [\App\Http\Controllers\NavigationController::class, 'update']);
     Route::delete('/navigation/{id}',        [\App\Http\Controllers\NavigationController::class, 'destroy']);
 
@@ -565,13 +652,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/google-news',              [\App\Http\Controllers\GoogleNewsController::class, 'update']);
 
     // RSS Feeds
-    Route::get('/rss-feeds',                 [\App\Http\Controllers\RssFeedController::class, 'index']);
-    Route::get('/rss-feeds/create',          [\App\Http\Controllers\RssFeedController::class, 'create']);
-    Route::post('/rss-feeds',                [\App\Http\Controllers\RssFeedController::class, 'store']);
-    Route::get('/rss-feeds/{id}/edit',       [\App\Http\Controllers\RssFeedController::class, 'edit']);
-    Route::put('/rss-feeds/{id}',            [\App\Http\Controllers\RssFeedController::class, 'update']);
-    Route::delete('/rss-feeds/{id}',         [\App\Http\Controllers\RssFeedController::class, 'destroy']);
-    Route::post('/rss-feeds/{id}/import',    [\App\Http\Controllers\RssFeedController::class, 'importPosts']);
+    // The old RSS screen is now part of Government sources.
+    Route::redirect('/rss-feeds', '/admin/gov-sources');
 
     // Localized Settings
     Route::get('/localized-settings',        [\App\Http\Controllers\LocalizedSettingsController::class, 'index']);
@@ -621,6 +703,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/ai-content/settings',                 [AdminAi::class, 'updateGeminiSettings']);
     Route::post('/ai-content/drafts/{post}/publish',    [AdminAi::class, 'publishAiDraft']);
     Route::delete('/ai-content/drafts/{post}',          [AdminAi::class, 'deleteAiDraft']);
+    Route::post('/posts/{post}/ai-complete',            [AdminAi::class, 'completePost']);
+    Route::post('/posts/ai-complete-all',               [AdminAi::class, 'completeAllFlagged']);
 
     // Social Pages (admin module)
     Route::get('/social-pages',                          [AdminSocialPage::class, 'adminSocialPages']);
@@ -719,8 +803,37 @@ Route::middleware('auth')->prefix('support')->group(function () {
     Route::post('/{ticket}/close', [\App\Http\Controllers\SupportController::class, 'close']);
 });
 
+// Visa center
+Route::prefix('visa')->group(function () {
+    $visa = \App\Domains\Visa\Http\Controllers\VisaController::class;
+    Route::get('/',                 [$visa, 'index']);
+    Route::get('/test/{slug}',      [$visa, 'quiz']);
+    Route::get('/path',             [$visa, 'path']);
+    Route::post('/me',              [$visa, 'save'])->middleware('auth', 'throttle:30,1,visa');
+    foreach (['dates', 'goal', 'readiness'] as $section) {
+        Route::put("/{$section}",    [$visa, 'saveSection'])->defaults('section', $section)->middleware('auth', 'throttle:30,1,visa');
+    }
+    Route::delete('/me',            [$visa, 'destroy'])->middleware('auth', 'throttle:30,1,visa');
+    Route::get('/{code}',           [$visa, 'show'])->where('code', '[A-Z]-[0-9A-Z-]+');
+});
+
+// Phone and desktop alerts
+Route::middleware('auth')->prefix('push')->group(function () {
+    Route::get('/key',            [\App\Domains\Notification\Http\Controllers\PushController::class, 'key']);
+    Route::post('/subscribe',     [\App\Domains\Notification\Http\Controllers\PushController::class, 'subscribe'])->middleware('throttle:20,1');
+    Route::post('/unsubscribe',   [\App\Domains\Notification\Http\Controllers\PushController::class, 'unsubscribe'])->middleware('throttle:20,1');
+    Route::post('/test',          [\App\Domains\Notification\Http\Controllers\PushController::class, 'test'])->middleware('throttle:5,1');
+    Route::post('/preferences',   [\App\Domains\Notification\Http\Controllers\PushController::class, 'preferences']);
+});
+
 // GitHub deploy webhook (no auth, verified by HMAC secret)
 Route::post('/webhook/deploy', [AdminSettings::class, 'webhookDeploy'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+
+// Public cronjob endpoint (no auth, verified by its own rotatable key) — see
+// Admin > Tools > Cronjob > Setup Guide. Drives every background task from
+// one URL a host's crontab, cPanel or a Docker sidecar can hit, with no
+// `php artisan schedule:run` crontab entry required.
+Route::get('/cronjob.php', [\App\Http\Controllers\CronjobRunController::class, 'run']);
 
 // Post Series
 Route::get('/series', [\App\Http\Controllers\PostSeriesController::class, 'index']);
@@ -872,8 +985,50 @@ Route::get('/events',                    [\App\Http\Controllers\EventController:
 Route::get('/events/create',             [\App\Http\Controllers\EventController::class, 'create'])->middleware('auth');
 Route::post('/events',                   [\App\Http\Controllers\EventController::class, 'store'])->middleware('auth');
 Route::get('/events/{slug}',             [\App\Http\Controllers\EventController::class, 'show']);
+Route::get('/events/{event}/edit',       [\App\Http\Controllers\EventController::class, 'edit'])->whereNumber('event')->middleware('auth');
+Route::put('/events/{event}',            [\App\Http\Controllers\EventController::class, 'update'])->whereNumber('event')->middleware('auth');
+Route::delete('/events/{event}',         [\App\Http\Controllers\EventController::class, 'destroy'])->whereNumber('event')->middleware('auth');
 Route::post('/events/{event}/attend',    [\App\Http\Controllers\EventController::class, 'attend'])->middleware('auth');
 Route::get('/events/{event}/attendees/export', [\App\Http\Controllers\EventController::class, 'exportAttendees'])->middleware('auth');
+
+// Samaj (formerly "Communities" — groups with admin-moderated membership, invites, a
+// Q&A/Articles feed, a timeline and proposals; see App\Domains\Samaj)
+Route::get('/samaj',                        [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'index']);
+Route::get('/samaj/create',                 [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'create'])->middleware('auth');
+Route::post('/samaj',                        [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'store'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
+Route::get('/samaj/{slug}',                  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'show']);
+Route::get('/samaj/{slug}/settings',         [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'settings'])->middleware('auth');
+Route::put('/samaj/{slug}/settings',         [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'updateSettings'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/join',            [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'join'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/leave',           [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'leave'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/invite',          [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'invite'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/invite/accept',   [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'acceptInvite'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/invite/decline',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'declineInvite'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/members/{userId}/approve', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'approveMember'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/members/{userId}/reject',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'rejectMember'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/admins/{userId}/role',     [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'setAdminRole'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::delete('/samaj/{slug}/admins/{userId}',        [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'removeAdmin'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/posts',           [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storePost'])->middleware('auth', 'throttle:15,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/posts/{postId}/approve', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'approvePost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/posts/{postId}/reject',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'rejectPost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::delete('/samaj/{slug}/posts/{postId}',       [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'destroyPost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj-posts/{postId}/like',      [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'toggleLike'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj-posts/{postId}/comments',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storeComment'])->whereNumber('postId')->middleware('auth', 'throttle:15,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/timeline',                  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storeTimelineEntry'])->middleware('auth', 'throttle:15,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/timeline/{entryId}/approve', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'approveTimelineEntry'])->whereNumber('entryId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/timeline/{entryId}/reject',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'rejectTimelineEntry'])->whereNumber('entryId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/proposals',                    [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storeProposal'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/proposals/{proposalId}/vote',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'voteProposal'])->whereNumber('proposalId')->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/proposals/{proposalId}/close', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'closeProposal'])->whereNumber('proposalId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/pin',             [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'togglePin'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/notifications',   [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'setNotificationLevel'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/posts/{postId}/fact-check', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'factCheckPost'])->whereNumber('postId')->middleware('auth', 'throttle:20,1');
+
+// Old "Communities" URLs — kept as permanent redirects so existing links/bookmarks still resolve.
+Route::redirect('/communities', '/samaj', 301);
+Route::redirect('/communities/create', '/samaj/create', 301);
+Route::get('/communities/{slug}', fn (string $slug) => redirect("/samaj/{$slug}", 301));
+Route::get('/communities/{slug}/settings', fn (string $slug) => redirect("/samaj/{$slug}/settings", 301));
 
 // ─── Live Streaming ───────────────────────────────────────────────────────────
 Route::get('/live',                        [\App\Http\Controllers\LiveStreamController::class, 'index']);
@@ -918,6 +1073,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/inbox/start',                         [\App\Http\Controllers\InboxController::class, 'start']);
     Route::post('/inbox/{conversation}/send',           [\App\Http\Controllers\InboxController::class, 'send'])->middleware('throttle:60,1');
     Route::get('/inbox/{conversation}/poll',            [\App\Http\Controllers\InboxController::class, 'poll']);
+    Route::post('/inbox/{conversation}/typing',         [\App\Http\Controllers\InboxController::class, 'typing'])->middleware('throttle:30,1');
+    Route::delete('/inbox/{conversation}/messages/{message}', [\App\Http\Controllers\InboxController::class, 'destroy']);
 });
 
 // ─── Stories & Highlights ─────────────────────────────────────────────────────

@@ -16,12 +16,23 @@ class ProfileController extends Controller
 
     public function show(string $username)
     {
-        $user = User::where('username', $username)->firstOrFail();
+        $user   = User::where('username', $username)->firstOrFail();
+        $viewer = auth()->user();
+
+        if (!$user->isVisibleTo($viewer)) {
+            $isRequested = $viewer ? $viewer->hasPendingFollowRequestTo($user->id) : false;
+            return view('profile.private', [
+                'user'          => $user,
+                'followerCount' => $user->followers()->count(),
+                'isRequested'   => $isRequested,
+            ]);
+        }
 
         $posts = $user->posts()
             ->withoutBody()
             ->with(['category', 'tags'])
             ->published()
+            ->visibleTo(auth()->user())
             ->latest('published_at')
             ->paginate(12);
 
@@ -74,5 +85,27 @@ class ProfileController extends Controller
         $count  = $this->followService->followerCount($userId);
 
         return response()->json(compact('action', 'count'));
+    }
+
+    public function followRequests()
+    {
+        $requesters = auth()->user()->pendingFollowRequests()
+            ->select('users.id', 'users.name', 'users.username', 'users.avatar_url')
+            ->latest('followers.created_at')
+            ->get();
+
+        return view('account.follow-requests', compact('requesters'));
+    }
+
+    public function approveFollowRequest(int $requesterId)
+    {
+        $this->followService->approve(auth()->user(), $requesterId);
+        return back()->with('success', 'Follow request approved.');
+    }
+
+    public function declineFollowRequest(int $requesterId)
+    {
+        $this->followService->decline(auth()->user(), $requesterId);
+        return back()->with('success', 'Follow request declined.');
     }
 }

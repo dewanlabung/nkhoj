@@ -17,6 +17,7 @@ class PostController extends ContentController
         $query = Post::published()
             // Not every install has the column; without it every published post is public.
             ->when(Schema::hasColumn('posts', 'visibility'), fn ($q) => $q->where(fn ($w) => $w->whereNull('visibility')->orWhere('visibility', 'public')))
+            ->visibleTo($request->user())
             ->with('author:id,name,username')
             ->select('id', 'title', 'slug', 'excerpt', 'thumbnail_url', 'view_count', 'author_id', 'published_at');
 
@@ -50,6 +51,7 @@ class PostController extends ContentController
         $viewer = auth('sanctum')->user();
         $isAuthor = $viewer && $viewer->id === $post->author_id;
         abort_if(!$isAuthor && $post->visibility === 'private', 404);
+        abort_unless($post->isVisibleTo($viewer), 404);
         $locked = !$isAuthor && (($post->is_pro && !$viewer?->hasPro()) || ($post->visibility === 'members' && !$viewer));
         if ($locked) {
             $post->setAttribute('body', []);
@@ -83,7 +85,7 @@ class PostController extends ContentController
             'slug'          => $this->slug('posts', $data['title'], 'post'),
             'title'         => $data['title'],
             'excerpt'       => $data['excerpt'] ?? null,
-            'body'          => $this->textToBlocks($data['body'] ?? ''),
+            'body'          => $this->textToBlocks($data['body'] ?? '', $request->user()->isEditor()),
             'status'        => $status,
             'post_format'   => 'article',
             'thumbnail_url' => $this->image('thumbnail', 'posts'),
@@ -105,7 +107,7 @@ class PostController extends ContentController
 
         $changes = array_intersect_key($data, array_flip(['title', 'excerpt', 'category_id', 'status']));
         if (array_key_exists('body', $data)) {
-            $changes['body'] = $this->textToBlocks($data['body'] ?? '');
+            $changes['body'] = $this->textToBlocks($data['body'] ?? '', $request->user()->isEditor());
         }
         if ($url = $this->image('thumbnail', 'posts')) {
             $changes['thumbnail_url'] = $url;

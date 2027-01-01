@@ -28,6 +28,7 @@ class RegistrationService
         ]);
 
         event(new UserCreated($user, $data));
+        self::recordInvite($user);
 
         if ($requireEmailConfirmation) {
             $method = app(SiteSettingsService::class)->get()['auth']['email_verification_method'] ?? 'both';
@@ -47,5 +48,15 @@ class RegistrationService
         }
 
         return $user;
+    }
+
+    public static function recordInvite(User $user): void
+    {
+        try {
+            $code = request()->cookie(\App\Domains\Rewards\Services\Referrals::COOKIE);
+            app(\App\Domains\Rewards\Services\Referrals::class)->record($user, is_string($code) ? $code : null, request()->ip());
+        } catch (\Throwable $e) {
+            report($e); // sign-up must never fail because of an invitation
+        }
     }
 }

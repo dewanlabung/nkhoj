@@ -28,6 +28,7 @@ class SearchController extends Controller
         }
 
         $results = null;
+        $searchLogId = null;
         $counts  = [
             'all'      => 0,
             'posts'    => 0,
@@ -73,7 +74,7 @@ class SearchController extends Controller
             $like = "%{$query}%";
             $ft   = $query; // for MATCH…AGAINST
 
-            $counts['posts'] = Post::published()
+            $counts['posts'] = Post::published()->visibleTo(auth()->user())
                 ->where(fn($q) => $q->whereRaw('MATCH(title,excerpt) AGAINST(? IN BOOLEAN MODE)', [$ft])
                     ->orWhere('title', 'like', $like))
                 ->count();
@@ -122,6 +123,7 @@ class SearchController extends Controller
             $results = match ($type) {
                 'posts' => Post::with(['author', 'category', 'tags'])
                     ->published()
+                    ->visibleTo(auth()->user())
                     ->where(fn($q) => $q->whereRaw('MATCH(title,excerpt) AGAINST(? IN BOOLEAN MODE)', [$ft])
                         ->orWhere('title', 'like', $like))
                     ->orderByRaw("CASE WHEN title LIKE ? THEN 0 ELSE 1 END", [$like])
@@ -215,6 +217,7 @@ class SearchController extends Controller
         $results = [];
 
         $posts = Post::published()
+            ->visibleTo(auth()->user())
             ->where('title', 'like', $like)
             ->orderByDesc('view_count')
             ->limit(4)
@@ -260,6 +263,7 @@ class SearchController extends Controller
         return [
             'posts' => Post::with(['author', 'category'])
                 ->published()
+                ->visibleTo(auth()->user())
                 ->where(fn($q) => $q->whereRaw('MATCH(title,excerpt) AGAINST(? IN BOOLEAN MODE)', [$ft])
                     ->orWhere('title', 'like', $like))
                 ->orderByRaw("CASE WHEN title LIKE ? THEN 0 ELSE 1 END", [$like])

@@ -8,7 +8,7 @@ $_mine = auth()->check()
 $_popular = \Illuminate\Support\Facades\Cache::remember('shell_hashtags', 600, fn () =>
     $_h->withNumbers()->where('is_blocked', false)->orderByDesc('week_total')->limit(8)->get()->where('week_total', '>', 0)->values());
 $_read = \Illuminate\Support\Facades\Cache::remember('home_trending', 600, fn () =>
-    \App\Models\Blog\Post::withoutBody()->published()->orderByDesc('view_count')->limit(5)->get());
+    \App\Models\Blog\Post::withoutBody()->published()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)->orderByDesc('view_count')->limit(5)->get());
 @endphp
 @if($_mine->isNotEmpty())
 <div class="{{ $_box }}">
@@ -16,6 +16,10 @@ $_read = \Illuminate\Support\Facades\Cache::remember('home_trending', 600, fn ()
     @foreach($_mine as $_tag)<a href="/hashtags/{{ $_tag->slug }}" class="block py-1 text-sm text-gray-600 dark:text-gray-300 truncate">#{{ $_tag->name }}</a>@endforeach
 </div>
 @endif
+{{-- Poll widgets set to "Sidebar (all pages)". --}}
+@foreach(\App\Models\Core\Widget::forPosition('sidebar')->where('type', 'voting_poll') as $_widget)
+    @include('partials._widget', ['widget' => $_widget, 'data' => []])
+@endforeach
 @include('homepage._trending', ['trending' => $_read])
 @if($_popular->isNotEmpty())
 <div class="{{ $_box }}">

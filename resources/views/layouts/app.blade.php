@@ -328,6 +328,7 @@
     @if($isCenter)
     {{-- Center: elevated circular button --}}
     <div class="flex-1 flex flex-col items-center justify-end pb-1 min-w-0 -mt-4">
+        @if($slotUrl === '/write')
         @auth
         <button @click="formatModal = true"
             class="rounded-full bg-brand-600 hover:bg-brand-700 active:scale-95 flex items-center justify-center shadow-lg shadow-brand-500/30 transition-all"
@@ -345,6 +346,15 @@
             </svg>
         </a>
         @endauth
+        @else
+        <a data-prefetch href="{{ $slotUrl }}"
+            class="rounded-full bg-brand-600 hover:bg-brand-700 active:scale-95 flex items-center justify-center shadow-lg shadow-brand-500/30 transition-all"
+            style="width:52px;height:52px" title="{{ $slotLabel }}">
+            <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                {!! $iconSvgPath !!}
+            </svg>
+        </a>
+        @endif
         <span class="text-[10px] font-semibold text-gray-400 dark:text-gray-500 mt-0.5">{{ $slotLabel }}</span>
     </div>
 
@@ -401,6 +411,7 @@
 </nav>
 
 @include('components.session-warning')
+@auth @include('partials.push-signout') @endauth
 
 @stack('scripts')
 

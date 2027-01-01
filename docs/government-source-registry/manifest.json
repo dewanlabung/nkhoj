@@ -1,0 +1,23 @@
+{
+  "generated_on": "2026-12-28",
+  "record_count": 23,
+  "enabled_by_default": 8,
+  "categories": [
+    "eps_topik",
+    "government_policy",
+    "immigration",
+    "immigration_services",
+    "jobs",
+    "jobs_events",
+    "kiip",
+    "korean_language_exam",
+    "labor",
+    "labor_law",
+    "law",
+    "local_government",
+    "multicultural_support",
+    "open_data",
+    "society"
+  ],
+  "warning": "Only official RSS endpoints documented by the source are marked verified; other endpoints require configuration."
+}

@@ -12,6 +12,7 @@ use App\Services\Topics;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\Format;
 use Intervention\Image\ImageManager;
 
 class GenerateAiPost extends Command
@@ -129,6 +130,18 @@ class GenerateAiPost extends Command
         $langLabel = $isNepali ? 'Nepali (Devanagari script)' : 'English';
         $rules = $this->writerRules($isNepali);
 
+        // The topic's own writing instructions, and recent titles so a twice-a-day topic doesn't repeat itself.
+        if (filled($topic->instructions)) {
+            $rules = "Instructions for this topic:\n" . trim($topic->instructions) . "\n\n" . $rules;
+        }
+        $recent = Post::where('category_id', $topic->category_id)
+            ->where('sources', 'like', '%"label":"AI generated"%')
+            ->where('created_at', '>=', now()->subDays(30))
+            ->latest()->limit(15)->pluck('title');
+        if ($topic->category_id && $recent->isNotEmpty()) {
+            $rules .= "\n\nThese titles were already written; choose a different sub-topic or angle:\n- " . $recent->implode("\n- ");
+        }
+
         $prompt = $isNepali
             ? "तपाईं एक नेपाली पत्रकार हुनुहुन्छ। निम्न विषयमा नेपाली भाषामा (देवनागरी लिपिमा) एउटा जानकारीमूलक लेख लेख्नुहोस्:\n\nविषय: {$topic->keyword}\n\nसन्दर्भ जानकारी:\n{$context}\n\nकृपया यो ढाँचामा जवाफ दिनुहोस्:\nSHIRSHAK: [लेखको शीर्षक]\nSARAMSH: [2-3 वाक्यको सारांश]\nLEKH:\n[पूरा लेख, कम्तीमा 400 शब्द, अनुच्छेदमा विभाजित]\nPRASHNA_UTTAR:\nQ: [पाठकले सोध्ने प्रश्न १]\nA: [जवाफ]\nQ: [प्रश्न २]\nA: [जवाफ]\nTAGS: [3-5 ट्याग, अल्पविरामले छुट्याइएका]\n\n{$rules}"
             : "You are a professional journalist. Write an informative article in English about the following topic:\n\nTopic: {$topic->keyword}\n\nContext from recent news:\n{$context}\n\nRespond in this exact format:\nTITLE: [Article title]\nEXCERPT: [2-3 sentence summary]\nBODY:\n[Full article, minimum 400 words, divided into paragraphs]\nFAQ:\nQ: [A question readers would ask]\nA: [Answer]\nQ: [Second question]\nA: [Answer]\nTAGS: [3-5 tags, comma separated]\n\n{$rules}";
@@ -156,7 +169,7 @@ class GenerateAiPost extends Command
             'slug'          => $slug,
             'title'         => $parsed['title'],
             'excerpt'       => $parsed['excerpt'],
-            'body'          => $this->textToBlocks($parsed['body']),
+            'body'          => $this->textToBlocks($parsed['body'], true),
             'status'        => 'draft',
             'post_format'   => 'article',
             'seo_title'     => Str::limit($parsed['title'], 157),
@@ -180,34 +193,7 @@ class GenerateAiPost extends Command
 
     private function callGemini(string $prompt): ?string
     {
-        $url     = "https://generativelanguage.googleapis.com/v1beta/models/{$this->geminiModel}:generateContent?key={$this->geminiKey}";
-        $payload = json_encode([
-            'contents' => [['parts' => [['text' => $prompt]]]],
-            // Newer Gemini models count their thinking against this limit, so leave room for a full article.
-            'generationConfig' => ['temperature' => 0.7, 'maxOutputTokens' => 8192],
-        ]);
-
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $payload,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_TIMEOUT        => 60,
-        ]);
-
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($httpCode !== 200 || !$response) return null;
-
-        $data = json_decode($response, true);
-        $text = collect($data['candidates'][0]['content']['parts'] ?? [])
-            ->reject(fn ($part) => !empty($part['thought']))
-            ->pluck('text')->filter()->implode('');
-
-        return $text !== '' ? $text : null;
+        return app(\App\Services\GeminiClient::class)->generateText($prompt, $this->geminiKey, $this->geminiModel);
     }
 
     /** Makes a featured image with Gemini and saves it under public/uploads/posts. Null when it fails. */
@@ -252,7 +238,7 @@ class GenerateAiPost extends Command
             // cover() crops to exactly 1200x675, centered, instead of scaleDown() which only
             // shrinks proportionally — Gemini's images aren't always 16:9, so this keeps the
             // subject centered in the thumbnail regardless of what aspect ratio came back.
-            (new ImageManager(new Driver()))->read($bytes)->cover(1200, 675)->toWebp(80)->save($dir . '/' . $filename);
+            (new ImageManager(new Driver()))->decode($bytes)->cover(1200, 675)->encodeUsingFormat(Format::WEBP, quality: 80)->save($dir . '/' . $filename);
         } catch (\Throwable $e) {
             $this->warn('  Could not save the image: ' . $e->getMessage());
             return null;

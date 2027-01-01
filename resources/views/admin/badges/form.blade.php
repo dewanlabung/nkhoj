@@ -53,7 +53,7 @@ $state = [
 
     <div class="{{ $box }}">
         <h2 class="font-bold text-gray-900 dark:text-white text-sm">Automatic rules</h2>
-        <p class="text-xs text-gray-500">Members who meet these get the badge on their own. Leave empty to give it by hand, on request or by purchase. For “User role is”, enter admin, editor, reporter or reader.</p>
+        <p class="text-xs text-gray-500">Members who meet these get the badge on their own. Leave empty to give it by hand, on request or by purchase. For “User role is”, enter admin, editor, author or reader.</p>
         <template x-for="(rule, i) in rules" :key="i">
             <div class="flex gap-2">
                 <select :name="`rules[${i}][metric]`" x-model="rule.metric" class="{{ $in }}">@foreach($metrics as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select>

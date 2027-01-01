@@ -67,17 +67,17 @@
     }
 }
 </script>
-@if($post->article_faq && count($post->article_faq))
+@if($post->article_faq && count(array_filter($post->article_faq, fn ($f) => !empty($f['q']) && !empty($f['a']))))
 <script type="application/ld+json">
 {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     "mainEntity": [
-        @foreach($post->article_faq as $faq)
+        @foreach(array_filter($post->article_faq, fn ($f) => !empty($f['q']) && !empty($f['a'])) as $faq)
         {
             "@type": "Question",
-            "name": "{{ addslashes($faq['q'] ?? '') }}",
-            "acceptedAnswer": { "@type": "Answer", "text": "{{ addslashes($faq['a'] ?? '') }}" }
+            "name": {!! json_encode($faq['q'], JSON_UNESCAPED_UNICODE) !!},
+            "acceptedAnswer": { "@type": "Answer", "text": {!! json_encode(strip_tags($faq['a']), JSON_UNESCAPED_UNICODE) !!} }
         }@if(!$loop->last),@endif
         @endforeach
     ]
@@ -161,18 +161,7 @@
                     <div class="ml-auto flex items-center gap-4 text-xs text-gray-400">
                         <span>{{ $post->readingTimeMinutes() }} min read</span>
                         <span>{{ number_format($post->view_count) }} views</span>
-                        @if(auth()->check() && auth()->id() === $post->author_id)
-                        <a href="/posts/{{ $post->id }}/edit"
-                            class="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded-lg hover:bg-amber-100 transition-colors font-medium">
-                            ✏️ Edit
-                        </a>
-                        <form method="POST" action="/posts/{{ $post->id }}" onsubmit="return confirm('Delete this post? This cannot be undone.');">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1 bg-red-50 text-red-600 border border-red-200 rounded-lg hover:bg-red-100 transition-colors font-medium">
-                                🗑️ Delete
-                            </button>
-                        </form>
-                        @endif
+                        <x-post-menu :post="$post" />
                     </div>
                 </div>
 
@@ -194,14 +183,21 @@
                 <x-content-locker :post="$post">
                     @if(is_array($post->body))
                         @foreach($post->body as $block)
-                            @if(($block['type'] ?? '') === 'paragraph')
+                            @if(is_string($block['content'] ?? null) && preg_match('/^\s*\[poll:(\d+)\]\s*$/', $block['content'], $_m))
+                                @php $_poll = \App\Domains\Blog\Models\Poll::with('options')->find($_m[1]); @endphp
+                                @if($_poll && $_poll->canBeSeenBy(auth()->user()))<div class="not-prose my-4">@include('partials.poll-card', ['poll' => $_poll])</div>@endif
+                            @elseif(($block['type'] ?? '') === 'paragraph')
                                 <p>{{ $block['content'] ?? '' }}</p>
                             @elseif(($block['type'] ?? '') === 'heading')
                                 <h2>{{ $block['content'] ?? '' }}</h2>
+                            @elseif(($block['type'] ?? '') === 'html')
+                                {!! \App\Support\TrustedHtml::sanitize($block['content'] ?? '') !!}
                             @else
                                 <p>{{ $block['content'] ?? json_encode($block) }}</p>
                             @endif
                         @endforeach
+                    @elseif(is_string($post->body) && \App\Support\TrustedHtml::looksLikeHtml($post->body))
+                        {!! \App\Support\TrustedHtml::sanitize($post->body) !!}
                     @else
                         {!! nl2br(e($post->body)) !!}
                     @endif
@@ -320,23 +316,23 @@
                 </div>
                 @endif
 
-                {{-- ═══════════════════ FAQ ═══════════════════ --}}
+                {{-- ═══════════════════ FAQ (highlighted — Google FAQ rich-result source) ═══════════════════ --}}
                 @if($post->article_faq && count($post->article_faq))
-                <div class="mt-8 pt-6 border-t border-gray-100" x-data="{ open: null }">
-                    <h4 class="text-sm font-bold text-gray-700 mb-4 flex items-center gap-2">
-                        <svg class="w-4 h-4 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <div class="mt-8 p-5 rounded-2xl bg-gradient-to-br from-brand-50 to-white dark:from-gray-800 dark:to-gray-800 border border-brand-100 dark:border-gray-700" x-data="{ open: null }">
+                    <h4 class="text-base font-bold text-brand-700 dark:text-brand-400 mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         Frequently Asked Questions
                     </h4>
                     <div class="space-y-2">
                         @foreach($post->article_faq as $i => $faq)
                         @if(!empty($faq['q']))
-                        <div class="border border-gray-100 rounded-xl overflow-hidden" x-data="{ open: false }">
+                        <div class="border border-brand-100 dark:border-gray-700 rounded-xl overflow-hidden bg-white dark:bg-gray-800" x-data="{ open: false }">
                             <button type="button" @click="open = !open"
-                                class="w-full flex items-center justify-between px-4 py-3 text-left bg-gray-50 hover:bg-gray-100 transition-colors">
-                                <span class="text-sm font-semibold text-gray-800">{{ $faq['q'] }}</span>
-                                <svg class="w-4 h-4 text-gray-400 flex-shrink-0 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                class="w-full flex items-center justify-between px-4 py-3 text-left bg-white dark:bg-gray-800 hover:bg-brand-50 dark:hover:bg-gray-700 transition-colors">
+                                <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ $faq['q'] }}</span>
+                                <svg class="w-4 h-4 text-brand-400 flex-shrink-0 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </button>
-                            <div x-show="open" x-collapse class="px-4 py-3 text-sm text-gray-600 bg-white">
+                            <div x-show="open" x-collapse class="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 bg-brand-50/40 dark:bg-gray-750">
                                 {{ $faq['a'] ?? '' }}
                             </div>
                         </div>
@@ -423,63 +419,6 @@
                     </button>
                     <span x-show="shares > 0" class="text-xs text-gray-400 ml-1" x-text="shares + ' shares'"></span>
                     </div>
-
-                    @auth
-                    {{-- Bookmark button --}}
-                    <div class="ml-auto flex items-center gap-2 relative"
-                        x-data="{ saved: {{ $isBookmarked ? 'true' : 'false' }}, loading: false }"
-                        x-cloak>
-                        <button
-                            @click="
-                                loading = true;
-                                fetch('/bookmark/{{ $post->id }}', { method: 'POST', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content } })
-                                .then(r => r.json())
-                                .then(d => { saved = d.action === 'saved'; loading = false; })
-                                .catch(() => loading = false)
-                            "
-                            :disabled="loading"
-                            :class="saved ? 'bg-brand-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
-                            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50">
-                            <span x-text="saved ? '🔖 सेभ गरियो' : '🔖 सेभ गर्नुहोस्'"></span>
-                        </button>
-                        {{-- Report button --}}
-                        <div x-data="{ open: false, done: false, reason: '', sending: false }">
-                            <button @click="open = !open" title="Report this article"
-                                class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors">
-                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6H10.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/></svg>
-                                Report
-                            </button>
-                            <div x-show="open" x-cloak @click.outside="open = false"
-                                class="absolute z-20 right-0 mt-2 w-64 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl p-4">
-                                <template x-if="done">
-                                    <p class="text-sm text-green-600 text-center py-2">✓ Report submitted. Thank you.</p>
-                                </template>
-                                <template x-if="!done">
-                                    <div>
-                                        <p class="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">Why are you reporting this?</p>
-                                        <select x-model="reason" class="w-full text-xs border border-gray-200 dark:border-gray-600 rounded-lg px-2 py-1.5 mb-3 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300">
-                                            <option value="">Select a reason…</option>
-                                            <option value="spam">Spam or misleading</option>
-                                            <option value="misinformation">Misinformation</option>
-                                            <option value="hate_speech">Hate speech / harassment</option>
-                                            <option value="violence">Violence / dangerous content</option>
-                                            <option value="copyright">Copyright violation</option>
-                                            <option value="other">Other</option>
-                                        </select>
-                                        <button :disabled="!reason || sending" @click="
-                                            sending = true;
-                                            fetch('/report', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }, body: JSON.stringify({ type: 'post', id: {{ $post->id }}, reason }) })
-                                            .then(r => r.json()).then(() => { done = true; sending = false; }).catch(() => { sending = false; });
-                                        "
-                                        class="w-full text-xs bg-red-600 text-white rounded-lg py-1.5 font-semibold disabled:opacity-50 hover:bg-red-700 transition-colors">
-                                            Submit Report
-                                        </button>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-                    </div>
-                    @endauth
                 </div>
             </div>
         </div>

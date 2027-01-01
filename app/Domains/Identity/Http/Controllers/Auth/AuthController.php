@@ -90,6 +90,12 @@ class AuthController extends Controller
             abort(403, 'Registration is currently disabled.');
         }
         $customFields = CustomField::activeFor('user')->where('show_in_registration', true)->values();
+        // An invite link: remembered for a month in case they sign up later.
+        $code = request()->query('ref');
+        if (is_string($code) && preg_match('/^[A-Za-z0-9_-]{1,50}$/', $code)) {
+            cookie()->queue(\App\Domains\Rewards\Services\Referrals::COOKIE, $code, 60 * 24 * 30);
+        }
+
         return view('auth.register', compact('customFields'));
     }
 

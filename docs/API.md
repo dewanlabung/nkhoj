@@ -17,6 +17,7 @@ confirmation is required, `auth/register` returns `verification_required` and no
 
 ## Public reading
 `posts`, `posts/{slug}`, `categories`, `events`, `events/{slug}`, `recipes`, `recipes/{slug}`,
+`communities`, `communities/{slug}`, `communities/{slug}/posts`,
 `questions`, `questions/{slug}`, `pages`, `pages/{slug}`, `pages/{slug}/posts`,
 `stories`, `stories/{id}`, `hashtags`, `hashtags/{slug}`, `search`, `users/{username}`, `blog`,
 `reaction-types`, `custom-fields`
@@ -25,6 +26,37 @@ confirmation is required, `auth/register` returns `verification_required` and no
 on the website: one call returns `data.topics` (the tab bar), `data.active_topic`,
 `data.top_authors`, `data.popular_pages`, `data.trending_tags`, `data.top_stories`,
 `data.picks` and `data.latest` (paginated, same `meta` shape as other lists).
+
+## Government sources
+| Method | Path | What it returns |
+|---|---|---|
+| GET | `/gov-sources` | Switched-on official sources: key, names, category and website. Read limit 120 a minute. Sources are managed only in the admin panel. |
+
+## Polls
+| Method | Path | What it returns |
+|---|---|---|
+| GET | `/polls` | The 30 newest public polls with their answers and vote counts. Read limit 120 a minute. |
+
+## Points and invitations
+| Method | Path | What it returns |
+|---|---|---|
+| GET | `/me/rewards` (token) | Coin balance, the ways to earn, the invite link and its counts. 60 a minute. |
+
+Apps receive alerts through `/device-tokens` (FCM). The website's own browser alerts are not part of the app API.
+
+## Visa center
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/visa/types` | The visa types the site describes. Public. |
+| GET | `/visa/rules` | Checked rules for changing from one visa to another. Public. |
+| GET | `/visa/tests` | Point tests with their choices and points. Public. |
+| GET | `/me/visa` (token) | Your dates, days left, timeline and goal progress. 60 a minute. |
+| PUT | `/me/visa` (write token) | Saves everything at once: `visa_code`, `visa_start`, `visa_end`, `contract_start`, `contract_end`, `remind`, `stages[]` (`code`, `start` and `end` as YYYY-MM), `goal_code`, `goal_date`, `income`, `kiip`, `topik`, `volunteer`, `age`, `degree` (0–4), `married`, `checks[]`. 30 a minute. |
+| GET | `/me/visa/analytics` (token) | The same as `/me/visa`, with `mismatch` and `years` for the chart. |
+| PUT | `/me/visa/dates` (write token) | Only `visa_end`, `contract_end`, optional `visa_start`, `contract_start` (YYYY-MM-DD), `mismatch`, `remind`. |
+| PUT | `/me/visa/goal` (write token) | Only `visa_code`, `entry_date`, `goal_code`, `goal_date`, `stages[]`. |
+| PUT | `/me/visa/readiness` (write token) | `year`, and any of `income`, `kiip`, `topik`, `assets`, `degree`, targets, `checks[]`. |
+| DELETE | `/me/visa` (write token) | Removes your saved details. |
 
 ## Reactions
 
@@ -111,6 +143,30 @@ mandatory custom field value is rejected and the ticket is never created.
 
 Recipes are their own module again as of 2026-12-30 (they were briefly stored as a `post`
 with `post_format=recipe`); the `/recipes*` JSON fields above are unchanged either way.
+
+## Samaj
+
+Groups members join and post into together — public, closed (join needs approval) or
+secret (members-only). Renamed from "Communities" (2027-01); same endpoints, `/samaj`
+prefix. Not part of the generic "Your own content" table above since membership, not
+ownership, is what gates reading and posting.
+
+| Call | Does |
+|---|---|
+| `GET samaj` (`?q=`) | public Samaj, most members first |
+| `GET samaj/{slug}` | one Samaj (403 if private and you're not an approved member/admin) |
+| `GET samaj/{slug}/posts` | its posts (published only, plus your own pending ones) |
+| `GET me/samaj` (token) | Samaj you've joined |
+| `POST samaj` (`name`, `privacy`, `category_id?`, `description?`, `require_post_approval?`, `cover?`) | create — you become its first admin/owner |
+| `POST samaj/{slug}/join` | join (pending if closed/secret) — limited to 20 a minute |
+| `POST samaj/{slug}/leave` | leave (the creator/owner can never leave; other admins can't if they're the only one left) |
+| `POST samaj/{slug}/posts` (`body`) | post into a Samaj you've joined — limited to 15 a minute; held for approval if the Samaj requires it |
+| `POST samaj/{slug}/pin` | toggle pinning the Samaj on your own list |
+| `POST samaj/{slug}/notifications` (`level`: `all`\|`highlights`\|`off`) | set how much this Samaj notifies you |
+
+Moderation (approving members/posts, invites, settings, admin roles), reporting a Samaj
+or a post (website's generic `/report`), the AI fact-check banner, plus the Timeline
+and Proposals governance features are website-only for now.
 
 ## AI Spam Guard
 `GET spam-guard/status` (signed in) returns the caller's own moderation status —

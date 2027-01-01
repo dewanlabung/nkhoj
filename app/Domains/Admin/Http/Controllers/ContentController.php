@@ -38,6 +38,14 @@ class ContentController extends BaseAdminController
         if ($request->filled('status'))      $query->where('status', $request->status);
         if ($request->filled('post_format')) $query->where('post_format', $request->post_format);
         if ($request->filled('q'))           $query->where('title', 'like', '%' . $request->q . '%');
+        if ($request->boolean('incomplete')) {
+            $query->where(function ($q) {
+                $q->whereNull('seo_title')->orWhere('seo_title', '')
+                    ->orWhereNull('seo_desc')->orWhere('seo_desc', '')
+                    ->orWhereNull('sources')->orWhere('sources', '[]')
+                    ->orWhereNull('article_faq')->orWhere('article_faq', '[]');
+            });
+        }
         return view('admin.posts', [
             'posts'   => $query->latest()->paginate(20),
             'allTags' => Tag::orderBy('name_en')->get(['id', 'name_en']),
@@ -343,6 +351,59 @@ class ContentController extends BaseAdminController
         $this->requireAdmin();
         Recipe::findOrFail($id)->delete();
         return back()->with('success', 'Recipe deleted.');
+    }
+
+    // ── Samaj ──────────────────────────────────────────────────
+
+    public function samaj(Request $request)
+    {
+        $this->requireAdmin();
+        $query = \App\Domains\Samaj\Models\Samaj::with('creator');
+        if ($request->filled('q')) $query->where('name', 'like', '%' . $request->q . '%');
+        $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
+        return view('admin.samaj', [
+            'samajs' => $query->latest()->paginate($perPage)->withQueryString(),
+            'stats' => [
+                'total'   => \App\Domains\Samaj\Models\Samaj::count(),
+                'public'  => \App\Domains\Samaj\Models\Samaj::where('privacy', 'public')->count(),
+                'pending_posts' => \App\Domains\Samaj\Models\SamajPost::where('status', 'pending')->count(),
+                'pending_timeline' => \App\Domains\Samaj\Models\SamajTimelineEntry::where('status', 'pending')->count(),
+                'open_proposals' => \App\Domains\Samaj\Models\SamajProposal::where('status', 'open')->count(),
+            ],
+        ]);
+    }
+
+    public function bulkSamajAction(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:feature,unfeature,delete',
+            'ids'    => 'required|array',
+            'ids.*'  => 'integer',
+        ]);
+
+        match ($data['action']) {
+            'feature'   => \App\Domains\Samaj\Models\Samaj::whereIn('id', $data['ids'])->update(['is_featured' => true]),
+            'unfeature' => \App\Domains\Samaj\Models\Samaj::whereIn('id', $data['ids'])->update(['is_featured' => false]),
+            'delete'    => \App\Domains\Samaj\Models\Samaj::whereIn('id', $data['ids'])->delete(),
+        };
+
+        return back()->with('success', 'Bulk action applied.');
+    }
+
+    public function toggleSamajFeatured(int $id)
+    {
+        $this->requireAdmin();
+        $samaj = \App\Domains\Samaj\Models\Samaj::findOrFail($id);
+        $samaj->update(['is_featured' => !$samaj->is_featured]);
+        return back()->with('success', $samaj->is_featured ? 'Samaj featured.' : 'Samaj unfeatured.');
+    }
+
+    public function deleteSamaj(int $id)
+    {
+        $this->requireAdmin();
+        \App\Domains\Samaj\Models\Samaj::findOrFail($id)->delete();
+        return back()->with('success', 'Samaj deleted.');
     }
 
     // ── Event Categories ─────────────────────────────────────────

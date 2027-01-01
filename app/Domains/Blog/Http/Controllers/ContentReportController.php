@@ -4,6 +4,10 @@ namespace App\Domains\Blog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 
+use App\Domains\Events\Models\Event;
+use App\Domains\Recipes\Models\Recipe;
+use App\Domains\Samaj\Models\Samaj;
+use App\Domains\Samaj\Models\SamajPost;
 use App\Models\Blog\Comment;
 use App\Models\LoggingAnalytics\ContentReport;
 use App\Models\Blog\Post;
@@ -20,16 +24,21 @@ class ContentReportController extends Controller
         }
 
         $request->validate([
-            'type'    => 'required|in:post,comment,story',
+            'type'    => 'required|in:post,comment,story,recipe,event,samaj,samaj_post',
             'id'      => 'required|integer',
             'reason'  => 'required|in:spam,misinformation,hate_speech,violence,copyright,other',
             'details' => 'nullable|string|max:500',
         ]);
 
         $type = match ($request->input('type')) {
-            'post'   => Post::class,
-            'story'  => Story::class,
-            default  => Comment::class,
+            'post'       => Post::class,
+            'story'      => Story::class,
+            'recipe'     => Recipe::class,
+            'event'      => Event::class,
+            'samaj'      => Samaj::class,
+            'samaj_post' => SamajPost::class,
+            'comment'    => Comment::class,
+            default      => Comment::class,
         };
 
         $existing = ContentReport::where([

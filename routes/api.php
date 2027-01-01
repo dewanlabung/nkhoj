@@ -32,10 +32,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/events/{slug}',      [V1\EventController::class, 'show']);
         Route::get('/recipes',            [V1\RecipeController::class, 'index']);
         Route::get('/recipes/{slug}',     [V1\RecipeController::class, 'show']);
+        Route::get('/samaj',               [V1\SamajController::class, 'index']);
+        Route::get('/samaj/{slug}',        [V1\SamajController::class, 'show'])->middleware('optional.auth:sanctum');
+        Route::get('/samaj/{slug}/posts',  [V1\SamajController::class, 'posts'])->middleware('optional.auth:sanctum');
         Route::get('/search',             [V1\SearchController::class, 'index']);
         Route::get('/hashtags',           [V1\HashtagController::class, 'index']);
         Route::get('/hashtags/{slug}',    [V1\HashtagController::class, 'show']);
         Route::get('/categories',         [V1\CategoryController::class, 'index']);
+        Route::get('/gov-sources',        [V1\GovSourceController::class, 'index']);
+        Route::get('/polls',              [V1\PollController::class, 'index']);
+        Route::get('/visa/types',         [V1\VisaController::class, 'types']);
+        Route::get('/visa/tests',         [V1\VisaController::class, 'quizzes']);
+        Route::get('/visa/rules',         [V1\VisaController::class, 'rules']);
         Route::get('/reaction-types',     [V1\ReactionTypeController::class, 'index']);
         Route::get('/custom-fields',      [V1\CustomFieldController::class, 'index']);
         Route::get('/questions',          [V1\QuestionController::class, 'index']);
@@ -54,6 +62,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // Device tokens (push notifications)
         Route::post('/device-tokens',    [V1\DeviceTokenController::class, 'register']);
         Route::delete('/device-tokens',  [V1\DeviceTokenController::class, 'unregister']);
+
+        Route::get('/me/visa',           [V1\VisaController::class, 'show'])->middleware('throttle:60,1,visa');
+        Route::put('/me/visa',           [V1\VisaController::class, 'save'])->middleware([\App\Http\Middleware\EnsureApiWriter::class, 'throttle:30,1,visa-save']);
+        Route::get('/me/visa/analytics', [V1\VisaController::class, 'show'])->middleware('throttle:60,1,visa');
+        foreach (['dates', 'goal', 'readiness'] as $section) {
+            Route::put("/me/visa/{$section}", [V1\VisaController::class, 'saveSection'])->defaults('section', $section)->middleware([\App\Http\Middleware\EnsureApiWriter::class, 'throttle:30,1,visa-save']);
+        }
+        Route::delete('/me/visa',        [V1\VisaController::class, 'destroy'])->middleware([\App\Http\Middleware\EnsureApiWriter::class, 'throttle:30,1,visa-save']);
+        Route::get('/me/rewards',        [V1\RewardController::class, 'show'])->middleware('throttle:60,1,rewards');
 
         // Account
         Route::get('/account/me',        [AccountApiController::class, 'me']);
@@ -84,6 +101,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/recipes', [V1\RecipeController::class, 'store']);
             Route::match(['patch', 'post'], '/recipes/{id}', [V1\RecipeController::class, 'update'])->whereNumber('id');
             Route::delete('/recipes/{id}', [V1\RecipeController::class, 'destroy'])->whereNumber('id');
+            Route::get('/me/samaj', [V1\SamajController::class, 'mine'])->withoutMiddleware($writer);
+            Route::post('/samaj', [V1\SamajController::class, 'store']);
+            Route::post('/samaj/{slug}/join', [V1\SamajController::class, 'join'])->middleware('throttle:20,1,samaj-join');
+            Route::post('/samaj/{slug}/leave', [V1\SamajController::class, 'leave']);
+            Route::post('/samaj/{slug}/posts', [V1\SamajController::class, 'storePost'])->middleware('throttle:15,1,samaj-post');
+            Route::post('/samaj/{slug}/pin', [V1\SamajController::class, 'togglePin']);
+            Route::post('/samaj/{slug}/notifications', [V1\SamajController::class, 'setNotificationLevel']);
             Route::get('/me/questions', [V1\QuestionController::class, 'mine'])->withoutMiddleware($writer);
             Route::get('/me/questions/{id}', [V1\QuestionController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
             Route::post('/questions', [V1\QuestionController::class, 'store']);

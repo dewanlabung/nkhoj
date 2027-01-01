@@ -43,17 +43,23 @@ class BlogController extends Controller
             $request->attributes->set('page_cache_skip', true);
         }
 
-        $base = fn () => Post::withoutBody()->with(['author', 'category'])->published()
+        $base = fn () => Post::withoutBody()->with(['author', 'category'])->withCount('comments')->published()
             ->when($activeTopic, fn ($q) => $q->where('category_id', $activeTopic->id));
 
         $cacheKey = 'blog_top_picks_' . ($activeTopic->slug ?? 'all');
 
+        // $topStories/$picks are cached sitewide (one key per topic, not per viewer) — public only,
+        // same reasoning as the homepage's hero strip/editor's pick.
         [$topStories, $picks] = Cache::remember($cacheKey, 300, fn () => [
-            $base()->orderByDesc('is_featured')->orderByDesc('view_count')->limit(3)->get(),
-            $base()->orderByDesc('view_count')->offset(3)->limit(5)->get(),
+            $base()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                ->orderByDesc('is_featured')->orderByDesc('view_count')->limit(5)->get(),
+            $base()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                ->orderByDesc('view_count')->offset(5)->limit(5)->get(),
         ]);
 
+        // Not cached — safe to personalize per viewer.
         $latest = $base()
+            ->visibleTo(auth()->user())
             ->whereNotIn('id', $topStories->pluck('id')->merge($picks->pluck('id')))
             ->latest('published_at')->paginate(12)->withQueryString();
 
@@ -88,7 +94,9 @@ class BlogController extends Controller
 
                 return $ranked->map(fn ($topic) => [
                     'topic' => $topic,
+                    // Cached sitewide, so public only — same reasoning as $topStories/$picks above.
                     'posts' => Post::withoutBody()->with('author')->published()
+                        ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
                         ->where('category_id', $topic->id)
                         ->latest('published_at')->limit(3)->get(),
                 ])->filter(fn ($group) => $group['posts']->isNotEmpty())->values();

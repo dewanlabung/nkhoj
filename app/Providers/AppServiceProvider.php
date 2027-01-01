@@ -49,6 +49,15 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
+        // Phone and desktop alerts for new notices, private messages and followed topics.
+        \Illuminate\Support\Facades\Event::listen('eloquent.saved: *', function (string $event, array $data) {
+            try {
+                app(\App\Domains\Notification\Services\PushTriggers::class)->saved($data[0]);
+            } catch (\Throwable $e) {
+                report($e); // an alert must never stop what caused it
+            }
+        });
+
         // Keep the search index in sync in real time; a full search:rebuild is only
         // needed for backfill or to clear out anything these events ever missed.
         \Illuminate\Support\Facades\Event::listen('eloquent.saved: *', function (string $event, array $data) {
