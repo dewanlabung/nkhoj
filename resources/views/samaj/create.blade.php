@@ -99,7 +99,7 @@
             <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Modules</p>
             <p class="text-xs text-gray-400 mb-3">Turn on the features this Samaj uses. You can change these any time in Settings.</p>
             <div class="space-y-2">
-                @foreach(['module_qna' => ['Q&A', $defaults['default_module_qna']], 'module_articles' => ['Articles', $defaults['default_module_articles']], 'module_timeline' => ['Timeline', $defaults['default_module_timeline']], 'module_proposals' => ['Proposals', $defaults['default_module_proposals']], 'module_events' => ['Events', $defaults['default_module_events']]] as $field => [$label, $default])
+                @foreach(['module_qna' => ['Q&A', $defaults['default_module_qna']], 'module_articles' => ['Articles', $defaults['default_module_articles']], 'module_timeline' => ['Timeline', $defaults['default_module_timeline']], 'module_proposals' => ['Proposals', $defaults['default_module_proposals']], 'module_events' => ['Events', $defaults['default_module_events']], 'module_aid' => ['Mutual aid board', $defaults['default_module_aid']], 'module_resources' => ['Local resources directory', $defaults['default_module_resources']], 'module_chapters' => ['Regional chapters', $defaults['default_module_chapters']]] as $field => [$label, $default])
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" name="{{ $field }}" value="1" {{ old($field, $default) ? 'checked' : '' }} class="rounded border-gray-300">
                     <span class="text-sm text-gray-700 dark:text-gray-300">{{ $label }}</span>

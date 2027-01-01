@@ -17,7 +17,7 @@ class Samaj extends Model
     protected $fillable = [
         'uuid', 'name', 'slug', 'description', 'rules', 'mission', 'goals', 'category_id', 'created_by_id',
         'privacy', 'require_post_approval', 'member_post_limit_per_day',
-        'module_qna', 'module_articles', 'module_timeline', 'module_proposals', 'module_events',
+        'module_qna', 'module_articles', 'module_timeline', 'module_proposals', 'module_events', 'module_aid', 'module_resources', 'module_chapters',
         'cover_url', 'icon_url', 'members_count', 'posts_count', 'is_featured',
     ];
 
@@ -31,6 +31,9 @@ class Samaj extends Model
             'module_timeline'       => 'boolean',
             'module_proposals'      => 'boolean',
             'module_events'         => 'boolean',
+            'module_aid'            => 'boolean',
+            'module_resources'      => 'boolean',
+            'module_chapters'       => 'boolean',
             'is_featured'           => 'boolean',
         ];
     }
@@ -76,6 +79,21 @@ class Samaj extends Model
     public function proposals(): HasMany
     {
         return $this->hasMany(SamajProposal::class);
+    }
+
+    public function aidPosts(): HasMany
+    {
+        return $this->hasMany(SamajAidPost::class);
+    }
+
+    public function resources(): HasMany
+    {
+        return $this->hasMany(SamajResource::class);
+    }
+
+    public function chapters(): HasMany
+    {
+        return $this->hasMany(SamajChapter::class);
     }
 
     public function scopeVisibleTo($query, ?User $viewer)

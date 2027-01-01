@@ -427,6 +427,9 @@ class ContentController extends BaseAdminController
             'default_module_timeline'           => 'nullable|boolean',
             'default_module_proposals'          => 'nullable|boolean',
             'default_module_events'             => 'nullable|boolean',
+            'default_module_aid'                => 'nullable|boolean',
+            'default_module_resources'          => 'nullable|boolean',
+            'default_module_chapters'           => 'nullable|boolean',
             'default_member_post_limit_per_day' => 'required|integer|min:0|max:1000',
         ]);
 
@@ -436,6 +439,9 @@ class ContentController extends BaseAdminController
             'default_module_timeline'           => $request->boolean('default_module_timeline'),
             'default_module_proposals'          => $request->boolean('default_module_proposals'),
             'default_module_events'             => $request->boolean('default_module_events'),
+            'default_module_aid'                => $request->boolean('default_module_aid'),
+            'default_module_resources'          => $request->boolean('default_module_resources'),
+            'default_module_chapters'           => $request->boolean('default_module_chapters'),
             'default_member_post_limit_per_day' => $data['default_member_post_limit_per_day'],
         ]);
 

@@ -4,8 +4,13 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domains\Samaj\Models\Samaj;
 use App\Domains\Samaj\Models\SamajAdmin;
+use App\Domains\Samaj\Models\SamajAidResponse;
+use App\Domains\Samaj\Models\SamajChapterMember;
 use App\Domains\Samaj\Models\SamajMember;
 use App\Domains\Samaj\Models\SamajPost;
+use App\Domains\Samaj\Models\SamajResource;
+use App\Domains\Samaj\Models\SamajResourceVouch;
+use App\Jobs\CreateNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -70,6 +75,9 @@ class SamajController extends ContentController
                 'module_timeline'            => $defaults['default_module_timeline'],
                 'module_proposals'           => $defaults['default_module_proposals'],
                 'module_events'              => $defaults['default_module_events'],
+                'module_aid'                 => $defaults['default_module_aid'],
+                'module_resources'           => $defaults['default_module_resources'],
+                'module_chapters'            => $defaults['default_module_chapters'],
             ]);
 
             SamajAdmin::create(['samaj_id' => $samaj->id, 'user_id' => $request->user()->id, 'role' => 'admin']);
@@ -93,6 +101,7 @@ class SamajController extends ContentController
 
         if ($status === 'approved') {
             $samaj->increment('members_count');
+            \App\Domains\Samaj\Services\BuddyPairing::assign($samaj, $user);
         }
 
         return $this->one(['status' => $status]);
@@ -146,6 +155,18 @@ class SamajController extends ContentController
         return $this->one(['pinned' => (bool) $member->pinned_at]);
     }
 
+    public function toggleBuddy(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to be a welcome buddy.');
+
+        $member = $samaj->memberRowFor($user);
+        $member->update(['is_buddy' => !$member->is_buddy]);
+
+        return $this->one(['is_buddy' => (bool) $member->is_buddy]);
+    }
+
     public function setNotificationLevel(Request $request, string $slug)
     {
         $samaj = Samaj::where('slug', $slug)->firstOrFail();
@@ -180,5 +201,198 @@ class SamajController extends ContentController
         }
 
         return $this->one($post->only('id', 'uuid', 'status'), 201);
+    }
+
+    public function aidPosts(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isVisibleTo($request->user()), 403, 'This Samaj is private.');
+        abort_unless($samaj->module_aid, 404);
+
+        return $this->paged(
+            $samaj->aidPosts()->open()
+                ->with(['user:id,name,username,avatar_url', 'responses.user:id,name,username,avatar_url'])
+                ->latest()
+        );
+    }
+
+    public function storeAidPost(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to post on its aid board.');
+        abort_unless($samaj->module_aid, 404);
+
+        $data = $request->validate([
+            'type'  => 'required|in:offer,need',
+            'title' => 'required|string|max:160',
+            'body'  => 'nullable|string|max:2000',
+        ]);
+
+        $post = $samaj->aidPosts()->create([
+            'user_id' => $user->id,
+            'type'    => $data['type'],
+            'title'   => $data['title'],
+            'body'    => $data['body'] ?? null,
+            'status'  => 'open',
+        ]);
+
+        return $this->one($post->only('id', 'type', 'title', 'status'), 201);
+    }
+
+    public function respondToAidPost(Request $request, string $slug, int $postId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+        abort_unless($samaj->canPost($user), 403);
+
+        $post = $samaj->aidPosts()->where('id', $postId)->open()->firstOrFail();
+        abort_if($post->user_id === $user->id, 403, "You can't respond to your own post.");
+
+        $data = $request->validate(['message' => 'nullable|string|max:300']);
+
+        SamajAidResponse::updateOrCreate(
+            ['aid_post_id' => $post->id, 'user_id' => $user->id],
+            ['message' => $data['message'] ?? null]
+        );
+
+        CreateNotification::dispatch($post->user_id, 'samaj_aid_response', [
+            'title'   => ($post->type === 'need' ? 'Someone can help: ' : 'Someone is interested: ') . $post->title,
+            'message' => $user->name . ($data['message'] ?? '' ? ' — "' . $data['message'] . '"' : '') . ' responded to your post in ' . $samaj->name . '.',
+            'url'     => "/samaj/{$samaj->slug}",
+        ]);
+
+        return $this->done('Response sent.');
+    }
+
+    public function resolveAidPost(Request $request, string $slug, int $postId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+
+        $post = $samaj->aidPosts()->where('id', $postId)->firstOrFail();
+        abort_unless($post->user_id === $user->id || $samaj->isAdminOrMod($user), 403);
+
+        $post->update(['status' => 'resolved', 'resolved_at' => now()]);
+
+        return $this->done('Marked as resolved.');
+    }
+
+    public function resources(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isVisibleTo($request->user()), 403, 'This Samaj is private.');
+        abort_unless($samaj->module_resources, 404);
+
+        return $this->paged(
+            $samaj->resources()->approved()->withCount('vouches')->orderByDesc('vouches_count')
+        );
+    }
+
+    public function storeResource(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to add to its resource directory.');
+        abort_unless($samaj->module_resources, 404);
+
+        $data = $request->validate([
+            'category'  => 'required|in:' . implode(',', array_keys(SamajResource::categories())),
+            'name'      => 'required|string|max:160',
+            'phone'     => 'nullable|string|max:40',
+            'address'   => 'nullable|string|max:255',
+            'languages' => 'nullable|string|max:160',
+            'notes'     => 'nullable|string|max:1000',
+        ]);
+
+        $resource = $samaj->resources()->create($data + ['submitted_by_id' => $user->id, 'status' => 'pending']);
+
+        return $this->one($resource->only('id', 'name', 'category', 'status'), 201);
+    }
+
+    public function vouchResource(Request $request, string $slug, int $resourceId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+        abort_unless($samaj->canPost($user), 403);
+
+        $resource = $samaj->resources()->where('id', $resourceId)->where('status', 'approved')->firstOrFail();
+
+        $vouch = SamajResourceVouch::where('resource_id', $resource->id)->where('user_id', $user->id)->first();
+        if ($vouch) {
+            $vouch->delete();
+            return $this->one(['vouched' => false]);
+        }
+
+        SamajResourceVouch::create(['resource_id' => $resource->id, 'user_id' => $user->id]);
+
+        return $this->one(['vouched' => true]);
+    }
+
+    public function chapters(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isVisibleTo($request->user()), 403, 'This Samaj is private.');
+        abort_unless($samaj->module_chapters, 404);
+
+        return $this->paged($samaj->chapters()->orderByDesc('members_count'));
+    }
+
+    public function storeChapter(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to start a chapter.');
+        abort_unless($samaj->module_chapters, 404);
+
+        $data = $request->validate(['name' => 'required|string|max:80']);
+        abort_if($samaj->chapters()->where('name', $data['name'])->exists(), 422, 'A chapter with that name already exists.');
+
+        $chapter = $samaj->chapters()->create(['created_by_id' => $user->id, 'name' => $data['name']]);
+        SamajChapterMember::create(['chapter_id' => $chapter->id, 'user_id' => $user->id]);
+        $chapter->increment('members_count');
+
+        return $this->one($chapter->only('id', 'name', 'members_count'), 201);
+    }
+
+    public function joinChapter(Request $request, string $slug, int $chapterId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+        abort_unless($samaj->canPost($user), 403);
+
+        $chapter = $samaj->chapters()->where('id', $chapterId)->firstOrFail();
+        abort_if($chapter->hasMember($user), 422, "You're already in this chapter.");
+
+        DB::transaction(function () use ($samaj, $chapter, $user) {
+            $existing = SamajChapterMember::where('user_id', $user->id)
+                ->whereIn('chapter_id', $samaj->chapters()->pluck('id'))
+                ->first();
+            if ($existing) {
+                $existing->chapter()->decrement('members_count');
+                $existing->delete();
+            }
+
+            SamajChapterMember::create(['chapter_id' => $chapter->id, 'user_id' => $user->id]);
+            $chapter->increment('members_count');
+        });
+
+        return $this->done("Joined {$chapter->name}.");
+    }
+
+    public function leaveChapter(Request $request, string $slug, int $chapterId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+
+        $chapter = $samaj->chapters()->where('id', $chapterId)->firstOrFail();
+        $membership = SamajChapterMember::where('chapter_id', $chapter->id)->where('user_id', $user->id)->first();
+
+        if ($membership) {
+            $membership->delete();
+            $chapter->decrement('members_count');
+        }
+
+        return $this->done('Left the chapter.');
     }
 }

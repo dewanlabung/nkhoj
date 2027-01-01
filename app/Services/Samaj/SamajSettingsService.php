@@ -23,6 +23,9 @@ class SamajSettingsService
             'default_module_timeline'            => true,
             'default_module_proposals'           => true,
             'default_module_events'               => false,
+            'default_module_aid'                  => false,
+            'default_module_resources'            => false,
+            'default_module_chapters'             => false,
             'default_member_post_limit_per_day'  => 3,
         ];
     }

@@ -9,6 +9,12 @@
         <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Share your event with the community</p>
     </div>
 
+    @if($samaj)
+    <div class="mb-5 px-4 py-3 bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 rounded-xl text-brand-700 dark:text-brand-400 text-sm">
+        Creating this inside <a href="/samaj/{{ $samaj->slug }}" class="font-semibold underline">{{ $samaj->name }}</a> — its members will see it on the Samaj page and can RSVP.
+    </div>
+    @endif
+
     <form method="POST" action="/events" enctype="multipart/form-data" class="space-y-4"
           x-data="{
               tags: [],
@@ -21,6 +27,7 @@
           }"
           @submit="$refs.tagsHidden.value = tags.join(', ')">
         @csrf
+        @if($samaj)<input type="hidden" name="samaj_id" value="{{ $samaj->id }}">@endif
         <input type="hidden" name="tags" x-ref="tagsHidden" :value="tags.join(', ')">
 
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6 space-y-4">
