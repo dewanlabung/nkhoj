@@ -24,8 +24,15 @@
             </div>
             @endguest
 
+            @if($samaj)
+            <div class="mb-5 px-4 py-3 bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 rounded-xl text-brand-700 dark:text-brand-400 text-sm">
+                Asking inside <a href="/samaj/{{ $samaj->slug }}" class="font-semibold underline">{{ $samaj->name }}</a> — visible to its members.
+            </div>
+            @endif
+
             <form method="POST" action="/ask-question" enctype="multipart/form-data" class="space-y-5">
                 @csrf
+                @if($samaj)<input type="hidden" name="samaj_id" value="{{ $samaj->id }}">@endif
 
                 {{-- Title --}}
                 <div x-data="{

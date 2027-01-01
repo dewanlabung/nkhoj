@@ -17,7 +17,7 @@ class Question extends Model
     public function autoThumbnailTopicName(): ?string { return $this->category?->name_en; }
     public function autoThumbnailAccentColor(): ?string { return $this->category?->color; }
     protected $fillable = [
-        'user_id', 'title', 'slug', 'content', 'category_id', 'featured_image',
+        'user_id', 'samaj_id', 'title', 'slug', 'content', 'category_id', 'featured_image',
         'is_poll', 'is_anonymous', 'is_private', 'notify_email',
         'status', 'closed_reason', 'duplicate_of', 'views_count', 'answers_count',
         'best_answer_id', 'votes', 'edited_at',
@@ -32,6 +32,8 @@ class Question extends Model
 
     public function user()       { return $this->belongsTo(User::class); }
     public function category()   { return $this->belongsTo(Category::class); }
+    /** Null unless this question was asked inside a Samaj (group), scoped by samaj_id. */
+    public function samaj()      { return $this->belongsTo(\App\Domains\Samaj\Models\Samaj::class); }
     /** Accepted answer first, then highest-voted, then newest — not just reverse-chronological. */
     public function answers()    { return $this->hasMany(\App\Models\QnA\Answer::class)->orderByDesc('is_best')->orderByDesc('votes')->latest(); }
     public function bestAnswer() { return $this->belongsTo(\App\Models\QnA\Answer::class, 'best_answer_id'); }

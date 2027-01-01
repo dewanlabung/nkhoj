@@ -1,15 +1,15 @@
 @extends('layouts.app')
 @section('shell', 'off')
-@section('title', 'Create a Community – Nkhoj')
+@section('title', 'Create a Samaj – Nkhoj')
 
 @section('content')
 <div class="max-w-2xl mx-auto">
     <div class="mb-6">
-        <h1 class="text-2xl font-black text-gray-900 dark:text-white">Create a Community</h1>
+        <h1 class="text-2xl font-black text-gray-900 dark:text-white">Create a Samaj</h1>
         <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Bring people together around something you care about.</p>
     </div>
 
-    <form method="POST" action="/communities" enctype="multipart/form-data" class="space-y-4">
+    <form method="POST" action="/samaj" enctype="multipart/form-data" class="space-y-4">
         @csrf
 
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6 space-y-4">
@@ -25,7 +25,21 @@
                 <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Description</label>
                 <textarea name="description" rows="4" maxlength="3000"
                           class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"
-                          placeholder="What's this community about?">{{ old('description') }}</textarea>
+                          placeholder="What's this Samaj about?">{{ old('description') }}</textarea>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Mission</label>
+                <textarea name="mission" rows="2" maxlength="2000"
+                          class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"
+                          placeholder="Why this Samaj exists">{{ old('mission') }}</textarea>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Goals</label>
+                <textarea name="goals" rows="2" maxlength="2000"
+                          class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"
+                          placeholder="What this Samaj is working toward">{{ old('goals') }}</textarea>
             </div>
 
             <div>
@@ -71,8 +85,21 @@
             </label>
         </div>
 
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
+            <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Modules</p>
+            <p class="text-xs text-gray-400 mb-3">Turn on the features this Samaj uses. You can change these any time in Settings.</p>
+            <div class="space-y-2">
+                @foreach(['module_qna' => ['Q&A', true], 'module_articles' => ['Articles', true], 'module_timeline' => ['Timeline', true], 'module_proposals' => ['Proposals', true], 'module_events' => ['Events', false]] as $field => [$label, $default])
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" name="{{ $field }}" value="1" {{ old($field, $default) ? 'checked' : '' }} class="rounded border-gray-300">
+                    <span class="text-sm text-gray-700 dark:text-gray-300">{{ $label }}</span>
+                </label>
+                @endforeach
+            </div>
+        </div>
+
         <button type="submit" class="w-full py-3 rounded-2xl font-bold text-white text-sm transition-all"
-                style="background:linear-gradient(135deg,#059669,#0d9488)">Create Community</button>
+                style="background:linear-gradient(135deg,#059669,#0d9488)">Create Samaj</button>
     </form>
 </div>
 @endsection

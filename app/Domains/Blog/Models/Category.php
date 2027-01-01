@@ -114,9 +114,9 @@ class Category extends Model
         return $this->hasMany(Poll::class);
     }
 
-    public function communities()
+    public function samajs()
     {
-        return $this->hasMany(\App\Domains\Community\Models\Community::class);
+        return $this->hasMany(\App\Domains\Samaj\Models\Samaj::class);
     }
 
     public function parent()
