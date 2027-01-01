@@ -8,13 +8,14 @@ class AiPostTopic extends Model
 {
     protected $fillable = [
         'keyword', 'instructions', 'language', 'category_id', 'rss_source',
-        'frequency', 'is_active', 'last_run_at',
+        'frequency', 'is_active', 'last_run_at', 'attach_poll',
     ];
 
     protected function casts(): array
     {
         return [
             'is_active'   => 'boolean',
+            'attach_poll' => 'boolean',
             'last_run_at' => 'datetime',
         ];
     }

@@ -25,6 +25,36 @@ class PostContentCompleter
         return $this->parse($raw);
     }
 
+    /**
+     * Runs complete()/applyTo() over up to $limit posts missing SEO/FAQ/sources, so one call
+     * (a button click or a scheduled run) can't run away. Shared by the admin "Complete All
+     * Flagged" button and the ai:complete-posts scheduled command.
+     *
+     * @return array{done: int, failed: int, total: int}
+     */
+    public function completeFlagged(string $apiKey, string $model, int $limit = 20): array
+    {
+        $posts = Post::where(function ($q) {
+            $q->whereNull('seo_title')->orWhere('seo_title', '')
+                ->orWhereNull('seo_desc')->orWhere('seo_desc', '')
+                ->orWhereNull('sources')->orWhere('sources', '[]')
+                ->orWhereNull('article_faq')->orWhere('article_faq', '[]');
+        })->limit($limit)->get();
+
+        $done = 0;
+        $failed = 0;
+        foreach ($posts as $post) {
+            try {
+                $this->applyTo($post, $this->complete($post, $apiKey, $model));
+                $done++;
+            } catch (\Throwable $e) {
+                $failed++;
+            }
+        }
+
+        return ['done' => $done, 'failed' => $failed, 'total' => $posts->count()];
+    }
+
     public function applyTo(Post $post, array $data): void
     {
         $update = [];

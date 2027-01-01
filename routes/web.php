@@ -65,7 +65,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/posts/create', [DashboardController::class, 'create']);
     Route::get('/posts/mine', [DashboardController::class, 'index']);
     Route::post('/thumbnails/ai-background', [\App\Domains\Blog\Http\Controllers\ThumbnailAiController::class, 'store'])->middleware('throttle:6,1,thumb-ai', 'readonly.forbid');
-    Route::post('/posts', [DashboardController::class, 'store'])->middleware('readonly.forbid');
+    Route::post('/posts', [DashboardController::class, 'store'])->middleware('readonly.forbid', 'throttle:settings-posts');
     Route::get('/posts/{id}/edit', [DashboardController::class, 'edit'])->whereNumber('id');
     Route::put('/posts/{id}', [DashboardController::class, 'update'])->whereNumber('id');
     Route::delete('/posts/{id}', [DashboardController::class, 'destroy'])->whereNumber('id')->middleware('readonly.forbid');
@@ -104,14 +104,14 @@ Route::middleware('auth')->group(function () {
 });
 
 // Comments (auth or guest)
-Route::post('/posts/{slug}/comments', [CommentController::class, 'store'])->middleware('throttle:15,1', 'readonly.forbid');
+Route::post('/posts/{slug}/comments', [CommentController::class, 'store'])->middleware('throttle:settings-comments', 'readonly.forbid');
 Route::delete('/comments/{id}', [CommentController::class, 'destroy'])->middleware('auth');
 Route::post('/comments/{comment}/react', [\App\Http\Controllers\CommentReactionController::class, 'toggle']);
 
 // Auth routes
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:settings-login');
     Route::get('/register', [AuthController::class, 'showRegister']);
     Route::post('/register', [AuthController::class, 'register']);
 
@@ -716,6 +716,15 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::delete('/ai-content/recipe-drafts/{recipe}',             [AdminAi::class, 'deleteAiRecipeDraft']);
     Route::post('/posts/{post}/ai-complete',            [AdminAi::class, 'completePost']);
     Route::post('/posts/ai-complete-all',               [AdminAi::class, 'completeAllFlagged']);
+    Route::post('/comments/{comment}/suggest-reply',    [AdminAi::class, 'suggestCommentReply']);
+
+    Route::post('/ai-content/question-topics',                      [AdminAi::class, 'storeAiQuestionTopic']);
+    Route::post('/ai-content/question-topics/run-all',              [AdminAi::class, 'runAllAiQuestionTopics']);
+    Route::post('/ai-content/question-topics/{topic}/toggle',       [AdminAi::class, 'toggleAiQuestionTopic']);
+    Route::post('/ai-content/question-topics/{topic}/run',          [AdminAi::class, 'runAiQuestionTopic']);
+    Route::delete('/ai-content/question-topics/{topic}',            [AdminAi::class, 'deleteAiQuestionTopic']);
+    Route::post('/ai-content/question-drafts/{question}/publish',   [AdminAi::class, 'publishAiQuestionDraft']);
+    Route::delete('/ai-content/question-drafts/{question}',         [AdminAi::class, 'deleteAiQuestionDraft']);
 
     // Social Pages (admin module)
     Route::get('/social-pages',                          [AdminSocialPage::class, 'adminSocialPages']);

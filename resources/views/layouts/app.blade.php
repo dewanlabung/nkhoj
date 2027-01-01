@@ -156,7 +156,7 @@
     @if($__customCss)
     <style id="site-custom-css">{!! $__customCss !!}</style>
     @endif
-    @if(!empty($__s['ga_id']))
+    @if(!empty($__s['ga_id']) && ($__s['ga_enabled'] ?? true))
     <script async src="https://www.googletagmanager.com/gtag/js?id={{ $__s['ga_id'] }}"></script>
     <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','{{ $__s['ga_id'] }}');</script>
     @endif

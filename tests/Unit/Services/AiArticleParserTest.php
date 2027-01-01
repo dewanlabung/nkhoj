@@ -70,7 +70,7 @@ class AiArticleParserTest extends TestCase
         $this->assertStringNotContainsString('**', $parsed['body']);
         $lines = explode("\n", $parsed['body']);
         $this->assertCount(2, $lines);
-        $this->assertSame('First line  with a tag.', $lines[0]);
+        $this->assertSame('First line with a tag.', $lines[0]);
         $this->assertSame('Bold second line.', $lines[1]);
     }
 
@@ -92,7 +92,7 @@ class AiArticleParserTest extends TestCase
         $parsed = AiArticleParser::parse($text, false);
 
         $this->assertSame('Bold Title tag', $parsed['title']);
-        $this->assertSame('An  excerpt with  markdown', $parsed['excerpt']);
+        $this->assertSame('An excerpt with markdown', $parsed['excerpt']);
     }
 
     public function test_clean_strips_html_tags_and_markdown_markers(): void
@@ -112,5 +112,41 @@ class AiArticleParserTest extends TestCase
 
         $this->assertCount(1, $parsed['faq']);
         $this->assertSame('Second question', $parsed['faq'][0]['q']);
+    }
+
+    public function test_clean_removes_html_code_and_entities_without_joining_words(): void
+    {
+        $this->assertSame('नमस्ते साथी बोल्ड x', AiArticleParser::clean('नमस्ते&lt;br&gt;साथी&nbsp;**बोल्ड** <div>x</div>'));
+        $this->assertSame('शीर्षक', AiArticleParser::clean('## शीर्षक'));
+        $this->assertSame('외국인등록증 (विदेशी दर्ता कार्ड)', AiArticleParser::clean('외국인등록증 (विदेशी दर्ता कार्ड)'));
+    }
+
+    public function test_parses_a_poll_block_when_present(): void
+    {
+        $text = "TITLE: T\nEXCERPT: E\nBODY:\nb\nFAQ:\nQ: Q\nA: A\nPOLL_QUESTION: Have you used this service?\nPOLL_OPTIONS:\n- Yes\n- No\n- Not sure\nTAGS: t";
+
+        $parsed = AiArticleParser::parse($text, false);
+
+        $this->assertNotNull($parsed['poll']);
+        $this->assertSame('Have you used this service?', $parsed['poll']['question']);
+        $this->assertSame(['Yes', 'No', 'Not sure'], $parsed['poll']['options']);
+    }
+
+    public function test_poll_is_null_when_no_poll_block_is_present(): void
+    {
+        $text = "TITLE: T\nEXCERPT: E\nBODY:\nb\nTAGS: t";
+
+        $parsed = AiArticleParser::parse($text, false);
+
+        $this->assertNull($parsed['poll']);
+    }
+
+    public function test_poll_is_null_when_fewer_than_two_options_are_given(): void
+    {
+        $text = "TITLE: T\nEXCERPT: E\nBODY:\nb\nPOLL_QUESTION: Only one option?\nPOLL_OPTIONS:\n- Yes\nTAGS: t";
+
+        $parsed = AiArticleParser::parse($text, false);
+
+        $this->assertNull($parsed['poll']);
     }
 }

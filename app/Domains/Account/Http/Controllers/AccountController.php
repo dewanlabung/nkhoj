@@ -124,7 +124,7 @@ class AccountController extends Controller
         $user = auth()->user();
         $request->validate([
             'current_password' => 'required',
-            'password'         => ['required', 'confirmed', Password::min(8)],
+            'password'         => ['required', 'confirmed', \App\Services\SecurityRules::password()],
         ]);
 
         $this->account->changePassword($user, $request->current_password, $request->password);

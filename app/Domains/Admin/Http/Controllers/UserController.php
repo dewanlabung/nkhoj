@@ -41,7 +41,7 @@ class UserController extends BaseAdminController
             'name'     => 'required|string|max:100',
             'username' => 'required|string|max:60|unique:users',
             'email'    => 'required|email|unique:users',
-            'password' => 'required|string|min:6|confirmed',
+            'password' => ['required', 'string', 'confirmed', \App\Services\SecurityRules::password()],
             'role'     => 'required|in:reader,author,editor,admin',
         ]);
         $user = User::create([
@@ -90,7 +90,7 @@ class UserController extends BaseAdminController
             $data['email_verified_at'] = now();
         }
         if ($request->filled('password')) {
-            $request->validate(['password' => 'min:6|confirmed']);
+            $request->validate(['password' => ['confirmed', \App\Services\SecurityRules::password()]]);
             $data['password'] = bcrypt($request->password);
         }
         $social = array_filter($request->input('social_links', []), fn($v) => !empty(trim((string) $v)));

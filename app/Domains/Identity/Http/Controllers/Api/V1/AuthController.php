@@ -6,6 +6,7 @@ use App\Domains\Identity\Services\SignInRules;
 use App\Domains\Identity\Services\AccountRecoveryService;
 use App\Domains\Identity\Services\RegistrationService;
 use App\Domains\Identity\Services\TwoFactorService;
+use App\Services\SecurityRules;
 use App\Http\Controllers\Controller;
 use App\Models\UserEngagement\User;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ class AuthController extends Controller
             'name'     => 'required|string|max:100',
             'username' => 'required|string|max:50|unique:users|alpha_dash',
             'email'    => 'required|email|unique:users',
-            'password' => 'required|string|min:8|confirmed',
+            'password' => ['required', 'string', 'confirmed', SecurityRules::password()],
             'device_name' => 'required|string|max:80',
         ]);
 
@@ -59,9 +60,15 @@ class AuthController extends Controller
             'code'        => 'nullable|string|max:32',
         ]);
 
+        if ($locked = SecurityRules::lockoutMessage($request)) {
+            return response()->json(['error' => $locked], 429);
+        }
+
         $user = User::where('email', $data['email'])->first();
 
         if (!$user || !Hash::check($data['password'], $user->password)) {
+            SecurityRules::signInFailed($request);
+
             return response()->json(['error' => 'Invalid credentials'], 401);
         }
 
@@ -78,6 +85,10 @@ class AuthController extends Controller
             $code = trim($data['code'] ?? '');
             $twoFactor = app(TwoFactorService::class);
             if ($code === '' || !($twoFactor->verifyChallenge($user, $code) || $twoFactor->useRecoveryCode($user, $code))) {
+                if ($code !== '') {
+                    SecurityRules::signInFailed($request);
+                }
+
                 return response()->json([
                     'error' => $code === '' ? 'Enter your two-factor code' : 'Invalid two-factor code',
                     'two_factor_required' => true,
@@ -85,6 +96,7 @@ class AuthController extends Controller
             }
         }
 
+        SecurityRules::signInSucceeded($request);
         $token = $user->createToken($data['device_name'], $data['scopes'] ?? ['read', 'write']);
 
         return response()->json([

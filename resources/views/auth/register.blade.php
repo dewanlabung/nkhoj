@@ -68,7 +68,8 @@
                 ])
                 @error("custom_fields.{$field->id}")<p class="mt-1 text-xs text-red-500">{{ $message }}</p>@enderror
                 @endforeach
-                <button type="submit" class="w-full py-3 bg-brand-500 hover:bg-brand-600 text-white font-semibold rounded-xl transition-colors mt-2">
+                @include('partials.captcha')
+            <button type="submit" class="w-full py-3 bg-brand-500 hover:bg-brand-600 text-white font-semibold rounded-xl transition-colors mt-2">
                     Create Account
                 </button>
             </form>

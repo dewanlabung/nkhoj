@@ -77,6 +77,9 @@ class PostController extends ContentController
     {
         $data = $this->check($request, true);
         $status = $data['status'] ?? 'published';
+        if (\App\Services\PostApproval::mustHold($request->user(), $status)) {
+            $status = 'draft';
+        }
 
         $post = Post::create([
             'uuid'          => \Illuminate\Support\Str::uuid(),
@@ -114,6 +117,12 @@ class PostController extends ContentController
         }
         if (($changes['status'] ?? null) === 'published' && !$post->published_at) {
             $changes['published_at'] = now();
+        }
+        if (\App\Services\PostApproval::mustHold($request->user(), $changes['status'] ?? $post->status, $post)) {
+            $changes['status'] = 'draft';
+            if (!$post->published_at) {
+                unset($changes['published_at']);
+            }
         }
         $wasDraft = $post->status !== 'published';
         $post->update($changes);

@@ -2,6 +2,8 @@
 
 namespace App\Domains\Identity\Http\Controllers\Auth;
 
+use App\Services\Captcha;
+use App\Services\SecurityRules;
 use App\Domains\Admin\Models\CustomField;
 use App\Domains\Admin\Services\CustomFieldValues;
 use App\Domains\Identity\Services\RegistrationService;
@@ -47,7 +49,12 @@ class AuthController extends Controller
             return back()->withErrors(['email' => $message]);
         }
 
+        if ($locked = SecurityRules::lockoutMessage($request)) {
+            return back()->withErrors(['email' => $locked]);
+        }
+
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            SecurityRules::signInSucceeded($request);
             $request->session()->regenerate();
             $user = Auth::user();
 
@@ -67,6 +74,8 @@ class AuthController extends Controller
 
             return redirect()->intended('/dashboard');
         }
+
+        SecurityRules::signInFailed($request);
 
         try {
             $failedUser = User::where('email', $credentials['email'])->first();
@@ -110,11 +119,13 @@ class AuthController extends Controller
             return back()->withErrors(['email' => $refusal])->withInput();
         }
 
+        Captcha::check($request);
+
         $data = $request->validate([
             'name'     => 'required|string|max:100',
             'username' => 'required|string|max:50|unique:users|alpha_dash',
             'email'    => 'required|email|unique:users',
-            'password' => 'required|min:8|confirmed',
+            'password' => ['required', 'confirmed', SecurityRules::password()],
             'country_code' => ['required', \Illuminate\Validation\Rule::in(array_keys(config('countries')))],
         ], ['country_code.required' => 'Please select your country.']);
 

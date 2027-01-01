@@ -126,7 +126,8 @@
             </div>
             @endif
             @if($post->thumbnail_url)
-            <img src="{{ $post->thumbnail_url }}" alt="{{ $post->title }}" class="w-full h-72 object-cover">
+            {{-- Whole picture, centred, on a neutral band: cropping cut off AI and uploaded thumbnails. --}}
+            <img src="{{ $post->thumbnail_url }}" alt="{{ $post->title }}" class="block w-full h-auto max-h-96 object-contain mx-auto bg-gray-100">
             @endif
 
             <div class="p-8">
@@ -180,12 +181,17 @@
                 @endif
 
                 {{-- Body with content locker --}}
+                {{-- Nepali text with Korean (Hangul) terms: font-nepali has both fonts. --}}
+                <div class="font-nepali">
                 <x-content-locker :post="$post">
                     @if(is_array($post->body))
                         @foreach($post->body as $block)
                             @if(is_string($block['content'] ?? null) && preg_match('/^\s*\[poll:(\d+)\]\s*$/', $block['content'], $_m))
                                 @php $_poll = \App\Domains\Blog\Models\Poll::with('options')->find($_m[1]); @endphp
                                 @if($_poll && $_poll->canBeSeenBy(auth()->user()))<div class="not-prose my-4">@include('partials.poll-card', ['poll' => $_poll])</div>@endif
+                            @elseif(($block['type'] ?? '') === 'paragraph' && is_string($block['content'] ?? null) && preg_match('#</?(br|p|div|span|strong|em|b|i|u|ul|ol|li|h[1-6])\b[^>]*>|&nbsp;#i', $block['content']))
+                                {{-- Older drafts saved tags like <br> or <div> inside a paragraph; render them instead of showing the code. --}}
+                                <div>{!! \App\Support\TrustedHtml::sanitize($block['content']) !!}</div>
                             @elseif(($block['type'] ?? '') === 'paragraph')
                                 <p>{{ $block['content'] ?? '' }}</p>
                             @elseif(($block['type'] ?? '') === 'heading')
@@ -202,6 +208,7 @@
                         {!! nl2br(e($post->body)) !!}
                     @endif
                 </x-content-locker>
+                </div>
 
                 {{-- ═══════════════════ RECIPE DETAILS ═══════════════════ --}}
                 @if($post->isRecipe())
@@ -433,7 +440,18 @@
                 body: '',
                 guestName: '',
                 loading: false,
+                suggestingReply: false,
                 comments: [],
+                suggestReply(commentId) {
+                    this.suggestingReply = true;
+                    fetch('/admin/comments/' + commentId + '/suggest-reply', {
+                        method: 'POST',
+                        headers: {'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content},
+                    })
+                    .then(r => r.json())
+                    .then(d => { if (d.reply) this.body = d.reply; this.suggestingReply = false; })
+                    .catch(() => this.suggestingReply = false);
+                },
                 submitComment(parentId) {
                     if (!this.body.trim()) return;
                     this.loading = true;
@@ -442,9 +460,15 @@
                     fd.append('_token', document.querySelector('meta[name=csrf-token]').content);
                     if (parentId) fd.append('parent_id', parentId);
                     if (!{{ auth()->check() ? 'true' : 'false' }}) fd.append('guest_name', this.guestName || 'अतिथि');
-                    fetch('/posts/{{ $post->slug }}/comments', { method: 'POST', body: fd })
-                    .then(r => r.json())
-                    .then(() => { this.body=''; this.replyTo=null; this.loading=false; location.reload(); })
+                    const captcha = document.querySelector('[name=cf-turnstile-response], [name=g-recaptcha-response]');
+                    if (captcha) fd.append(captcha.name, captcha.value);
+                    fetch('/posts/{{ $post->slug }}/comments', { method: 'POST', body: fd, headers: { Accept: 'application/json' } })
+                    .then(async r => {
+                        const res = await r.json().catch(() => ({}));
+                        if (!r.ok) { alert(res.message || 'टिप्पणी पोस्ट हुन सकेन।'); window.turnstile?.reset(); window.grecaptcha?.reset?.(); this.loading=false; return; }
+                        if (res.held) alert('टिप्पणी स्वीकृतिपछि देखिनेछ।');
+                        this.body=''; this.replyTo=null; this.loading=false; location.reload();
+                    })
                     .catch(() => this.loading = false);
                 }
             }">
@@ -454,12 +478,15 @@
             </h3>
 
             {{-- Comment form --}}
+            @php $canComment = auth()->check() || (app(\App\Services\SiteSettingsService::class)->get()['allow_guest_comments'] ?? true); @endphp
+            @if($canComment)
             <div class="mb-6 bg-gray-50 rounded-xl p-4">
                 <textarea x-model="body" placeholder="आफ्नो विचार लेख्नुहोस्..." rows="3"
                     class="w-full px-4 py-3 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none bg-white font-nepali"></textarea>
                 @guest
                 <input x-model="guestName" type="text" placeholder="तपाईंको नाम (ऐच्छिक)"
                     class="mt-2 w-full px-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white">
+                <div class="mt-2">@include('partials.captcha')</div>
                 @endguest
                 <div class="mt-2 flex justify-end">
                     <button @click="submitComment(null)" :disabled="!body.trim() || loading"
@@ -468,10 +495,16 @@
                     </button>
                 </div>
             </div>
+            @else
+            <p class="mb-6 bg-gray-50 rounded-xl p-4 text-sm text-gray-600"><a href="/login" class="text-brand-600 underline">साइन इन</a> गरेर टिप्पणी गर्नुहोस्।</p>
+            @endif
 
             {{-- Comments list --}}
             <div class="space-y-5">
-                @php app(\App\Services\Badges\BadgeService::class)->preload($comments->pluck('user_id')->merge($comments->flatMap(fn ($c) => $c->replies->pluck('user_id')))); @endphp
+                @php
+                    app(\App\Services\Badges\BadgeService::class)->preload($comments->pluck('user_id')->merge($comments->flatMap(fn ($c) => $c->replies->pluck('user_id'))));
+                    $aiCommentReplyEnabled = !empty(app(\App\Services\SiteSettingsService::class)->get()['ai_comment_reply_enabled']);
+                @endphp
                 @forelse($comments as $comment)
                 <div class="flex gap-3" id="comment-{{ $comment->id }}">
                     <div class="w-9 h-9 rounded-full bg-brand-400 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
@@ -504,11 +537,23 @@
                             </button>
                             @endforeach
                             <span class="mx-1 text-gray-200">|</span>
+                            @if($canComment)
                             <button
                                 @click="replyTo = {{ $comment->id }}; replyName = '{{ $comment->displayName() }}'; $nextTick(() => $el.closest('.comment-wrap').querySelector('textarea').focus())"
                                 class="text-xs text-gray-400 hover:text-brand-600 font-medium transition-colors">
                                 ↩ जवाफ
                             </button>
+                            @if(auth()->user()?->isAdmin() && $aiCommentReplyEnabled)
+                            <button
+                                @click="replyTo = {{ $comment->id }}; replyName = '{{ $comment->displayName() }}'; suggestReply({{ $comment->id }}); $nextTick(() => $el.closest('.comment-wrap').querySelector('textarea').focus())"
+                                :disabled="suggestingReply"
+                                class="text-xs text-purple-400 hover:text-purple-600 font-medium transition-colors disabled:opacity-50"
+                                title="Draft a suggested reply with AI — you review and post it yourself, never posted automatically">
+                                <span x-show="!suggestingReply">✨ AI जवाफ</span>
+                                <span x-show="suggestingReply" x-cloak>✨ लेख्दै...</span>
+                            </button>
+                            @endif
+                            @endif
                             @auth
                             @if(auth()->id() === $comment->user_id || auth()->user()?->isAdmin())
                             <form method="POST" action="/comments/{{ $comment->id }}" class="inline ml-1" onsubmit="return confirm('हटाउनुहोस्?')">
@@ -519,6 +564,7 @@
                             @endauth
                         </div>
 
+                        @if($canComment)
                         {{-- Inline reply form --}}
                         <div x-show="replyTo === {{ $comment->id }}" x-cloak class="mt-3 ml-4 comment-wrap">
                             <textarea x-model="body" placeholder="@{{ $comment->displayName() }} लाई जवाफ..." rows="2"
@@ -531,6 +577,7 @@
                                 </button>
                             </div>
                         </div>
+                        @endif
 
                         {{-- Nested replies with load-more --}}
                         @if($comment->replies->count())

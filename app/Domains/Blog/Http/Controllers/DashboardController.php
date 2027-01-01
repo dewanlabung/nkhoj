@@ -195,6 +195,12 @@ class DashboardController extends Controller
             'article_faq'   => $articleFaq ?: null,
         ];
 
+        $held = \App\Services\PostApproval::mustHold(auth()->user(), $postData['status']);
+        if ($held) {
+            $postData['status'] = 'draft';
+            $postData['published_at'] = null;
+        }
+
         $post = Post::create($postData);
         $this->syncTags($post, $data['tags'] ?? '');
 
@@ -222,10 +228,10 @@ class DashboardController extends Controller
         }
 
         if ($samaj) {
-            return redirect("/samaj/{$samaj->slug}")->with('success', 'Article saved!');
+            return redirect("/samaj/{$samaj->slug}")->with('success', $held ? 'Saved. It will appear after approval.' : 'Article saved!');
         }
 
-        return redirect('/posts/mine')->with('success', 'Article saved!');
+        return redirect('/posts/mine')->with('success', $held ? 'Saved. It will appear after approval.' : 'Article saved!');
     }
 
     /** Owners manage their own posts; admins may manage any post. */
@@ -324,6 +330,13 @@ class DashboardController extends Controller
             }
         }
 
+        $held = \App\Services\PostApproval::mustHold(auth()->user(), $data['status'] ?? $post->status, $post);
+        if ($held) {
+            $data['status'] = 'draft';
+            $data['scheduled_at'] = null;
+        }
+        $data['status'] ??= $post->status;
+
         $post->update([
             'slug'           => $slug,
             'category_id'    => $data['category_id'],
@@ -373,7 +386,7 @@ class DashboardController extends Controller
             ]);
         }
 
-        return redirect('/posts/mine')->with('success', 'Article updated!');
+        return redirect('/posts/mine')->with('success', $held ? 'Saved. It will appear after approval.' : 'Article updated!');
     }
 
     public function destroy(int $id)

@@ -2,6 +2,9 @@
 
 namespace App\Domains\Visa\Http\Controllers;
 
+use App\Domains\Blog\Models\Category;
+use App\Domains\Blog\Models\Poll;
+use App\Domains\Blog\Models\Post;
 use App\Domains\Visa\Models\VisaProfile;
 use App\Domains\Visa\Models\VisaQuiz;
 use App\Domains\Visa\Models\VisaRule;
@@ -24,7 +27,23 @@ class VisaController extends Controller
     {
         $profile = auth()->check() ? VisaProfile::firstWhere('user_id', auth()->id()) : null;
 
-        return view('visa.index', $this->overview($profile, $progress, $finder, $planner));
+        return view('visa.index', $this->overview($profile, $progress, $finder, $planner) + ['guide' => $this->guide()]);
+    }
+
+    /** What the Visa Guide topic holds, limited to what this visitor may see. */
+    private function guide(): array
+    {
+        $topic = Category::where('slug', 'visa-guide')->first();
+        if (!$topic) {
+            return ['posts' => collect(), 'questions' => collect(), 'polls' => collect()];
+        }
+        $ids = $topic->children()->pluck('id')->push($topic->id);
+
+        return [
+            'posts'     => Post::published()->visibleTo(auth()->user())->whereIn('category_id', $ids)->latest('published_at')->limit(30)->get(['id', 'slug', 'title', 'thumbnail_url']),
+            'questions' => $topic->questions()->where('status', '!=', 'pending')->withCount('answers')->latest()->limit(6)->get(),
+            'polls'     => Poll::whereIn('category_id', $ids)->latest()->limit(20)->get()->filter(fn ($p) => $p->canBeSeenBy(auth()->user()))->take(6)->values(),
+        ];
     }
 
     /** Everything the charts and dialogs need, shared by the visa centre and a survey result. */
@@ -55,7 +74,16 @@ class VisaController extends Controller
             'quizzes'   => VisaQuiz::where('is_active', true)->orderBy('title')->get(),
             'portfolio' => app(VisaSurvey::class)->portfolio($profile),
             'surveyed'  => isset($profile?->details['survey']['profile']),
+            'form'      => $this->surveyForm($profile),
         ];
+    }
+
+    /** The profile survey, ready to open in a dialog. */
+    private function surveyForm(?VisaProfile $profile): ?array
+    {
+        $quiz = auth()->check() ? VisaQuiz::where('slug', 'profile')->where('is_active', true)->first() : null;
+
+        return $quiz ? ['quiz' => $quiz, 'prefill' => $this->prefill(app(VisaSurvey::class)->known($profile, $quiz), $quiz)] : null;
     }
 
     public function path(Request $request, PathFinder $finder)
@@ -87,7 +115,14 @@ class VisaController extends Controller
     {
         $quiz = self::findQuiz($slug);
         $profile = auth()->check() ? VisaProfile::firstWhere('user_id', auth()->id()) : null;
-        $known = $survey->known($profile, $quiz);
+        $prefill = $this->prefill($survey->known($profile, $quiz), $quiz);
+
+        return view('visa.quiz', compact('quiz', 'prefill'));
+    }
+
+    /** @return array<int, mixed> what to put in the form, by question position */
+    private function prefill(array $known, VisaQuiz $quiz): array
+    {
         $prefill = [];
         foreach ($quiz->questions as $i => $q) {
             $value = $known[VisaSurvey::id($q)] ?? null;
@@ -98,7 +133,7 @@ class VisaController extends Controller
             }
         }
 
-        return view('visa.quiz', compact('quiz', 'prefill'));
+        return $prefill;
     }
 
     public function answer(Request $request, string $slug, VisaSurvey $survey)
@@ -106,6 +141,13 @@ class VisaController extends Controller
         $quiz = self::findQuiz($slug);
         $request->validate(['answers' => 'required|array|max:200', 'consent' => 'accepted'], ['consent.accepted' => 'सुरक्षित गर्न सहमति चाहिन्छ।', 'answers.required' => 'कम्तीमा एउटा प्रश्नको उत्तर दिनुहोस्।']);
         $survey->save($request->user()->id, $quiz, $survey->clean($quiz, $request->input('answers')));
+
+        // The form saves without leaving the page, so a mistake never clears what was typed.
+        if ($request->expectsJson()) {
+            $request->session()->flash('success', 'तपाईंको उत्तर सुरक्षित भयो।');
+
+            return response()->json(['redirect' => "/visa/test/{$slug}/result"]);
+        }
 
         return redirect("/visa/test/{$slug}/result")->with('success', 'तपाईंको उत्तर सुरक्षित भयो।');
     }

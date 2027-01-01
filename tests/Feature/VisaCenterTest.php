@@ -349,4 +349,70 @@ class VisaCenterTest extends TestCase
         // Nobody else sees it.
         $this->actingAs($this->user())->get('/visa')->assertDontSee('भाँडा पकाउने');
     }
+
+    public function test_a_wrong_answer_says_why_and_keeps_what_was_typed(): void
+    {
+        $quiz = VisaQuiz::where('slug', 'profile')->firstOrFail();
+        $at = array_flip(array_column($quiz->questions, 'key'));
+        $member = $this->user();
+        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('id="dlg-survey"', false);
+
+        $this->actingAs($member)->postJson('/visa/test/profile', ['consent' => 1, 'answers' => [$at['home_deposit'] => 'धेरै']])
+            ->assertStatus(422)->assertJsonFragment(["answers.{$at['home_deposit']}" => ["“{$quiz->questions[$at['home_deposit']]['text']}” को उत्तर मिलेन। 0 देखि 100,000,000 सम्मको पूरा संख्या लेख्नुहोस्।"]]);
+        // Commas, Nepali digits and large amounts are accepted.
+        $this->actingAs($member)->postJson('/visa/test/profile', ['consent' => 1, 'answers' => [$at['home_deposit'] => '१,०००', $at['assets'] => '50,000,000']])
+            ->assertOk()->assertJsonPath('redirect', '/visa/test/profile/result');
+        $d = VisaProfile::firstWhere('user_id', $member->id)->details;
+        $this->assertSame([1000, 50000000], [$d['home_deposit'], $d['assets']]);
+
+        // Without script, the page comes back filled in.
+        $this->actingAs($member)->from('/visa/test/profile')->post('/visa/test/profile', ['consent' => 1, 'answers' => [$at['assets'] => 'abc', $at['age'] => '29']])->assertRedirect('/visa/test/profile')->assertSessionHasInput('answers');
+    }
+
+    public function test_the_next_step_is_shown_once_and_time_passing_is_not_readiness(): void
+    {
+        $member = $this->user();
+        $this->actingAs($member)->post('/visa/me', $this->journey())->assertSessionHasNoErrors();
+        $profile = VisaProfile::firstWhere('user_id', $member->id);
+        $profile->update(['details' => ['next_code' => 'F-2-R', 'next_date' => '2027-07', 'entry_date' => '2022-07-01'] + $profile->details]);
+        $ready = function () use ($member) {
+            $html = $this->actingAs($member)->get('/visa')->assertOk()->getContent();
+            $this->assertSame(1, preg_match('/data-readiness="(\d+)"/', $html, $m));
+
+            return [$m[1], $html];
+        };
+
+        [$before, $html] = $ready();
+        // No target is set for years in Korea, so it is not called weak.
+        $this->assertSame(0, preg_match('/कमजोर<\/span> · कोरियामा/u', $html));
+        // One node on the journey line, not a second one for the planned next step.
+        $this->assertSame(1, substr_count($html, 'font-bold text-sm text-gray-900 dark:text-white">F-2-R</p>'));
+        $this->assertStringContainsString('अर्को कदममा 2027-07, योजनामा 2028-08', $html);
+
+        // A nearer target year moves only the time bar, not the readiness figure.
+        $profile->update(['details' => ['goal_date' => '2028-12'] + $profile->details]);
+        $this->assertSame($before, $ready()[0]);
+    }
+
+    public function test_the_tabs_separate_tests_visas_and_the_guide_articles(): void
+    {
+        $topic = \App\Domains\Blog\Models\Category::where('slug', 'visa-guide')->firstOrFail();
+        $author = $this->user();
+        foreach (['published' => 'E-9 बाट E-7-4 जाने तरिका', 'draft' => 'लुकेको मस्यौदा'] as $status => $title) {
+            \App\Domains\Blog\Models\Post::forceCreate(['uuid' => Str::uuid(), 'author_id' => $author->id, 'category_id' => $topic->id, 'slug' => 'g-' . $status,
+                'title' => $title, 'body' => 'x', 'status' => $status, 'published_at' => now()->subDay()]);
+        }
+
+        // Visitors get the three tabs that need no account, with the article shown at once.
+        $this->get('/visa')->assertOk()->assertSee('id="panel-tests"', false)->assertSee('id="panel-types"', false)
+            ->assertSee('E-9 बाट E-7-4 जाने तरिका')->assertDontSee('लुकेको मस्यौदा')->assertDontSee('id="panel-journey"', false);
+
+        $this->actingAs($author)->post('/visa/me', $this->journey())->assertSessionHasNoErrors();
+        $html = $this->actingAs($author)->get('/visa')->assertOk()->assertSee('id="panel-journey"', false)->assertSee('यात्रा नक्सा')->getContent();
+        // The profile survey is not listed among the point tests.
+        $tests = Str::between($html, 'id="panel-tests"', 'id="panel-types"');
+        $this->assertStringContainsString('href="/visa/test/k-point-e74"', $tests);
+        $this->assertStringContainsString('अंक परीक्षण होइन', $tests);
+        $this->assertSame(0, preg_match('~href="/visa/test/profile(/result)?" class="[^"]*min-h-\[10rem\]~', $tests));
+    }
 }
