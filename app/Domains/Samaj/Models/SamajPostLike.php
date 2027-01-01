@@ -1,18 +1,18 @@
 <?php
 
-namespace App\Domains\Community\Models;
+namespace App\Domains\Samaj\Models;
 
 use App\Models\UserEngagement\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class CommunityPostLike extends Model
+class SamajPostLike extends Model
 {
-    protected $fillable = ['community_post_id', 'user_id'];
+    protected $fillable = ['samaj_post_id', 'user_id'];
 
     public function post(): BelongsTo
     {
-        return $this->belongsTo(CommunityPost::class, 'community_post_id');
+        return $this->belongsTo(SamajPost::class, 'samaj_post_id');
     }
 
     public function user(): BelongsTo

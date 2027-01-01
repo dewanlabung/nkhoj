@@ -66,6 +66,60 @@ Schedule::command('messages:purge-expired')->hourly();
 // Purge expired 24-hour stories
 Schedule::command('stories:purge-expired')->hourly();
 
+Artisan::command('samaj:close-expired-proposals', function () {
+    $this->info('Closed ' . \App\Domains\Samaj\Services\ProposalVoting::closeExpired() . ' proposal(s).');
+})->purpose('Tally and decide Samaj proposals whose voting deadline has passed');
+Schedule::command('samaj:close-expired-proposals')->everyFiveMinutes()->withoutOverlapping();
+
+// One-off: storage/app/site_settings.json is a per-deployment runtime file (not covered by the
+// rename migration), so a site that had customized its App Menu or Mobile Nav before the
+// Communities→Samaj rename can still have a saved '/communities' URL or the old 'communities'
+// icon key (which admin.navigation's App Menu editor would now reject as an invalid icon option).
+// Safe to run more than once — it's a no-op once nothing old is left.
+Artisan::command('samaj:fix-nav-settings', function () {
+    $path = storage_path('app/site_settings.json');
+    if (!file_exists($path)) {
+        $this->info('No storage/app/site_settings.json on this server — nothing to fix.');
+        return;
+    }
+
+    $settings = json_decode(file_get_contents($path), true) ?? [];
+    $changed = 0;
+
+    $fixUrl = function (?string $url) use (&$changed): ?string {
+        if ($url === '/communities') { $changed++; return '/samaj'; }
+        if ($url === '/communities/create') { $changed++; return '/samaj/create'; }
+        if (is_string($url) && str_starts_with($url, '/communities/')) { $changed++; return '/samaj/' . substr($url, strlen('/communities/')); }
+        return $url;
+    };
+
+    $appMenu = $settings['app_menu'] ?? [];
+    foreach ($appMenu as &$item) {
+        if (($item['icon'] ?? null) === 'communities') { $item['icon'] = 'samaj'; $changed++; }
+        if (($item['label'] ?? null) === 'Communities') { $item['label'] = 'Samaj'; $changed++; }
+        if (($item['label'] ?? null) === 'Create Community') { $item['label'] = 'Create Samaj'; $changed++; }
+        if (isset($item['url'])) { $item['url'] = $fixUrl($item['url']); }
+    }
+    unset($item);
+    if (isset($settings['app_menu'])) { $settings['app_menu'] = $appMenu; }
+
+    $mobileNav = $settings['mobile_nav'] ?? [];
+    foreach ($mobileNav as &$slot) {
+        if (isset($slot['url'])) { $slot['url'] = $fixUrl($slot['url']); }
+    }
+    unset($slot);
+    if (isset($settings['mobile_nav'])) { $settings['mobile_nav'] = $mobileNav; }
+
+    if ($changed === 0) {
+        $this->info('Nothing to fix — no /communities or "communities" icon references found.');
+        return;
+    }
+
+    file_put_contents($path, json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+    \Illuminate\Support\Facades\Cache::forget('app_menu_items');
+    $this->info("Fixed {$changed} stale Communities reference(s) in site_settings.json.");
+})->purpose('Patch storage/app/site_settings.json: fix any stale /communities nav URL or icon key left from the Samaj rename');
+
 // Clean old log table entries
 Schedule::command('logs:clean')->daily();
 

@@ -343,11 +343,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/recipes/{id}/toggle-featured', [AdminContent::class, 'toggleRecipeFeatured']);
     Route::delete('/recipes/{id}',               [AdminContent::class, 'deleteRecipe']);
 
-    // Communities
-    Route::get('/communities',                       [AdminContent::class, 'communities']);
-    Route::post('/communities/bulk',                 [AdminContent::class, 'bulkCommunityAction']);
-    Route::post('/communities/{id}/toggle-featured', [AdminContent::class, 'toggleCommunityFeatured']);
-    Route::delete('/communities/{id}',               [AdminContent::class, 'deleteCommunity']);
+    // Samaj
+    Route::get('/samaj',                       [AdminContent::class, 'samaj']);
+    Route::post('/samaj/bulk',                 [AdminContent::class, 'bulkSamajAction']);
+    Route::post('/samaj/{id}/toggle-featured', [AdminContent::class, 'toggleSamajFeatured']);
+    Route::delete('/samaj/{id}',               [AdminContent::class, 'deleteSamaj']);
 
     // Comments
     Route::get('/comments',                  [AdminContent::class, 'comments']);
@@ -993,25 +993,41 @@ Route::delete('/events/{event}',         [\App\Http\Controllers\EventController:
 Route::post('/events/{event}/attend',    [\App\Http\Controllers\EventController::class, 'attend'])->middleware('auth');
 Route::get('/events/{event}/attendees/export', [\App\Http\Controllers\EventController::class, 'exportAttendees'])->middleware('auth');
 
-// Communities
-Route::get('/communities',                        [\App\Domains\Community\Http\Controllers\CommunityController::class, 'index']);
-Route::get('/communities/create',                 [\App\Domains\Community\Http\Controllers\CommunityController::class, 'create'])->middleware('auth');
-Route::post('/communities',                        [\App\Domains\Community\Http\Controllers\CommunityController::class, 'store'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
-Route::get('/communities/{slug}',                  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'show']);
-Route::get('/communities/{slug}/settings',         [\App\Domains\Community\Http\Controllers\CommunityController::class, 'settings'])->middleware('auth');
-Route::put('/communities/{slug}/settings',         [\App\Domains\Community\Http\Controllers\CommunityController::class, 'updateSettings'])->middleware('auth', 'readonly.forbid');
-Route::post('/communities/{slug}/join',            [\App\Domains\Community\Http\Controllers\CommunityController::class, 'join'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
-Route::post('/communities/{slug}/leave',           [\App\Domains\Community\Http\Controllers\CommunityController::class, 'leave'])->middleware('auth', 'readonly.forbid');
-Route::post('/communities/{slug}/members/{userId}/approve', [\App\Domains\Community\Http\Controllers\CommunityController::class, 'approveMember'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
-Route::post('/communities/{slug}/members/{userId}/reject',  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'rejectMember'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
-Route::post('/communities/{slug}/admins/{userId}/role',     [\App\Domains\Community\Http\Controllers\CommunityController::class, 'setAdminRole'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
-Route::delete('/communities/{slug}/admins/{userId}',        [\App\Domains\Community\Http\Controllers\CommunityController::class, 'removeAdmin'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
-Route::post('/communities/{slug}/posts',           [\App\Domains\Community\Http\Controllers\CommunityController::class, 'storePost'])->middleware('auth', 'throttle:15,1', 'readonly.forbid');
-Route::post('/communities/{slug}/posts/{postId}/approve', [\App\Domains\Community\Http\Controllers\CommunityController::class, 'approvePost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
-Route::post('/communities/{slug}/posts/{postId}/reject',  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'rejectPost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
-Route::delete('/communities/{slug}/posts/{postId}',       [\App\Domains\Community\Http\Controllers\CommunityController::class, 'destroyPost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
-Route::post('/community-posts/{postId}/like',      [\App\Domains\Community\Http\Controllers\CommunityController::class, 'toggleLike'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
-Route::post('/community-posts/{postId}/comments',  [\App\Domains\Community\Http\Controllers\CommunityController::class, 'storeComment'])->whereNumber('postId')->middleware('auth', 'throttle:15,1', 'readonly.forbid');
+// Samaj (formerly "Communities" — groups with admin-moderated membership, invites, a
+// Q&A/Articles feed, a timeline and proposals; see App\Domains\Samaj)
+Route::get('/samaj',                        [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'index']);
+Route::get('/samaj/create',                 [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'create'])->middleware('auth');
+Route::post('/samaj',                        [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'store'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
+Route::get('/samaj/{slug}',                  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'show']);
+Route::get('/samaj/{slug}/settings',         [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'settings'])->middleware('auth');
+Route::put('/samaj/{slug}/settings',         [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'updateSettings'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/join',            [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'join'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/leave',           [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'leave'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/invite',          [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'invite'])->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/invite/accept',   [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'acceptInvite'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/invite/decline',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'declineInvite'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/members/{userId}/approve', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'approveMember'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/members/{userId}/reject',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'rejectMember'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/admins/{userId}/role',     [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'setAdminRole'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::delete('/samaj/{slug}/admins/{userId}',        [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'removeAdmin'])->whereNumber('userId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/posts',           [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storePost'])->middleware('auth', 'throttle:15,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/posts/{postId}/approve', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'approvePost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/posts/{postId}/reject',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'rejectPost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::delete('/samaj/{slug}/posts/{postId}',       [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'destroyPost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj-posts/{postId}/like',      [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'toggleLike'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj-posts/{postId}/comments',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storeComment'])->whereNumber('postId')->middleware('auth', 'throttle:15,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/timeline',                  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storeTimelineEntry'])->middleware('auth', 'throttle:15,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/timeline/{entryId}/approve', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'approveTimelineEntry'])->whereNumber('entryId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/timeline/{entryId}/reject',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'rejectTimelineEntry'])->whereNumber('entryId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/proposals',                    [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storeProposal'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/proposals/{proposalId}/vote',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'voteProposal'])->whereNumber('proposalId')->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/proposals/{proposalId}/close', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'closeProposal'])->whereNumber('proposalId')->middleware('auth', 'readonly.forbid');
+
+// Old "Communities" URLs — kept as permanent redirects so existing links/bookmarks still resolve.
+Route::redirect('/communities', '/samaj', 301);
+Route::redirect('/communities/create', '/samaj/create', 301);
+Route::get('/communities/{slug}', fn (string $slug) => redirect("/samaj/{$slug}", 301));
+Route::get('/communities/{slug}/settings', fn (string $slug) => redirect("/samaj/{$slug}/settings", 301));
 
 // ─── Live Streaming ───────────────────────────────────────────────────────────
 Route::get('/live',                        [\App\Http\Controllers\LiveStreamController::class, 'index']);

@@ -20,7 +20,7 @@ class Post extends Model
     public function autoThumbnailAccentColor(): ?string { return $this->category?->color; }
 
     protected $fillable = [
-        'uuid', 'author_id', 'category_id', 'slug',
+        'uuid', 'author_id', 'samaj_id', 'category_id', 'slug',
         'title', 'excerpt', 'body', 'status', 'audience',
         'is_featured', 'is_pro', 'view_count', 'published_at',
         'seo_title', 'seo_desc', 'thumbnail_url',
@@ -69,6 +69,12 @@ class Post extends Model
     public function author()
     {
         return $this->belongsTo(User::class, 'author_id');
+    }
+
+    /** Null unless this article was published inside a Samaj (group), scoped by samaj_id. */
+    public function samaj()
+    {
+        return $this->belongsTo(\App\Domains\Samaj\Models\Samaj::class);
     }
 
     public function category()

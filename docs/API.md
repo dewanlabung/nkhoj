@@ -145,24 +145,26 @@ mandatory custom field value is rejected and the ticket is never created.
 Recipes are their own module again as of 2026-12-30 (they were briefly stored as a `post`
 with `post_format=recipe`); the `/recipes*` JSON fields above are unchanged either way.
 
-## Communities
+## Samaj
 
 Groups members join and post into together — public, closed (join needs approval) or
-secret (members-only). Not part of the generic "Your own content" table above since
-membership, not ownership, is what gates reading and posting.
+secret (members-only). Renamed from "Communities" (2027-01); same endpoints, `/samaj`
+prefix. Not part of the generic "Your own content" table above since membership, not
+ownership, is what gates reading and posting.
 
 | Call | Does |
 |---|---|
-| `GET communities` (`?q=`) | public communities, most members first |
-| `GET communities/{slug}` | one community (403 if private and you're not an approved member/admin) |
-| `GET communities/{slug}/posts` | its posts (published only, plus your own pending ones) |
-| `GET me/communities` (token) | communities you've joined |
-| `POST communities` (`name`, `privacy`, `category_id?`, `description?`, `require_post_approval?`, `cover?`) | create — you become its first admin |
-| `POST communities/{slug}/join` | join (pending if closed/secret) — limited to 20 a minute |
-| `POST communities/{slug}/leave` | leave (admins can't leave if they're the only one) |
-| `POST communities/{slug}/posts` (`body`) | post into a community you've joined — limited to 15 a minute; held for approval if the community requires it |
+| `GET samaj` (`?q=`) | public Samaj, most members first |
+| `GET samaj/{slug}` | one Samaj (403 if private and you're not an approved member/admin) |
+| `GET samaj/{slug}/posts` | its posts (published only, plus your own pending ones) |
+| `GET me/samaj` (token) | Samaj you've joined |
+| `POST samaj` (`name`, `privacy`, `category_id?`, `description?`, `require_post_approval?`, `cover?`) | create — you become its first admin/owner |
+| `POST samaj/{slug}/join` | join (pending if closed/secret) — limited to 20 a minute |
+| `POST samaj/{slug}/leave` | leave (the creator/owner can never leave; other admins can't if they're the only one left) |
+| `POST samaj/{slug}/posts` (`body`) | post into a Samaj you've joined — limited to 15 a minute; held for approval if the Samaj requires it |
 
-Moderation (approving members/posts, settings, admin roles) is website-only for now.
+Moderation (approving members/posts, invites, settings, admin roles) plus the Timeline
+and Proposals governance features are website-only for now.
 
 ## AI Spam Guard
 `GET spam-guard/status` (signed in) returns the caller's own moderation status —
