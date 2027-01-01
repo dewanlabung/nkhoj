@@ -77,6 +77,7 @@
         'twitter'   => ['icon'=>'M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2c9 5 20 0 20-11.5a4.5 4.5 0 00-.08-.83A7.72 7.72 0 0023 3z', 'color'=>'bg-gray-900 dark:bg-gray-700'],
         'instagram' => ['icon'=>'M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37zm1.5-4.87h.01M6.5 19.5h11a3 3 0 003-3v-11a3 3 0 00-3-3h-11a3 3 0 00-3 3v11a3 3 0 003 3z', 'color'=>'bg-pink-600'],
         'youtube'   => ['icon'=>'M22.54 6.42a2.78 2.78 0 00-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 00-1.95 1.96A29 29 0 001 11.75a29 29 0 00.46 5.33A2.78 2.78 0 003.41 19.1C5.12 19.56 12 19.56 12 19.56s6.88 0 8.59-.46a2.78 2.78 0 001.95-1.95 29 29 0 00.46-5.25 29 29 0 00-.46-5.33zm-12.29 8.5V8.25l5.74 3.34-5.74 3.33z', 'color'=>'bg-red-600'],
+        'linkedin'  => ['icon'=>'M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-4 0v7h-4v-7a6 6 0 016-6zM2 9h4v12H2zM4 2a2 2 0 100 4 2 2 0 000-4z', 'color'=>'bg-blue-700'],
         'tiktok'    => ['icon'=>'M9 12a4 4 0 104 4V4a5 5 0 005 5', 'color'=>'bg-gray-900 dark:bg-gray-700'],
     ];
     @endphp
@@ -151,7 +152,7 @@ $cats = $widget->resolveCategoryGridTiles();
     <div class="grid grid-cols-3 gap-2 mb-3">
         @foreach($cats as $cat)
         <a href="{{ $cat['href'] }}"
-           x-show="!q || '{{ strtolower($cat['label']) }}'.includes(q.toLowerCase())"
+           x-show="!q || {{ \Illuminate\Support\Js::from(mb_strtolower($cat['label'])) }}.includes(q.toLowerCase())"
            class="flex flex-col items-center gap-1.5 p-2.5 rounded-xl transition-colors cursor-pointer {{ $cat['bg'] }}">
             <span class="text-2xl leading-none">{{ $cat['icon'] }}</span>
             <span class="text-[10px] font-semibold leading-tight text-center {{ $cat['text'] }}">{{ $cat['label'] }}</span>
@@ -171,6 +172,7 @@ $cats = $widget->resolveCategoryGridTiles();
 </div>
 
 @elseif($type === 'breaking_ticker')
+@if(\App\Services\SiteOption::on('show_breaking_news'))
 @php
 $cfg = $widget->config ?? [];
 $items = $cfg['items'] ?? [
@@ -209,6 +211,7 @@ $label = $cfg['label'] ?? 'ब्रेकिङ';
 </style>
 @endonce
 
+@endif
 @elseif($type === 'author_spotlight')
 @php
 $cfg = $widget->config ?? [];

@@ -15,11 +15,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class SamajMember extends Model
 {
-    protected $fillable = ['samaj_id', 'user_id', 'invited_by_id', 'status', 'pinned_at', 'notification_level'];
+    protected $fillable = ['samaj_id', 'user_id', 'invited_by_id', 'status', 'pinned_at', 'notification_level', 'is_buddy', 'last_buddy_assigned_at', 'buddy_met_at'];
 
     protected function casts(): array
     {
-        return ['pinned_at' => 'datetime'];
+        return ['pinned_at' => 'datetime', 'is_buddy' => 'boolean', 'last_buddy_assigned_at' => 'datetime', 'buddy_met_at' => 'datetime'];
     }
 
     public static function notificationLevels(): array
@@ -64,5 +64,10 @@ class SamajMember extends Model
     public function scopePinned($query)
     {
         return $query->whereNotNull('pinned_at');
+    }
+
+    public function scopeBuddies($query)
+    {
+        return $query->approved()->where('is_buddy', true);
     }
 }

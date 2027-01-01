@@ -2,20 +2,26 @@
 
 namespace App\Domains\Samaj\Services;
 
+use App\Domains\Events\Models\Event;
 use App\Domains\Samaj\Models\Samaj;
+use App\Domains\Samaj\Models\SamajAidPost;
 use App\Domains\Samaj\Models\SamajPost;
 use App\Domains\Samaj\Models\SamajProposal;
+use App\Domains\Samaj\Models\SamajResource;
 use App\Domains\Samaj\Models\SamajTimelineEntry;
 use App\Jobs\CreateNotification;
 
 /**
- * Weekly "what happened in your Samaj" notification — new posts, open proposals, and
- * upcoming timeline entries (meetings/events with a future occurred_on; see
- * SamajTimelineEntry's docblock — it's a history log, but dates aren't restricted to the
- * past, so an admin can log a scheduled meeting ahead of time). Respects each member's own
- * per-Samaj notification_level (see SamajMember): 'off' gets nothing; 'highlights' only
- * gets a digest when there's an open proposal or an upcoming entry, not for routine new
- * posts alone; 'all' gets it whenever there's anything to report.
+ * Weekly "what happened in your Samaj" notification — new posts, open proposals, upcoming
+ * timeline entries (meetings/events with a future occurred_on; see SamajTimelineEntry's
+ * docblock — it's a history log, but dates aren't restricted to the past, so an admin can
+ * log a scheduled meeting ahead of time), upcoming published Events, open mutual-aid
+ * "need" posts, and newly-approved resource-directory entries. Each of Events/Aid/Resources
+ * only contributes when the matching module is turned on for that Samaj, so a Samaj that
+ * never enabled e.g. Events never mentions it. Respects each member's own per-Samaj
+ * notification_level (see SamajMember): 'off' gets nothing; 'highlights' only gets a digest
+ * when there's an open proposal, an upcoming entry/event, or an open aid need, not for
+ * routine new posts alone; 'all' gets it whenever there's anything to report.
  */
 class SamajDigest
 {
@@ -91,13 +97,33 @@ class SamajDigest
             ->orderBy('occurred_on')
             ->get(['id', 'title', 'occurred_on']);
 
-        $hasHighlights = $openProposals->isNotEmpty() || $upcomingEntries->isNotEmpty();
+        $upcomingEvents = $samaj->module_events
+            ? Event::where('samaj_id', $samaj->id)
+                ->where('is_published', true)
+                ->whereBetween('starts_at', [now(), now()->addDays(30)])
+                ->orderBy('starts_at')
+                ->get(['id', 'title', 'starts_at'])
+            : collect();
 
-        if (!$hasHighlights && $newPosts === 0) {
+        $openAidNeeds = $samaj->module_aid
+            ? SamajAidPost::where('samaj_id', $samaj->id)->open()->where('type', 'need')->count()
+            : 0;
+
+        $newResources = $samaj->module_resources
+            ? SamajResource::where('samaj_id', $samaj->id)
+                ->where('status', 'approved')
+                ->where('updated_at', '>=', $since)
+                ->count()
+            : 0;
+
+        $hasHighlights = $openProposals->isNotEmpty() || $upcomingEntries->isNotEmpty()
+            || $upcomingEvents->isNotEmpty() || $openAidNeeds > 0 || $newResources > 0;
+
+        if (!$hasHighlights && $newPosts === 0 && $newResources === 0) {
             return 0;
         }
 
-        $message = $this->summarize($samaj, $newPosts, $openProposals, $upcomingEntries);
+        $message = $this->summarize($samaj, $newPosts, $openProposals, $upcomingEntries, $upcomingEvents, $openAidNeeds, $newResources);
         $sent = 0;
 
         foreach ($samaj->members as $member) {
@@ -119,7 +145,7 @@ class SamajDigest
         return $sent;
     }
 
-    private function summarize(Samaj $samaj, int $newPosts, $openProposals, $upcomingEntries): string
+    private function summarize(Samaj $samaj, int $newPosts, $openProposals, $upcomingEntries, $upcomingEvents, int $openAidNeeds, int $newResources): string
     {
         $parts = [];
         if ($newPosts > 0) {
@@ -129,7 +155,16 @@ class SamajDigest
             $parts[] = $openProposals->count() === 1 ? '1 open proposal' : $openProposals->count() . ' open proposals';
         }
         if ($upcomingEntries->isNotEmpty()) {
-            $parts[] = $upcomingEntries->count() === 1 ? '1 upcoming event' : $upcomingEntries->count() . ' upcoming events';
+            $parts[] = $upcomingEntries->count() === 1 ? '1 upcoming timeline entry' : $upcomingEntries->count() . ' upcoming timeline entries';
+        }
+        if ($upcomingEvents->isNotEmpty()) {
+            $parts[] = $upcomingEvents->count() === 1 ? '1 upcoming event' : $upcomingEvents->count() . ' upcoming events';
+        }
+        if ($openAidNeeds > 0) {
+            $parts[] = $openAidNeeds === 1 ? '1 open request for help' : "{$openAidNeeds} open requests for help";
+        }
+        if ($newResources > 0) {
+            $parts[] = $newResources === 1 ? '1 new trusted resource' : "{$newResources} new trusted resources";
         }
 
         return "{$samaj->name}: " . implode(', ', $parts) . ' this week.';

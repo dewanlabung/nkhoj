@@ -16,7 +16,7 @@ class TagController extends Controller
 
         $tag   = Tag::where('slug', $slug)->firstOrFail();
         $posts = $tag->posts()->with(['author', 'category'])
-                     ->published()->latest('published_at')->paginate(12);
+                     ->published()->visibleTo(auth()->user())->latest('published_at')->paginate(\App\Services\SiteOption::limit('posts_per_page', 12));
 
         return view('tags.show', compact('tag', 'posts'));
     }

@@ -65,7 +65,7 @@ class TopicController extends Controller
             ->with('user')->where('status', '!=', 'pending')->withCount('answers')
             ->latest()->paginate(10, ['*'], 'qpage');
 
-        $events = Event::whereIn('category_id', $ids)->where('is_published', true)
+        $events = Event::whereIn('category_id', $ids)->where('is_published', true)->visibleTo(auth()->user())
             ->orderByDesc('starts_at')->paginate(10, ['*'], 'epage');
 
         $reels = Reel::whereIn('category_id', $ids)->where('is_published', true)

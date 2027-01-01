@@ -57,7 +57,7 @@
                 @if($tags->count())
                 <div class="mt-2 flex flex-wrap gap-1.5">
                     @foreach($tags->take(20) as $tag)
-                    <button type="button" onclick="addTag('{{ $tag->name_en }}')"
+                    <button type="button" onclick="addTag({{ \Illuminate\Support\Js::from($tag->name_en) }})"
                         class="text-xs px-2.5 py-1 bg-gray-100 dark:bg-gray-700 hover:bg-brand-50 hover:text-brand-600 text-gray-600 dark:text-gray-300 rounded-full transition-colors">
                         +{{ $tag->name_en }}
                     </button>

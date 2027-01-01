@@ -101,7 +101,20 @@
         <div class="flex items-center justify-between h-14">
             {{-- Logo --}}
             <a href="/" class="flex items-center gap-2 flex-shrink-0">
+                @php
+                    $logoLight = \App\Services\SiteOption::get('logo_light_url');
+                    $logoDark = \App\Services\SiteOption::get('logo_dark_url') ?: $logoLight;
+                    $smallLight = \App\Services\SiteOption::get('logo_compact_light_url') ?: $logoLight;
+                    $smallDark = \App\Services\SiteOption::get('logo_compact_dark_url') ?: $logoDark;
+                @endphp
+                @if($logoLight)
+                <img src="{{ $smallLight }}" alt="{{ $siteName }}" class="h-8 w-auto block dark:hidden sm:hidden">
+                <img src="{{ $smallDark }}" alt="{{ $siteName }}" class="h-8 w-auto hidden dark:block sm:!hidden">
+                <img src="{{ $logoLight }}" alt="{{ $siteName }}" class="h-8 w-auto hidden sm:block sm:dark:hidden">
+                <img src="{{ $logoDark }}" alt="{{ $siteName }}" class="h-8 w-auto hidden sm:dark:block">
+                @else
                 <span class="text-2xl font-black text-brand-600 tracking-tight">{{ $siteName }}</span>
+                @endif
                 @if($taglineNe || $taglineEn)
                 <span class="hidden sm:block text-[10px] text-gray-400 font-nepali leading-tight mt-0.5">{{ $taglineNe ?: $taglineEn }}</span>
                 @endif

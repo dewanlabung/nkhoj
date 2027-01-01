@@ -52,6 +52,11 @@ Artisan::command('samaj:digest', function (\App\Domains\Samaj\Services\SamajDige
 })->purpose('Send each Samaj member their weekly new-posts/proposals/upcoming-events digest');
 Schedule::command('samaj:digest')->weeklyOn(1, '08:00')->timezone('Asia/Seoul')->withoutOverlapping(30);
 
+Artisan::command('samaj:escalate-aid', function (\App\Domains\Samaj\Services\AidPostEscalation $escalation) {
+    $this->info('Notified admins/mods about ' . $escalation->run() . ' unanswered aid post(s).');
+})->purpose('Alert a Samaj\'s admins/mods about mutual-aid "need" posts unanswered for days');
+Schedule::command('samaj:escalate-aid')->dailyAt('09:30')->timezone('Asia/Seoul')->withoutOverlapping(30);
+
 Schedule::command('schedule:health')->everyMinute();
 
 // AI auto-post generation — 6:00 AM and 5:00 PM server time. Daily and weekly topics

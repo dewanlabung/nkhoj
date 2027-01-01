@@ -30,6 +30,7 @@ class BadgeService
         'event_interest_received' => 'Going/interested received on their events',
         'reel_engagement_received' => 'Likes & comments received on their reels',
         'topics_followed'    => 'Topics followed',
+        'samaj_helpfulness'  => 'Samaj mutual-aid responses + approved resource submissions (all-time)',
         'account_days'       => 'Days since joining',
         'email_verified'     => 'Email verified (1 = yes)',
         'pro_member'         => 'Active paid membership (1 = yes)',
@@ -172,6 +173,8 @@ class BadgeService
             'event_interest_received' => (int) $count('events', 'user_id')->selectRaw('SUM(going_count + interested_count) as total')->value('total'),
             'reel_engagement_received' => (int) $count('reels', 'user_id')->selectRaw('SUM(likes_count + comments_count) as total')->value('total'),
             'topics_followed' => $count('topic_follows', 'user_id')->count(),
+            'samaj_helpfulness' => $count('samaj_aid_responses', 'user_id')->count()
+                + $count('samaj_resources', 'submitted_by_id')->where('status', 'approved')->count(),
             'account_days'   => (int) abs($user->created_at?->diffInDays(now()) ?? 0),
             'email_verified' => $user->email_verified_at ? 1 : 0,
             'pro_member'     => $count('subscriptions', 'user_id')->where('status', 'active')

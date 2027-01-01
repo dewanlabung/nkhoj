@@ -15,7 +15,7 @@ class Event extends Model
     public function autoThumbnailAccentColor(): ?string { return $this->topic?->color; }
 
     protected $fillable = [
-        'uuid', 'user_id', 'title', 'slug', 'description',
+        'uuid', 'user_id', 'samaj_id', 'title', 'slug', 'description',
         'category', 'category_id', 'event_type', 'starts_at', 'ends_at',
         'venue', 'location', 'organizer',
         'registration_url', 'ticket_price', 'thumbnail_url',
@@ -33,6 +33,28 @@ class Event extends Model
     public function organizer()
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function samaj()
+    {
+        return $this->belongsTo(\App\Domains\Samaj\Models\Samaj::class);
+    }
+
+    /**
+     * Site-wide (samaj_id null) events are visible to everyone; a Samaj-hosted event
+     * is only as visible as its parent Samaj — a closed/secret Samaj's event must not
+     * leak through the public /events routes, same rule as Post::isVisibleTo for articles.
+     */
+    public function isVisibleTo(?User $viewer): bool
+    {
+        return $this->samaj_id === null || ($this->samaj && $this->samaj->isVisibleTo($viewer));
+    }
+
+    public function scopeVisibleTo($query, ?User $viewer)
+    {
+        return $query->where(function ($q) use ($viewer) {
+            $q->whereNull('samaj_id')->orWhereHas('samaj', fn ($s) => $s->visibleTo($viewer));
+        });
     }
 
     public function attendees()

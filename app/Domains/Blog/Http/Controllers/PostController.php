@@ -35,10 +35,11 @@ class PostController extends Controller
 
         $related = Post::with(['author'])
             ->published()
+            ->visibleTo(auth()->user())
             ->where('category_id', $post->category_id)
             ->where('id', '!=', $post->id)
             ->latest('published_at')
-            ->limit(4)
+            ->limit(\App\Services\SiteOption::limit('related_posts_limit', 4, 50))
             ->get();
 
         // Tag-based recommendations: posts sharing the most tags with this post
@@ -47,6 +48,7 @@ class PostController extends Controller
         if ($tagIds->isNotEmpty()) {
             $tagRecommended = Post::with(['author', 'category'])
                 ->published()
+                ->visibleTo(auth()->user())
                 ->where('id', '!=', $post->id)
                 ->whereNotIn('id', $related->pluck('id'))
                 ->whereHas('tags', fn($q) => $q->whereIn('tags.id', $tagIds))
@@ -80,7 +82,7 @@ class PostController extends Controller
 
         if ($widgetTypes->contains('popular_posts')) {
             $widgetData['popular_posts'] = Post::with(['author','category'])
-                ->published()->orderByDesc('view_count')->limit(5)->get();
+                ->published()->visibleTo(auth()->user())->orderByDesc('view_count')->limit(\App\Services\SiteOption::limit('popular_posts_limit', 5, 50))->get();
         }
         if ($widgetTypes->contains('popular_tags') || $widgetTypes->contains('related_searches')) {
             $widgetData['popular_tags'] = Tag::withCount(['posts' => fn($q) => $q->published()])

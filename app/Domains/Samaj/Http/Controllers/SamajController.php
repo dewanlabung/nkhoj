@@ -5,10 +5,16 @@ namespace App\Domains\Samaj\Http\Controllers;
 use App\Domains\Blog\Models\Category as Topic;
 use App\Domains\Samaj\Models\Samaj;
 use App\Domains\Samaj\Models\SamajAdmin;
+use App\Domains\Samaj\Models\SamajAidPost;
+use App\Domains\Samaj\Models\SamajAidResponse;
+use App\Domains\Samaj\Models\SamajChapter;
+use App\Domains\Samaj\Models\SamajChapterMember;
 use App\Domains\Samaj\Models\SamajMember;
 use App\Domains\Samaj\Models\SamajPost;
 use App\Domains\Samaj\Models\SamajPostComment;
 use App\Domains\Samaj\Models\SamajPostLike;
+use App\Domains\Samaj\Models\SamajResource;
+use App\Domains\Samaj\Models\SamajResourceVouch;
 use App\Http\Controllers\Controller;
 use App\Jobs\CreateNotification;
 use App\Services\ContentViews;
@@ -54,7 +60,14 @@ class SamajController extends Controller
 
         $topics = Topic::roots()->enabled()->orderBy('sort_order')->get();
 
-        return view('samaj.index', compact('samajs', 'tab', 'search', 'topics'));
+        // "Discover" strip only on the plain default view — not while searching, filtering
+        // by topic, or looking at a specific tab, where it would just be noise alongside
+        // results the viewer already asked for.
+        $recommended = ($viewer && $tab === 'all' && !$search && !$request->filled('topic'))
+            ? \App\Domains\Samaj\Services\SamajRecommendations::forUser($viewer)
+            : collect();
+
+        return view('samaj.index', compact('samajs', 'tab', 'search', 'topics', 'recommended'));
     }
 
     public function create()
@@ -89,6 +102,9 @@ class SamajController extends Controller
             'module_timeline'            => 'nullable|boolean',
             'module_proposals'           => 'nullable|boolean',
             'module_events'              => 'nullable|boolean',
+            'module_aid'                 => 'nullable|boolean',
+            'module_resources'           => 'nullable|boolean',
+            'module_chapters'            => 'nullable|boolean',
             'cover'                      => 'nullable|image|max:4096',
         ]);
 
@@ -120,6 +136,9 @@ class SamajController extends Controller
             'module_timeline'   => $request->boolean('module_timeline', $defaults['default_module_timeline']),
             'module_proposals'  => $request->boolean('module_proposals', $defaults['default_module_proposals']),
             'module_events'     => $request->boolean('module_events', $defaults['default_module_events']),
+            'module_aid'        => $request->boolean('module_aid', $defaults['default_module_aid']),
+            'module_resources'  => $request->boolean('module_resources', $defaults['default_module_resources']),
+            'module_chapters'   => $request->boolean('module_chapters', $defaults['default_module_chapters']),
         ];
 
         $samaj = DB::transaction(function () use ($data, $slug, $coverUrl, $requirePostApproval, $postLimit, $moduleFlags) {
@@ -164,7 +183,9 @@ class SamajController extends Controller
         $isAdminOrMod = $samaj->isAdminOrMod($viewer);
         $canPost = $samaj->canPost($viewer);
 
-        // "Most relevant" ranks by engagement (likes+comments) like the FB Groups sort control;
+        // "Most relevant" ranks by time-decayed engagement (likes+comments) like the FB
+        // Groups sort control, but aging out like Hacker News's ranking so an old
+        // high-engagement post doesn't outrank everything forever — see EngagementRanking.
         // "newest" is the plain chronological feed. Default matches the pre-redesign behaviour.
         $sort = $request->query('sort') === 'relevant' ? 'relevant' : 'newest';
 
@@ -173,7 +194,7 @@ class SamajController extends Controller
             ->where('is_spam_hidden', false)
             ->with(['author', 'comments.user'])
             ->withCount('comments')
-            ->when($sort === 'relevant', fn ($q) => $q->orderByRaw('(likes_count + comments_count) DESC')->latest())
+            ->when($sort === 'relevant', fn ($q) => $q->orderByRaw(\App\Domains\Samaj\Services\EngagementRanking::decayedScoreSql('likes_count + comments_count') . ' DESC')->latest())
             ->when($sort === 'newest', fn ($q) => $q->latest())
             ->paginate(15)
             ->withQueryString();
@@ -190,9 +211,14 @@ class SamajController extends Controller
             ->when(!$isAdminOrMod, fn ($q) => $viewer ? $q->where('user_id', $viewer->id) : $q->whereRaw('1=0'))
             ->with('author')->latest()->get();
 
+        $pendingResources = ($isAdminOrMod && $samaj->module_resources)
+            ? $samaj->resources()->pending()->with('submittedBy')->latest()->get()
+            : collect();
+
         $memberRow = $samaj->memberRowFor($viewer);
         $isPinned = (bool) $memberRow?->pinned_at;
         $notificationLevel = $memberRow?->notification_level ?? 'all';
+        $isBuddy = (bool) $memberRow?->is_buddy;
 
         $memberAvatars = $samaj->approvedUsers()->limit(6)->get(['users.id', 'users.name', 'users.avatar_url']);
 
@@ -261,10 +287,45 @@ class SamajController extends Controller
                 ->with('author')->latest('published_at')->limit(5)->get()
             : collect();
 
+        // Reuses the site-wide Events table, scoped by samaj_id — same decision as Q&A/Articles.
+        $samajEvents = $samaj->module_events
+            ? \App\Domains\Events\Models\Event::where('samaj_id', $samaj->id)->where('is_published', true)
+                ->where('starts_at', '>=', now())->with('organizer')->orderBy('starts_at')->get()
+            : collect();
+
+        $aidPosts = $samaj->module_aid
+            ? $samaj->aidPosts()->open()->with(['user', 'responses.user'])->latest()->get()
+            : collect();
+
+        $samajResources = $samaj->module_resources
+            ? $samaj->resources()->approved()->withCount('vouches')->with('vouches')
+                ->orderByRaw(\App\Domains\Samaj\Services\EngagementRanking::decayedScoreSql('vouches_count') . ' DESC')->get()
+            : collect();
+
+        $samajChapters = $samaj->module_chapters
+            ? $samaj->chapters()->withCount('members')->with('members')->orderByDesc('members_count')->get()
+            : collect();
+
+        $mostHelpful = ($samaj->module_aid || $samaj->module_resources)
+            ? \App\Domains\Samaj\Services\SamajHelpfulness::topForMonth($samaj)
+            : collect();
+
+        // Shown only until every step that applies is done, then it disappears for good.
+        $onboardingChecklist = collect();
+        if ($viewer && $membershipStatus === 'approved') {
+            $viewerMember = SamajMember::where('samaj_id', $samaj->id)->where('user_id', $viewer->id)->first();
+            if ($viewerMember) {
+                $steps = \App\Domains\Samaj\Services\SamajOnboardingChecklist::forMember($samaj, $viewer, $viewerMember);
+                if ($steps->contains(fn ($s) => !$s['done'])) {
+                    $onboardingChecklist = $steps;
+                }
+            }
+        }
+
         return view('samaj.show', compact(
-            'samaj', 'posts', 'membershipStatus', 'isAdminOrMod', 'canPost', 'pendingMembers', 'pendingPosts',
-            'timelineEntries', 'proposals', 'samajQuestions', 'samajArticles',
-            'sort', 'isPinned', 'notificationLevel', 'memberAvatars', 'memberDirectory',
+            'samaj', 'posts', 'membershipStatus', 'isAdminOrMod', 'canPost', 'pendingMembers', 'pendingPosts', 'pendingResources',
+            'timelineEntries', 'proposals', 'samajQuestions', 'samajArticles', 'samajEvents', 'aidPosts', 'samajResources', 'samajChapters',
+            'mostHelpful', 'onboardingChecklist', 'sort', 'isPinned', 'notificationLevel', 'isBuddy', 'memberAvatars', 'memberDirectory',
             'searchQuery', 'searchResults'
         ));
     }
@@ -289,6 +350,7 @@ class SamajController extends Controller
 
         if ($status === 'approved') {
             $samaj->increment('members_count');
+            \App\Domains\Samaj\Services\SamajWelcome::send($samaj, $user);
             return back()->with('success', 'You joined ' . $samaj->name . '.');
         }
 
@@ -333,11 +395,7 @@ class SamajController extends Controller
         $member->update(['status' => 'approved']);
         $samaj->increment('members_count');
 
-        CreateNotification::dispatch($userId, 'samaj_join_approved', [
-            'title'   => 'Request approved',
-            'message' => 'You\'re now a member of ' . $samaj->name . '.',
-            'url'     => "/samaj/{$samaj->slug}",
-        ]);
+        \App\Domains\Samaj\Services\SamajWelcome::send($samaj, $member->user);
 
         return back()->with('success', 'Member approved.');
     }
@@ -391,6 +449,7 @@ class SamajController extends Controller
         $invite = SamajMember::where('samaj_id', $samaj->id)->where('user_id', $user->id)->where('status', 'invited')->firstOrFail();
         $invite->update(['status' => 'approved']);
         $samaj->increment('members_count');
+        \App\Domains\Samaj\Services\SamajWelcome::send($samaj, $user);
 
         return back()->with('success', 'You joined ' . $samaj->name . '.');
     }
@@ -550,6 +609,9 @@ class SamajController extends Controller
             'module_timeline'           => 'nullable|boolean',
             'module_proposals'          => 'nullable|boolean',
             'module_events'             => 'nullable|boolean',
+            'module_aid'                => 'nullable|boolean',
+            'module_resources'          => 'nullable|boolean',
+            'module_chapters'           => 'nullable|boolean',
             'cover'                     => 'nullable|image|max:4096',
         ]);
 
@@ -573,6 +635,9 @@ class SamajController extends Controller
             'module_timeline'           => $request->boolean('module_timeline'),
             'module_proposals'          => $request->boolean('module_proposals'),
             'module_events'             => $request->boolean('module_events'),
+            'module_aid'                => $request->boolean('module_aid'),
+            'module_resources'          => $request->boolean('module_resources'),
+            'module_chapters'          => $request->boolean('module_chapters'),
             'cover_url'                 => $coverUrl,
         ]);
 
@@ -742,6 +807,222 @@ class SamajController extends Controller
         return back()->with('success', 'Proposal closed: ' . $proposal->fresh()->status . '.');
     }
 
+    public function storeAidPost(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to post on its aid board.');
+        abort_unless($samaj->module_aid, 404);
+
+        $data = $request->validate([
+            'type'  => 'required|in:offer,need',
+            'title' => 'required|string|max:160',
+            'body'  => 'nullable|string|max:2000',
+        ]);
+
+        $samaj->aidPosts()->create([
+            'user_id' => $user->id,
+            'type'    => $data['type'],
+            'title'   => $data['title'],
+            'body'    => $data['body'] ?? null,
+            'status'  => 'open',
+        ]);
+
+        return back()->with('success', 'Posted to the aid board.');
+    }
+
+    /**
+     * Lightweight by design (see SamajAidPost's docblock): this just notifies the poster
+     * who responded, rather than opening an in-app conversation — there's no messaging
+     * system in NKHOJ yet. One response per member per post; responding again just
+     * updates the message.
+     */
+    public function respondToAidPost(Request $request, string $slug, int $postId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403);
+
+        $post = $samaj->aidPosts()->where('id', $postId)->open()->firstOrFail();
+        abort_if($post->user_id === $user->id, 403, "You can't respond to your own post.");
+
+        $data = $request->validate(['message' => 'nullable|string|max:300']);
+
+        SamajAidResponse::updateOrCreate(
+            ['aid_post_id' => $post->id, 'user_id' => $user->id],
+            ['message' => $data['message'] ?? null]
+        );
+
+        CreateNotification::dispatch($post->user_id, 'samaj_aid_response', [
+            'title'   => ($post->type === 'need' ? 'Someone can help: ' : 'Someone is interested: ') . $post->title,
+            'message' => $user->name . ($data['message'] ?? '' ? ' — "' . $data['message'] . '"' : '') . ' responded to your post in ' . $samaj->name . '.',
+            'url'     => "/samaj/{$samaj->slug}",
+        ]);
+
+        return back()->with('success', 'Response sent — they\'ll be notified.');
+    }
+
+    /** Marks a post as resolved (matched/helped) so it stops cluttering the open board. */
+    public function resolveAidPost(string $slug, int $postId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+
+        $post = $samaj->aidPosts()->where('id', $postId)->firstOrFail();
+        abort_unless($post->user_id === $user->id || $samaj->isAdminOrMod($user), 403);
+
+        $post->update(['status' => 'resolved', 'resolved_at' => now()]);
+
+        return back()->with('success', 'Marked as resolved.');
+    }
+
+    public function storeResource(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to add to its resource directory.');
+        abort_unless($samaj->module_resources, 404);
+
+        $data = $request->validate([
+            'category'  => 'required|in:' . implode(',', array_keys(SamajResource::categories())),
+            'name'      => 'required|string|max:160',
+            'phone'     => 'nullable|string|max:40',
+            'address'   => 'nullable|string|max:255',
+            'languages' => 'nullable|string|max:160',
+            'notes'     => 'nullable|string|max:1000',
+        ]);
+
+        $samaj->resources()->create($data + ['submitted_by_id' => $user->id, 'status' => 'pending']);
+
+        return back()->with('success', 'Submitted — an admin will review it before it shows in the directory.');
+    }
+
+    public function approveResource(string $slug, int $resourceId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->isAdminOrMod($user), 403);
+
+        $resource = $samaj->resources()->where('id', $resourceId)->where('status', 'pending')->firstOrFail();
+        $resource->update(['status' => 'approved', 'approved_by_id' => $user->id]);
+
+        CreateNotification::dispatch($resource->submitted_by_id, 'samaj_resource_approved', [
+            'title'   => 'Your resource was approved',
+            'message' => "\"{$resource->name}\" is now listed in {$samaj->name}'s resource directory.",
+            'url'     => "/samaj/{$samaj->slug}",
+        ]);
+
+        return back()->with('success', 'Resource approved.');
+    }
+
+    public function rejectResource(string $slug, int $resourceId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isAdminOrMod(auth()->user()), 403);
+
+        $samaj->resources()->where('id', $resourceId)->where('status', 'pending')->delete();
+
+        return back()->with('success', 'Submission rejected.');
+    }
+
+    /** Toggle the current member's vouch ("I've used this and it's good") on an approved resource. */
+    public function vouchResource(string $slug, int $resourceId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403);
+
+        $resource = $samaj->resources()->where('id', $resourceId)->where('status', 'approved')->firstOrFail();
+
+        $vouch = SamajResourceVouch::where('resource_id', $resource->id)->where('user_id', $user->id)->first();
+        if ($vouch) {
+            $vouch->delete();
+            return back()->with('success', 'Vouch removed.');
+        }
+
+        SamajResourceVouch::create(['resource_id' => $resource->id, 'user_id' => $user->id]);
+
+        return back()->with('success', 'Vouched!');
+    }
+
+    /** Any approved member can start a chapter — lightweight, like Proposals, not admin-gated. */
+    public function storeChapter(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to start a chapter.');
+        abort_unless($samaj->module_chapters, 404);
+        abort_if($samaj->memberHitChapterCreationLimit($user), 429, 'You can start one new chapter a week — try again later.');
+
+        $data = $request->validate(['name' => 'required|string|max:80']);
+
+        abort_if($samaj->chapters()->where('name', $data['name'])->exists(), 422, 'A chapter with that name already exists.');
+
+        $similar = \App\Domains\Samaj\Services\ChapterNameSimilarity::closestMatch($samaj, $data['name']);
+        if ($similar && !$request->boolean('confirm')) {
+            return redirect("/samaj/{$samaj->slug}?tab=chapters")->withInput()->with('similar_chapter_name', $similar->name);
+        }
+
+        $chapter = $samaj->chapters()->create(['created_by_id' => $user->id, 'name' => $data['name']]);
+        SamajChapterMember::create(['chapter_id' => $chapter->id, 'user_id' => $user->id]);
+        $chapter->increment('members_count');
+
+        return back()->with('success', 'Chapter created — you joined it.');
+    }
+
+    /** A member belongs to at most one chapter per Samaj — joining a new one leaves the old. */
+    public function joinChapter(string $slug, int $chapterId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403);
+
+        $chapter = $samaj->chapters()->where('id', $chapterId)->firstOrFail();
+        abort_if($chapter->hasMember($user), 422, "You're already in this chapter.");
+
+        DB::transaction(function () use ($samaj, $chapter, $user) {
+            $existing = SamajChapterMember::where('user_id', $user->id)
+                ->whereIn('chapter_id', $samaj->chapters()->pluck('id'))
+                ->first();
+            if ($existing) {
+                $existing->chapter()->decrement('members_count');
+                $existing->delete();
+            }
+
+            SamajChapterMember::create(['chapter_id' => $chapter->id, 'user_id' => $user->id]);
+            $chapter->increment('members_count');
+        });
+
+        return back()->with('success', "Joined {$chapter->name}.");
+    }
+
+    public function leaveChapter(string $slug, int $chapterId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+
+        $chapter = $samaj->chapters()->where('id', $chapterId)->firstOrFail();
+        $membership = SamajChapterMember::where('chapter_id', $chapter->id)->where('user_id', $user->id)->first();
+
+        if ($membership) {
+            $membership->delete();
+            $chapter->decrement('members_count');
+        }
+
+        return back()->with('success', 'Left the chapter.');
+    }
+
+    /** Admin/mod moderation backstop for a duplicate or abusive chapter name. */
+    public function deleteChapter(string $slug, int $chapterId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isAdminOrMod(auth()->user()), 403);
+
+        $samaj->chapters()->where('id', $chapterId)->delete();
+
+        return back()->with('success', 'Chapter removed.');
+    }
+
     /** Pin/unpin this Samaj on the current member's own list — a personal bookmark, not a moderation action. */
     public function togglePin(string $slug)
     {
@@ -753,6 +1034,19 @@ class SamajController extends Controller
         $member->update(['pinned_at' => $member->pinned_at ? null : now()]);
 
         return back()->with('success', $member->pinned_at ? 'Pinned ' . $samaj->name . '.' : 'Unpinned ' . $samaj->name . '.');
+    }
+
+    /** Opt in/out of being a welcome buddy for new members of this Samaj. */
+    public function toggleBuddy(string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to be a welcome buddy.');
+
+        $member = $samaj->memberRowFor($user);
+        $member->update(['is_buddy' => !$member->is_buddy]);
+
+        return back()->with('success', $member->is_buddy ? "You're now a welcome buddy for new members." : 'No longer a welcome buddy.');
     }
 
     public function setNotificationLevel(Request $request, string $slug)

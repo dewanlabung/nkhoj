@@ -101,4 +101,28 @@ class PostHtmlBodyTest extends TestCase
         $response->assertSee('के हो यो?');
         $response->assertSee('Consumer 24');
     }
+
+    public function test_a_members_markup_never_runs_in_readers_browsers(): void
+    {
+        $this->actingAs($this->user('author'));
+        $this->post('/posts', [
+            'title' => 'Sneaky markup', 'body' => '<p><img src=x onerror=alert(1)></p>', 'status' => 'published',
+            'post_format' => 'article', 'category_id' => $this->topic()->id,
+        ])->assertRedirect('/posts/mine');
+
+        $this->get('/posts/' . Post::where('title', 'Sneaky markup')->firstOrFail()->slug)
+            ->assertOk()->assertDontSee('<img src=x onerror', false)->assertDontSee('<img src="x" onerror', false);
+    }
+
+    public function test_sanitizer_is_not_fooled_by_unusual_spellings(): void
+    {
+        foreach ([
+            '<img src=x onerror=alert(1)>', '<div><svg/onload=alert(1)></div>', '<a href="&#106;avascript:alert(1)">x</a>',
+            "<a href=\"java\tscript:alert(1)\">x</a>", '<a href=javascript:alert(1)>x</a>', '<p/onclick=alert(1)>x</p>',
+            '<scr<script></script>ipt>alert(1)</script>', '<meta http-equiv="refresh" content="0;url=//evil.example">',
+        ] as $attack) {
+            $clean = TrustedHtml::sanitize($attack);
+            $this->assertDoesNotMatchRegularExpression('/<[^>]*(\son\w+=|javascript:|<script|<svg|<meta)/i', $clean, $attack);
+        }
+    }
 }

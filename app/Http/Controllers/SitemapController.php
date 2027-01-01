@@ -13,10 +13,10 @@ class SitemapController extends Controller
 {
     public function index()
     {
-        $posts      = Post::where('status', 'published')->latest('published_at')->get(['slug', 'published_at', 'updated_at']);
+        $posts      = Post::published()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)->latest('published_at')->get(['slug', 'published_at', 'updated_at']);
         $categories = Category::where('is_active', true)->get(['slug', 'updated_at']);
         $tags       = Tag::all(['slug', 'updated_at']);
-        $events     = Event::where('is_published', true)->latest()->get(['slug', 'uuid', 'updated_at']);
+        $events     = Event::where('is_published', true)->visibleTo(null)->latest()->get(['slug', 'uuid', 'updated_at']);
         $questions  = Question::where('status', 'open')->latest()->get(['slug', 'id', 'updated_at']);
         $pages      = SocialPage::where('status', 'active')->latest()->get(['slug', 'updated_at']);
 
@@ -27,9 +27,10 @@ class SitemapController extends Controller
     public function feed()
     {
         $posts = Post::with('author', 'category')
-            ->where('status', 'published')
+            ->published()
+            ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
             ->latest('published_at')
-            ->limit(50)
+            ->limit(\App\Services\SiteOption::on('google_news_enabled', false) ? \App\Services\SiteOption::limit('google_news_feed_limit', 50) : 50)
             ->get();
 
         return response()->view('feed', compact('posts'))

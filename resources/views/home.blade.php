@@ -72,7 +72,9 @@ $sections = $homepageSections ?? \App\Http\Controllers\HomeController::getDefaul
     <div id="home-main" class="flex flex-col min-w-0">
 
         @foreach($sections as $section)
-        @if($section['enabled'] ?? true)
+        @if(($section['enabled'] ?? true)
+            && !($section['key'] === 'hero_strip' && !\App\Services\SiteOption::on('show_featured_section'))
+            && !($section['key'] === 'posts_feed' && !\App\Services\SiteOption::on('show_latest_posts')))
             @if($section['key'] === 'hero_strip')
                 @include('homepage._hero_strip')
             @elseif($section['key'] === 'stories')

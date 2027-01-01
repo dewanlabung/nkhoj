@@ -164,7 +164,19 @@ ownership, is what gates reading and posting.
 | `POST samaj/{slug}/leave` | leave (the creator/owner can never leave; other admins can't if they're the only one left) |
 | `POST samaj/{slug}/posts` (`body`) | post into a Samaj you've joined — limited to 15 a minute; held for approval if the Samaj requires it; 429 once you've hit that Samaj's own daily member post limit (admins/mods are exempt; its admin sets the limit, 0 = unlimited) |
 | `POST samaj/{slug}/pin` | toggle pinning the Samaj on your own list |
+| `POST samaj/{slug}/buddy` | opt in/out of being a welcome buddy — when a new member is approved, one opted-in buddy is picked at random and both get notified (no in-app chat; each points to the other's profile) |
 | `POST samaj/{slug}/notifications` (`level`: `all`\|`highlights`\|`off`) | set how much this Samaj notifies you |
+| `GET samaj/{slug}/aid` | open posts on the Samaj's mutual-aid board (404 if the Samaj hasn't turned it on) |
+| `POST samaj/{slug}/aid` (`type`: `offer`\|`need`, `title`, `body?`) | post "I can help with X" or "I need help with Y" — limited to 10 a minute |
+| `POST samaj/{slug}/aid/{post}/respond` (`message?`) | respond to an open post (not your own); notifies the poster — no in-app chat, just a heads-up who to reach out to — limited to 20 a minute |
+| `POST samaj/{slug}/aid/{post}/resolve` | poster or admin/mod marks a post resolved |
+| `GET samaj/{slug}/resources` | approved entries in the Samaj's vouched local-resource directory, most-vouched first (404 if not turned on) |
+| `POST samaj/{slug}/resources` (`category`: `doctor`\|`lawyer`\|`mechanic`\|`restaurant`\|`grocery`\|`other`, `name`, `phone?`, `address?`, `languages?`, `notes?`) | submit a resource — starts `pending`, admin-moderated before it's listed; limited to 10 a minute |
+| `POST samaj/{slug}/resources/{resource}/vouch` | toggle your vouch ("I've used this too") on an approved resource — limited to 20 a minute |
+| `GET samaj/{slug}/chapters` | this Samaj's regional chapters, most members first (404 if not turned on) |
+| `POST samaj/{slug}/chapters` (`name`, `confirm?`) | start a chapter (any approved member can) — you join it automatically; limited to 10 a minute, and to one new chapter a week per member (admins/mods exempt, 429 past that). A name close to an existing chapter gets a `409` with `needs_confirmation: true` and `similar_chapter` — resend with `confirm: true` to create it anyway |
+| `POST samaj/{slug}/chapters/{chapter}/join` | join a chapter — leaves whatever chapter you were in first, since you can only be in one per Samaj; limited to 20 a minute |
+| `POST samaj/{slug}/chapters/{chapter}/leave` | leave a chapter |
 
 Moderation (approving members/posts, invites, settings, admin roles), reporting a Samaj
 or a post (website's generic `/report`), the AI fact-check banner, plus the Timeline

@@ -273,8 +273,10 @@ class SettingsController extends BaseAdminController
     {
         $this->requireAdmin();
         if (!$request->hasFile($field)) return back();
+        // Saved under public/, so only real pictures. SVG is left out: it can carry script.
+        $request->validate([$field => 'file|mimes:png,jpg,jpeg,gif,webp,ico|max:2048']);
         $file = $request->file($field);
-        $ext  = $file->getClientOriginalExtension();
+        $ext  = $file->extension();
         $name = $field . '_' . time() . '.' . $ext;
         $file->move(public_path('brand'), $name);
         $this->patchSettings([$settingKey => '/brand/' . $name]);
