@@ -563,6 +563,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/security/ip-unban',        [\App\Domains\Admin\Http\Controllers\SecurityController::class, 'removeBannedIp']);
     Route::get('/security/analysis',         [\App\Domains\Admin\Http\Controllers\SecurityController::class, 'analysis']);
 
+    // Site Health
+    Route::get('/site-health',               [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'index']);
+    Route::post('/site-health/run',          [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'run']);
+    Route::post('/site-health/optimize-table', [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'optimizeTable']);
+
     // Logs
     Route::get('/logs',                      [AdminLogs::class, 'index']);
     Route::post('/logs/schedule/{id}/rerun', [AdminLogs::class, 'rerunSchedule']);
