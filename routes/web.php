@@ -701,6 +701,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/ai-content/settings',                 [AdminAi::class, 'updateGeminiSettings']);
     Route::post('/ai-content/drafts/{post}/publish',    [AdminAi::class, 'publishAiDraft']);
     Route::delete('/ai-content/drafts/{post}',          [AdminAi::class, 'deleteAiDraft']);
+    Route::post('/posts/{post}/ai-complete',            [AdminAi::class, 'completePost']);
+    Route::post('/posts/ai-complete-all',               [AdminAi::class, 'completeAllFlagged']);
 
     // Social Pages (admin module)
     Route::get('/social-pages',                          [AdminSocialPage::class, 'adminSocialPages']);
