@@ -109,7 +109,7 @@ class VisaAdminController extends BaseAdminController
         $this->requireAdmin();
         $data = $request->validate([
             'income' => 'required|integer|min:0|max:1000000', 'volunteer' => 'required|integer|min:0|max:100000',
-            'kiip' => 'required|integer|min:0|max:5', 'checklist' => 'nullable|string|max:3000', 'routes' => 'nullable|string|max:3000', 'terms' => 'nullable|string|max:20000',
+            'kiip' => 'required|integer|min:0|max:5', 'checklist' => 'nullable|string|max:3000', 'routes' => 'nullable|string|max:3000', 'terms' => 'nullable|string|max:20000', 'watch_words' => 'nullable|string|max:5000',
             'gni' => 'nullable|integer|min:0|max:1000000', 'assets' => 'nullable|integer|min:0|max:100000000', 'mismatch_days' => 'nullable|integer|min:0|max:3650',
         ]);
         $data['checklist'] = array_slice(array_values(array_unique(array_filter(array_map('trim', preg_split('/\R/u', (string) ($data['checklist'] ?? '')))))), 0, 30);
@@ -117,6 +117,9 @@ class VisaAdminController extends BaseAdminController
         $extra = array_map('intval', array_filter($request->only('gni', 'assets', 'mismatch_days'), fn ($v) => $v !== null));
         if ($request->filled('terms')) {
             $extra['terms'] = array_slice(array_values(array_filter(array_map('trim', preg_split('/\R/u', $data['terms'])))), 0, 300);
+        }
+        if ($request->filled('watch_words')) {
+            $extra['watch_words'] = array_slice(array_values(array_filter(array_map('trim', preg_split('/\R/u', $data['watch_words'])))), 0, 100);
         }
         $settings->merge(['visa' => ['income' => (int) $data['income'], 'volunteer' => (int) $data['volunteer'], 'kiip' => (int) $data['kiip'], 'checklist' => $data['checklist']]
             + ($request->has('routes') ? ['routes' => $routes ?? []] : [])

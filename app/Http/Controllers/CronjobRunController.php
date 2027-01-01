@@ -76,6 +76,7 @@ class CronjobRunController extends Controller
         $this->task(fn () => Artisan::call('otp:delete-expired'));
         $this->task(fn () => Artisan::call('logs:clean'));
         $this->task(fn () => Artisan::call('visa:remind'));
+        $this->task(fn () => Artisan::call('visa:watch'));
         $this->task(fn () => PurgeDeletedAccounts::dispatchSync());
     }
 

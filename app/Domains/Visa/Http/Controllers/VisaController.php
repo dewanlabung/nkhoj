@@ -7,6 +7,8 @@ use App\Domains\Visa\Models\VisaQuiz;
 use App\Domains\Visa\Models\VisaRule;
 use App\Domains\Visa\Models\VisaType;
 use App\Domains\Visa\Services\PathFinder;
+use App\Domains\Visa\Services\VisaNoticeWatch;
+use App\Domains\Visa\Services\VisaPlan;
 use App\Domains\Visa\Services\VisaProgress;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -16,20 +18,24 @@ class VisaController extends Controller
 {
     public const MAX_STAGES = 6;
 
-    public function index(VisaProgress $progress, PathFinder $finder)
+    public function index(VisaProgress $progress, PathFinder $finder, VisaPlan $planner)
     {
         $profile = auth()->check() ? VisaProfile::firstWhere('user_id', auth()->id()) : null;
 
         $goal = $profile?->details['goal_code'] ?? null;
         $preview = (bool) auth()->user()?->isAdmin();
-        $routes = $profile?->visa_code && $goal
-            ? $finder->find($preview ? VisaRule::where('is_active', true)->get() : VisaRule::visible()->get(), $profile->visa_code, $goal, $finder->facts($profile))['routes']
-            : [];
+        $rules = $preview ? VisaRule::where('is_active', true)->get() : VisaRule::visible()->get();
+        $routes = $profile?->visa_code && $goal ? $finder->find($rules, $profile->visa_code, $goal, $finder->facts($profile))['routes'] : [];
+        $plans = $profile ? $planner->targets($profile, $rules) : [];
 
         return view('visa.index', [
             'mismatch'  => $profile ? $progress->mismatch($profile) : null,
             'chart'     => $profile ? $progress->years($profile) : ['rows' => [], 'incomeLabel' => ''],
             'suggested' => $routes,
+            'plans'     => $plans,
+            'prep'      => $profile ? $planner->preparation($profile, $plans) : ['bars' => [], 'age' => null],
+            'possible'  => $profile?->visa_code ? $rules->where('from_code', $profile->visa_code)->where('status', '!=', 'forbidden')->pluck('to_code')->values()->all() : [],
+            'notices'   => VisaNoticeWatch::approved(),
             'preview'   => $preview,
             'profile'   => $profile,
             'visa'      => $profile ? $progress->countdown($profile->visa_start, $profile->visa_end) : null,
@@ -157,9 +163,11 @@ class VisaController extends Controller
                 // The start dates are optional; the order is only checked when one is given.
                 'visa_end' => $request->filled('visa_start') ? [...$date, 'after_or_equal:visa_start'] : $date,
                 'contract_end' => $request->filled('contract_start') ? [...$date, 'after_or_equal:contract_start'] : $date,
-                'mismatch' => 'nullable|boolean', 'remind' => 'nullable|boolean',
+                'mismatch' => 'nullable|boolean', 'remind' => 'nullable|boolean', 'visa_code' => $all['visa_code'],
             ],
-            'goal' => ['entry_date' => $date] + $pick(['visa_code', 'goal_code', 'goal_date', 'stages', 'stages.*.code', 'stages.*.start', 'stages.*.end']),
+            'goal' => ['entry_date' => $date, 'next_code' => ['nullable', Rule::in(VisaType::pluck('code'))], 'next_date' => ['nullable', 'date_format:Y-m', 'after:1989-12', 'before:2100-01'],
+                    'need' => 'nullable|array', 'need.*.income' => 'nullable|integer|min:0|max:1000000', 'need.*.kiip' => 'nullable|integer|min:0|max:5',
+                    'need.*.topik' => 'nullable|integer|min:0|max:6', 'need.*.years_korea' => 'nullable|integer|min:0|max:60'] + $pick(['visa_code', 'goal_code', 'goal_date', 'stages', 'stages.*.code', 'stages.*.start', 'stages.*.end']),
             'readiness' => ['year' => 'required|integer|min:2000|max:' . (VisaProgress::today()->year + 1),
                 'assets' => 'nullable|integer|min:0|max:100000000', 'assets_target' => 'nullable|integer|min:0|max:100000000']
                 + $pick(['income', 'income_target', 'volunteer', 'volunteer_target', 'kiip', 'topik', 'age', 'degree', 'married', 'checks', 'checks.*']),
@@ -178,6 +186,9 @@ class VisaController extends Controller
             if (array_key_exists('remind', $data)) {
                 $profile->remind = (bool) $data['remind'];
             }
+            if (array_key_exists('visa_code', $data)) {
+                $profile->visa_code = $data['visa_code'];
+            }
             if (array_key_exists('mismatch', $data)) {
                 $details['mismatch'] = (bool) $data['mismatch'];
             }
@@ -188,7 +199,10 @@ class VisaController extends Controller
             if (array_key_exists('stages', $data)) {
                 $details['stages'] = self::stages($data['stages'] ?? []);
             }
-            $details = array_merge($details, array_intersect_key($data, array_flip(['goal_code', 'goal_date', 'entry_date'])));
+            $details = array_merge($details, array_intersect_key($data, array_flip(['goal_code', 'goal_date', 'entry_date', 'next_code', 'next_date'])));
+            if (array_key_exists('need', $data)) {
+                $details['need'] = collect(['next', 'goal'])->mapWithKeys(fn ($k) => [$k => array_map('intval', array_filter($data['need'][$k] ?? [], fn ($x) => $x !== null && $x !== ''))])->all();
+            }
         } else {
             $year = (int) $data['year'];
             unset($data['year']);

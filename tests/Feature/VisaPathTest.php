@@ -158,4 +158,48 @@ class VisaPathTest extends TestCase
         Http::assertSent(fn ($r) => ($r['contents'][0]['parts'][1]['inline_data']['mime_type'] ?? '') === 'application/pdf' && $r->header('x-goog-api-key') === ['test-key']);
         $this->actingAs($admin)->post('/admin/visa/updates', ['visa_code' => 'E-9', 'source_label' => 'x', 'pdf' => UploadedFile::fake()->createWithContent('a.exe', 'MZ')])->assertSessionHasErrors('pdf');
     }
+
+    public function test_next_visa_and_goal_bars_use_rules_and_the_members_own_numbers(): void
+    {
+        $member = $this->user();
+        VisaRule::updateOrCreate(['from_code' => 'E-9', 'to_code' => 'E-7-4'], ['status' => 'conditional', 'min_months' => 48, 'conditions' => "kiip >= 2 | KIIP 2\nकम्पनीको सिफारिस", 'checked_on' => now(), 'is_active' => true]);
+        $this->actingAs($member)->put('/visa/dates', ['visa_code' => 'E-9', 'visa_end' => '2027-07-15'])->assertSessionHasNoErrors();
+        $this->actingAs($member)->put('/visa/goal', ['next_code' => 'E-7-4', 'next_date' => '2027-08', 'goal_code' => 'F-5', 'goal_date' => '2031-08',
+            'stages' => [['code' => 'E-9', 'start' => now()->subYears(2)->format('Y-m'), 'end' => '2027-07']], 'need' => ['goal' => ['income' => 5000, 'kiip' => 5]]])->assertSessionHasNoErrors();
+        $this->actingAs($member)->put('/visa/readiness', ['year' => now('Asia/Seoul')->year, 'income' => 2500, 'kiip' => 1, 'age' => 29]);
+
+        $profile = \App\Domains\Visa\Models\VisaProfile::firstWhere('user_id', $member->id);
+        [$next, $goal] = app(\App\Domains\Visa\Services\VisaPlan::class)->targets($profile, VisaRule::visible()->get());
+        $this->assertSame(['E-7-4', 'kiip', 50, 'rule'], [$next['code'], $next['bars'][0]['measure'], $next['bars'][0]['percent'], $next['bars'][0]['source']]);
+        $this->assertSame('months_on_visa', $next['bars'][1]['measure']);
+        $this->assertSame(['कम्पनीको सिफारिस'], $next['notes']);
+        $this->assertSame(['income', 50, 'mine'], [$goal['bars'][0]['measure'], $goal['bars'][0]['percent'], $goal['bars'][0]['source']]);
+
+        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('अर्को कदम')->assertSee('अर्को भिसा र अन्तिम लक्ष्य')->assertSee('तयारीको अवस्था')->assertSee('उमेर 29')->assertSee('लक्ष्य वर्ष 2031')
+            ->assertDontSee('सम्म कुनै भिसा राखिएको छैन');
+        $this->actingAs($member)->put('/visa/goal', ['next_code' => 'X-1'])->assertSessionHasErrorsIn('goal', 'next_code');
+    }
+
+    public function test_the_watcher_turns_a_visa_notice_into_a_suggestion_that_members_see_only_after_approval(): void
+    {
+        $source = \App\Domains\GovInfo\Models\InformationSource::create(['key' => 'w-' . uniqid(), 'name_ko' => '법무부', 'category' => 'immigration', 'source_url' => 'https://www.moj.go.kr', 'adapter' => 'rss', 'publishing_mode' => 'manual', 'verification_status' => 'verified', 'enabled' => true, 'poll_minutes' => 60, 'priority' => 5]);
+        $make = fn (string $title) => \App\Domains\GovInfo\Models\CollectedArticle::create(['source_id' => $source->id, 'external_hash' => hash('sha256', $title), 'url' => 'https://www.moj.go.kr/n', 'url_hash' => hash('sha256', $title), 'title' => $title, 'body' => '숙련기능인력 연장 서류 간소화', 'content_hash' => hash('sha256', $title), 'version' => 1, 'status' => 'new']);
+        $visa = $make('숙련기능인력 제도 개선 ' . uniqid());
+        $other = \App\Domains\GovInfo\Models\CollectedArticle::create(['source_id' => $source->id, 'external_hash' => hash('sha256', 'x' . uniqid()), 'url' => 'https://www.moj.go.kr/o', 'url_hash' => hash('sha256', 'o' . uniqid()), 'title' => '청사 공사 안내', 'body' => '주차장', 'content_hash' => hash('sha256', 'o'), 'version' => 1, 'status' => 'new']);
+        $this->assertSame(['E-7-4'], \App\Domains\Visa\Services\VisaNoticeWatch::codes('숙련기능인력', ['E-7', 'E-7-4']));
+        $this->assertSame(['E-7-4'], \App\Domains\Visa\Services\VisaNoticeWatch::codes('E-7-4 안내', ['E-7', 'E-7-4']));
+
+        app(\App\Services\SiteSettingsService::class)->merge(['gemini_api_key' => 'test-key']);
+        \Illuminate\Support\Facades\Http::fake(['*generativelanguage*' => \Illuminate\Support\Facades\Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode(['items' => [['kind' => 'field', 'field' => 'changes', 'value' => 'कागजात घटाइएको', 'quote' => '서류 간소화']]])]]]]]])]);
+        $this->artisan('visa:watch')->assertSuccessful();
+
+        $this->assertNotNull($visa->fresh()->visa_checked_at);
+        $this->assertNotNull($other->fresh()->visa_checked_at);
+        $proposal = \App\Domains\Visa\Models\VisaProposal::where('source_label', $visa->title)->firstOrFail();
+        $this->assertSame(['E-7-4', 'pending'], [$proposal->visa_code, $proposal->status]);
+        $this->get('/visa')->assertOk();
+        $this->assertFalse(\App\Domains\Visa\Services\VisaNoticeWatch::approved()->contains('source_label', $visa->title));
+        $proposal->update(['status' => 'applied', 'decided_at' => now()]);
+        $this->assertTrue(\App\Domains\Visa\Services\VisaNoticeWatch::approved()->contains('source_label', $visa->title));
+    }
 }

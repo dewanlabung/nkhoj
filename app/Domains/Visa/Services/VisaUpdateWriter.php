@@ -110,7 +110,7 @@ class VisaUpdateWriter
             }
         }
         if (!$out) {
-            throw new RuntimeException("The AI found nothing about {$type->code} that it could support with a quote.");
+            throw new NothingFound("The AI found nothing about {$type->code} that it could support with a quote.");
         }
 
         return $out;

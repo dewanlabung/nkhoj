@@ -40,6 +40,11 @@ Schedule::command('referrals:settle')->hourly();
 Artisan::command('visa:remind', function (\App\Domains\Visa\Services\VisaReminders $reminders) {
     $this->info('Sent ' . $reminders->send());
 })->purpose('Remind members their visa or contract is ending');
+Artisan::command('visa:watch', function (\App\Domains\Visa\Services\VisaNoticeWatch $watch) {
+    $done = $watch->run();
+    $this->info("Read {$done['read']} notices, {$done['suggested']} suggestions waiting for review.");
+})->purpose('Find visa changes in collected government notices');
+Schedule::command('visa:watch')->dailyAt('08:23')->timezone('Asia/Seoul')->withoutOverlapping(30);
 Schedule::command('visa:remind')->dailyAt('09:00')->timezone('Asia/Seoul');
 
 Schedule::command('schedule:health')->everyMinute();

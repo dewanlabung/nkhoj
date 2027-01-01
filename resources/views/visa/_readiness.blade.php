@@ -11,7 +11,13 @@
         <button type="button" onclick="visaOpen('readiness')" aria-haspopup="dialog" class="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200">⚙ विवरण सेट</button>
     </div>
 
+    @if($prep['bars'])
+    <h3 class="mt-3 text-sm font-semibold text-gray-700 dark:text-gray-200">तयारीको अवस्था @if($prep['age'])<span class="ml-1 px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-xs">उमेर {{ $prep['age'] }}</span>@endif</h3>
+    @include('visa._bars', ['bars' => $prep['bars']])
+    @endif
+
     @if($rows)
+    <h3 class="mt-4 text-sm font-semibold text-gray-700 dark:text-gray-200">वर्ष अनुसार प्रगति</h3>
     <div x-data="{ on: { income: true, korean: true, assets: true, degree: true, average: true }, tip: '', rows: @js($rows),
             get line() { return this.rows.map((r, i) => r.average === null ? null : ((i + 0.5) / this.rows.length * 100) + ',' + (100 - r.average / {{ $top }} * 100)).filter(Boolean).join(' ') } }" class="mt-3">
         <div class="flex flex-wrap gap-2 mb-3">
@@ -58,7 +64,8 @@
     <p class="mt-3 text-sm text-gray-500">“विवरण सेट” थिचेर आम्दानी, भाषा, सम्पत्ति र शिक्षा भर्नुहोस्। हरेक वर्षको विवरण चार्टमा देखिन्छ।</p>
     @endif
 
-    @foreach($readiness as $r)
+    {{-- Income and KIIP are already in the diagram above. --}}
+    @foreach(collect($readiness)->reject(fn ($r) => $prep['bars'] && \Illuminate\Support\Str::contains($r['label'], ['KIIP', 'आम्दानी'])) as $r)
     <div class="mt-3">
         <div class="flex justify-between gap-2 text-sm text-gray-700 dark:text-gray-200"><span>{{ $r['label'] }}</span><strong>{{ $r['percent'] }}%</strong></div>
         <div class="h-2.5 rounded bg-gray-200 dark:bg-gray-700 overflow-hidden" role="progressbar" aria-label="{{ $r['label'] }}" aria-valuenow="{{ $r['percent'] }}" aria-valuemin="0" aria-valuemax="100"><div class="h-full bg-brand-500" style="width:{{ $r['percent'] }}%"></div></div>

@@ -23,6 +23,8 @@ class VisaProgress
             'gni' => 0,            // Korea's GNI per person in 만원; 0 measures income against the member's own target
             'assets' => 0,         // 만원; 0 means no shared target
             'mismatch_days' => 30, // warn when the visa and contract end further apart than this
+            // "word in a notice = visa codes", how the daily watcher picks notices to read.
+            'watch_words' => ['숙련기능인력 = E-7-4', '지역특화 = F-2-R, E-7-4R', '영주자격 = F-5', '영주권 = F-5', '비전문취업 = E-9', '고용허가제 = E-9', '외국인 유학생 = D-2', '결혼이민 = F-6'],
             // "Nepali = official Korean name", the record of terms the site uses.
             'terms' => [
                 'भिसा = 사증',
@@ -97,7 +99,7 @@ class VisaProgress
         return Carbon::parse(now(self::TZ)->toDateString(), self::TZ);
     }
 
-    private static function date(mixed $value): ?Carbon
+    public static function date(mixed $value): ?Carbon
     {
         if (!$value) {
             return null;

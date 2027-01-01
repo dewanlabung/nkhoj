@@ -49,6 +49,7 @@
         <label class="block text-xs font-semibold text-gray-500">Checklist, one per line<textarea name="checklist" rows="5" class="{{ $field }}">{{ implode("\n", $targets['checklist']) }}</textarea></label>
         <label class="block text-xs font-semibold text-gray-500">Main routes shown to everyone, one per line as <code>name: E-9 &gt; E-7-4 &gt; F-5</code><textarea name="routes" rows="5" class="{{ $field }}">{{ implode("\n", $targets['routes']) }}</textarea></label>
         <label class="block text-xs font-semibold text-gray-500">Official terms, one per line as <code>Nepali = 한국어</code><textarea name="terms" rows="8" class="{{ $field }}">{{ implode("\n", $targets['terms']) }}</textarea></label>
+        <label class="block text-xs font-semibold text-gray-500">Daily notice watcher: words to look for, one per line as <code>word = visa codes</code>. It reads notices from your enabled sources in Gov Info, and its suggestions wait in AI updates.<textarea name="watch_words" rows="6" class="{{ $field }}">{{ implode("\n", $targets['watch_words']) }}</textarea></label>
         <button class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Save targets, routes and terms</button>
     </form>
 </div>

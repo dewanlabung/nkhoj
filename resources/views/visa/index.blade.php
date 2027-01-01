@@ -25,9 +25,11 @@
     @else
     @include('visa._countdown')
     @include('visa._journey')
+    @include('visa._targets')
     @include('visa._suggestions')
     @include('visa._routes')
     @include('visa._readiness')
+    @include('visa._notices')
     @include('visa._dialogs')
     @endguest
 
