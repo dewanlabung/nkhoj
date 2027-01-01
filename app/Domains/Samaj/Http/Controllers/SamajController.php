@@ -196,6 +196,49 @@ class SamajController extends Controller
 
         $memberAvatars = $samaj->approvedUsers()->limit(6)->get(['users.id', 'users.name', 'users.avatar_url']);
 
+        // Member directory: owner first, then admins/moderators, then everyone else —
+        // a role is visible on the page itself now, not only in the admin-only Settings list.
+        $memberDirectory = SamajMember::where('samaj_id', $samaj->id)->approved()->with('user')
+            ->get()
+            ->filter(fn ($m) => $m->user !== null)
+            ->map(function ($m) use ($samaj) {
+                $m->role = $samaj->isOwner($m->user) ? 'owner' : ($samaj->adminRoleFor($m->user) ?? 'member');
+                return $m;
+            })
+            ->sortBy(fn ($m) => [
+                'owner' => 0, 'admin' => 1, 'moderator' => 2, 'editor' => 3, 'member' => 4,
+            ][$m->role] . $m->user->name)
+            ->values();
+
+        // A Samaj-scoped search ("Search this group") across its own Wall posts, Q&A and
+        // Articles — only the content types this Samaj actually has turned on.
+        $searchQuery = trim((string) $request->query('q', ''));
+        $searchResults = collect();
+        if ($searchQuery !== '') {
+            $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $searchQuery) . '%';
+
+            $searchResults = $searchResults
+                ->concat(
+                    SamajPost::where('samaj_id', $samaj->id)->where('status', 'published')
+                        ->where('body', 'like', $like)->with('author')->latest()->limit(20)->get()
+                        ->map(fn ($p) => ['kind' => 'post', 'title' => \Illuminate\Support\Str::limit(strip_tags($p->body), 80), 'url' => "/samaj/{$samaj->slug}#samaj-post-{$p->id}", 'author' => $p->author?->name, 'date' => $p->created_at])
+                )
+                ->when($samaj->module_qna, fn ($c) => $c->concat(
+                    \App\Domains\QnA\Models\Question::where('samaj_id', $samaj->id)->where('status', '!=', 'pending')
+                        ->where(fn ($q) => $q->where('title', 'like', $like)->orWhere('content', 'like', $like))
+                        ->with('user')->latest()->limit(20)->get()
+                        ->map(fn ($q) => ['kind' => 'question', 'title' => $q->title, 'url' => "/questions/{$q->slug}", 'author' => $q->user?->name, 'date' => $q->created_at])
+                ))
+                ->when($samaj->module_articles, fn ($c) => $c->concat(
+                    \App\Domains\Blog\Models\Post::where('samaj_id', $samaj->id)->published()
+                        ->where(fn ($q) => $q->where('title', 'like', $like)->orWhere('body', 'like', $like))
+                        ->with('author')->latest('published_at')->limit(20)->get()
+                        ->map(fn ($p) => ['kind' => 'article', 'title' => $p->title, 'url' => "/posts/{$p->slug}", 'author' => $p->author?->name, 'date' => $p->published_at])
+                ))
+                ->sortByDesc('date')
+                ->values();
+        }
+
         $timelineEntries = $samaj->module_timeline
             ? ($isAdminOrMod
                 ? $samaj->timelineEntries()->with(['author', 'approvedBy'])->orderByDesc('occurred_on')->get()
@@ -221,7 +264,8 @@ class SamajController extends Controller
         return view('samaj.show', compact(
             'samaj', 'posts', 'membershipStatus', 'isAdminOrMod', 'canPost', 'pendingMembers', 'pendingPosts',
             'timelineEntries', 'proposals', 'samajQuestions', 'samajArticles',
-            'sort', 'isPinned', 'notificationLevel', 'memberAvatars'
+            'sort', 'isPinned', 'notificationLevel', 'memberAvatars', 'memberDirectory',
+            'searchQuery', 'searchResults'
         ));
     }
 
@@ -649,6 +693,7 @@ class SamajController extends Controller
             'title'           => 'required|string|max:160',
             'body'            => 'required|string|max:5000',
             'voting_deadline' => 'required|date|after:now',
+            'recurs'          => 'nullable|in:weekly,monthly',
         ]);
 
         $samaj->proposals()->create([
@@ -657,6 +702,9 @@ class SamajController extends Controller
             'body'            => $data['body'],
             'voting_deadline' => $data['voting_deadline'],
             'status'          => 'open',
+            // Only an admin/mod can flag a proposal as recurring (see the select in the Proposals
+            // tab, hidden from plain members) — a regular member's posted value is ignored.
+            'recurs'          => $samaj->isAdminOrMod($user) ? ($data['recurs'] ?? null) : null,
         ]);
 
         return back()->with('success', 'Proposal opened for voting.');

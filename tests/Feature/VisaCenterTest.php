@@ -325,4 +325,47 @@ class VisaCenterTest extends TestCase
         $profile->update(['visa_end' => '2030-02-02']);
         $this->actingAs($member)->get('/visa/test/profile')->assertSee('2030-02-02');
     }
+
+    public function test_the_portfolio_shows_built_in_and_custom_answers_and_can_be_edited(): void
+    {
+        $quiz = VisaQuiz::where('slug', 'profile')->firstOrFail();
+        // An admin adds a question of their own.
+        $quiz->update(['questions' => array_merge($quiz->questions, VisaQuiz::parse("मेरो सीप {my_skill:text}"))]);
+        $at = array_flip(array_column($quiz->questions, 'key'));
+        $member = $this->user();
+        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('सर्वे भर्नुहोस्')->assertDontSee('मेरो पोर्टफोलियो');
+
+        $this->actingAs($member)->post('/visa/test/profile', ['consent' => 1, 'answers' => [$at['assets'] => '3000', $at['home_deposit'] => '500',
+            $at['recommend_local'] => 'yes', $at['cert_national'] => 'वेल्डिङ', $at['volunteer'] => '40', $at['my_skill'] => 'भाँडा पकाउने']])->assertRedirect();
+        $e74 = VisaQuiz::where('slug', 'k-point-e74')->firstOrFail();
+        $this->actingAs($member)->post('/visa/test/k-point-e74', ['consent' => 1, 'answers' => [array_flip(array_column($e74->questions, 'key'))['e74_license'] => 'yes']])->assertRedirect();
+
+        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('सर्वे सच्याउने')->assertSee('मेरो पोर्टफोलियो')
+            ->assertSee('भाँडा पकाउने')->assertSee('पाएको छु')->assertSee('3000')->assertSee('/visa/test/k-point-e74/result', false);
+        $this->actingAs($member)->get('/visa/test/profile/result')->assertSee('मेरो पोर्टफोलियो')->assertSee('उत्तर सच्याउने');
+        // The form opens with it filled in (the page carries it as an escaped script value).
+        $known = app(\App\Domains\Visa\Services\VisaSurvey::class)->known(VisaProfile::firstWhere('user_id', $member->id), $quiz->fresh());
+        $this->assertSame('भाँडा पकाउने', $known['my_skill']);
+        // Nobody else sees it.
+        $this->actingAs($this->user())->get('/visa')->assertDontSee('भाँडा पकाउने');
+    }
+
+    public function test_a_wrong_answer_says_why_and_keeps_what_was_typed(): void
+    {
+        $quiz = VisaQuiz::where('slug', 'profile')->firstOrFail();
+        $at = array_flip(array_column($quiz->questions, 'key'));
+        $member = $this->user();
+        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('id="dlg-survey"', false);
+
+        $this->actingAs($member)->postJson('/visa/test/profile', ['consent' => 1, 'answers' => [$at['home_deposit'] => 'धेरै']])
+            ->assertStatus(422)->assertJsonFragment(["answers.{$at['home_deposit']}" => ["“{$quiz->questions[$at['home_deposit']]['text']}” को उत्तर मिलेन। 0 देखि 100,000,000 सम्मको पूरा संख्या लेख्नुहोस्।"]]);
+        // Commas, Nepali digits and large amounts are accepted.
+        $this->actingAs($member)->postJson('/visa/test/profile', ['consent' => 1, 'answers' => [$at['home_deposit'] => '१,०००', $at['assets'] => '50,000,000']])
+            ->assertOk()->assertJsonPath('redirect', '/visa/test/profile/result');
+        $d = VisaProfile::firstWhere('user_id', $member->id)->details;
+        $this->assertSame([1000, 50000000], [$d['home_deposit'], $d['assets']]);
+
+        // Without script, the page comes back filled in.
+        $this->actingAs($member)->from('/visa/test/profile')->post('/visa/test/profile', ['consent' => 1, 'answers' => [$at['assets'] => 'abc', $at['age'] => '29']])->assertRedirect('/visa/test/profile')->assertSessionHasInput('answers');
+    }
 }

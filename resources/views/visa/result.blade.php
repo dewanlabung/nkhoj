@@ -10,7 +10,10 @@
     <a href="/visa" class="text-sm font-semibold text-brand-600">← भिसा सेन्टर</a>
     @if(session('success'))<p role="status" class="rounded-xl bg-green-50 dark:bg-green-900/20 text-green-700 px-4 py-3 text-sm">{{ session('success') }}</p>@endif
     <div class="{{ $card }}">
-        <h1 class="text-xl font-bold text-gray-900 dark:text-white">मेरो विश्लेषण</h1>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h1 class="text-xl font-bold text-gray-900 dark:text-white">मेरो विश्लेषण</h1>
+            <a href="/visa/test/{{ $quiz->slug }}" @if($quiz->slug === 'profile') onclick="if (document.getElementById('dlg-survey')) { visaOpen('survey'); return false; }" @endif class="px-3 py-1.5 rounded-lg border border-brand-500 text-brand-600 text-sm font-semibold">✎ उत्तर सच्याउने</a>
+        </div>
         <p class="text-sm text-gray-500">{{ $quiz->title }} · {{ $savedAt }} · {{ $score['answered'] }} / {{ count($quiz->questions) }} प्रश्नको उत्तर</p>
         @if($score['max'] > 0)
         <div class="flex items-center gap-4 mt-3">
@@ -64,7 +67,9 @@
     @include('visa._targets')
     @include('visa._suggestions')
     @include('visa._readiness')
+    @include('visa._portfolio')
     @include('visa._dialogs')
+    @include('visa._survey_dialog')
 
     <div class="flex flex-wrap gap-2">
         <a href="/visa" class="flex-1 min-h-[44px] grid place-items-center rounded-lg bg-brand-500 text-white text-sm font-semibold px-4">मेरो लक्ष्य र प्रगति</a>

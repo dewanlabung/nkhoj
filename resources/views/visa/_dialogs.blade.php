@@ -16,10 +16,21 @@
         {!! $head('dates', 'भिसा र करारको मिति') !!}
         @if($errors->dates->any())<p role="alert" class="text-sm text-red-600">{{ $errors->dates->first() }}</p>@endif
         <label class="{{ $label }}">अहिलेको भिसा · 체류자격<select name="visa_code" class="{{ $field }}"><option value="">—</option>@foreach($types as $t)<option value="{{ $t->code }}" @selected(old('visa_code', $profile?->visa_code) === $t->code)>{{ $t->code }} · {{ $t->name_ne }}</option>@endforeach</select></label>
-        @foreach(['visa_start' => 'भिसा सुरु मिति', 'visa_end' => 'भिसा सकिने मिति · 체류기간 만료일', 'contract_start' => 'करार सुरु मिति', 'contract_end' => 'श्रम करार सकिने मिति · 근로계약 만료일'] as $name => $text)
-        <label class="{{ $label }}">{{ $text }} (वर्ष-महिना-दिन)<input name="{{ $name }}" value="{{ old($name, $profile?->{$name}?->format('Y-m-d')) }}" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" oninput="visaDash(this)" class="{{ $field }}"></label>
-        @endforeach
-        <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200"><input type="hidden" name="mismatch" value="0"><input type="checkbox" name="mismatch" value="1" class="mt-1" @checked(old('mismatch', $d['mismatch'] ?? false))> मेरो श्रम करार र भिसाको म्याद मिल्दैन</label>
+        @php
+            $visaEnd = old('visa_end', $profile?->visa_end?->format('Y-m-d'));
+            $contractEnd = old('contract_end', $profile?->contract_end?->format('Y-m-d'));
+            // Ticked unless the member has said, or entered, that the two differ.
+            $same = !old('mismatch', $d['mismatch'] ?? false) && (!$contractEnd || $contractEnd === $visaEnd);
+        @endphp
+        <div class="space-y-3" x-data="{ same: @js($same), visa: @js((string) $visaEnd), contract: @js((string) $contractEnd) }" x-effect="if (same) contract = visa">
+            @foreach(['visa_start' => 'भिसा सुरु मिति', 'visa_end' => 'भिसा सकिने मिति · 체류기간 만료일', 'contract_start' => 'करार सुरु मिति', 'contract_end' => 'श्रम करार सकिने मिति · 근로계약 만료일'] as $name => $text)
+            @if($name === 'contract_end')
+            <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" class="mt-1" x-model="same" @change="if (!same) contract = ''" @checked($same)> मेरो भिसा र श्रम करार (근로계약) एकै दिन सकिन्छ</label>
+            <input type="hidden" name="mismatch" :value="same ? 0 : 1" value="{{ $same ? 0 : 1 }}">
+            @endif
+            <label class="{{ $label }}" @if($name === 'contract_end') x-show="!same" @endif>{{ $text }} (वर्ष-महिना-दिन)<input name="{{ $name }}" value="{{ old($name, $profile?->{$name}?->format('Y-m-d')) }}" @if($name === 'visa_end') x-model="visa" @elseif($name === 'contract_end') x-model="contract" @endif inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" oninput="visaDash(this)" @if($name === 'visa_end') @input="visa = $el.value" @endif class="{{ $field }}"></label>
+            @endforeach
+        </div>
         <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200"><input type="hidden" name="remind" value="0"><input type="checkbox" name="remind" value="1" class="mt-1" @checked($profile?->remind ?? true)> सकिनु १८०, ९०, ३० र ७ दिन अघि सूचना पठाउनुहोस्</label>
         <button class="{{ $save }}">मिति सुरक्षित गर्नुहोस्</button>
     </form>
