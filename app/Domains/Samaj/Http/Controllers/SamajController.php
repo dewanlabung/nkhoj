@@ -60,7 +60,14 @@ class SamajController extends Controller
 
         $topics = Topic::roots()->enabled()->orderBy('sort_order')->get();
 
-        return view('samaj.index', compact('samajs', 'tab', 'search', 'topics'));
+        // "Discover" strip only on the plain default view — not while searching, filtering
+        // by topic, or looking at a specific tab, where it would just be noise alongside
+        // results the viewer already asked for.
+        $recommended = ($viewer && $tab === 'all' && !$search && !$request->filled('topic'))
+            ? \App\Domains\Samaj\Services\SamajRecommendations::forUser($viewer)
+            : collect();
+
+        return view('samaj.index', compact('samajs', 'tab', 'search', 'topics', 'recommended'));
     }
 
     public function create()

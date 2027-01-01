@@ -17,8 +17,12 @@ class ChapterNameSimilarity
 {
     private const MAX_DISTANCE = 2;
 
-    /** Strip common Korean administrative suffixes so "Ansan" and "Ansan-si" normalize the same. */
-    private static function normalize(string $name): string
+    /**
+     * Strip common Korean administrative suffixes so "Ansan" and "Ansan-si" normalize the
+     * same. Public so SamajRecommendations can reuse it for "you're in a chapter in the
+     * same city" matching across Samaj, without a second copy of this normalization.
+     */
+    public static function normalize(string $name): string
     {
         $name = mb_strtolower(trim($name));
         $name = preg_replace('/(-si|-gu|-dong|-eup|-myeon|시|구|동|읍|면)$/u', '', $name);

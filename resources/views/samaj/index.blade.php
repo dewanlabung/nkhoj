@@ -35,6 +35,25 @@
     </aside>
 
     <div class="flex-1 min-w-0">
+        @if($recommended->isNotEmpty())
+        <div class="mb-5">
+            <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Recommended for you</p>
+            <div class="flex gap-3 overflow-x-auto pb-1">
+                @foreach($recommended as $c)
+                <a href="/samaj/{{ $c->slug }}" class="flex-shrink-0 w-48 bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-3 hover:shadow-md transition-shadow">
+                    @if($c->cover_url)
+                    <img src="{{ $c->cover_url }}" class="w-full h-20 rounded-xl object-cover mb-2">
+                    @else
+                    <div class="w-full h-20 rounded-xl mb-2 flex items-center justify-center text-2xl text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">👥</div>
+                    @endif
+                    <p class="font-bold text-sm text-gray-900 dark:text-white truncate">{{ $c->name }}</p>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ $c->members_count }} members @if($c->topic) · {{ $c->topic->name_en }} @endif</p>
+                </a>
+                @endforeach
+            </div>
+        </div>
+        @endif
+
         <div class="flex items-center gap-1 mb-5 bg-white dark:bg-gray-800 rounded-2xl p-1.5 shadow-sm">
             @foreach(['all' => 'All', 'featured' => 'Featured', 'mine' => 'My Samaj', 'invited' => 'Invited'] as $key => $label)
                 @if($key === 'all' || auth()->check())
