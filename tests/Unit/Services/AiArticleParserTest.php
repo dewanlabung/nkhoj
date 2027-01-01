@@ -114,6 +114,13 @@ class AiArticleParserTest extends TestCase
         $this->assertSame('Second question', $parsed['faq'][0]['q']);
     }
 
+    public function test_clean_removes_html_code_and_entities_without_joining_words(): void
+    {
+        $this->assertSame('नमस्ते साथी बोल्ड x', AiArticleParser::clean('नमस्ते&lt;br&gt;साथी&nbsp;**बोल्ड** <div>x</div>'));
+        $this->assertSame('शीर्षक', AiArticleParser::clean('## शीर्षक'));
+        $this->assertSame('외국인등록증 (विदेशी दर्ता कार्ड)', AiArticleParser::clean('외국인등록증 (विदेशी दर्ता कार्ड)'));
+    }
+
     public function test_parses_a_poll_block_when_present(): void
     {
         $text = "TITLE: T\nEXCERPT: E\nBODY:\nb\nFAQ:\nQ: Q\nA: A\nPOLL_QUESTION: Have you used this service?\nPOLL_OPTIONS:\n- Yes\n- No\n- Not sure\nTAGS: t";

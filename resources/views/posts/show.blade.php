@@ -126,7 +126,8 @@
             </div>
             @endif
             @if($post->thumbnail_url)
-            <img src="{{ $post->thumbnail_url }}" alt="{{ $post->title }}" class="w-full h-72 object-cover">
+            {{-- Whole picture, centred, on a neutral band: cropping cut off AI and uploaded thumbnails. --}}
+            <img src="{{ $post->thumbnail_url }}" alt="{{ $post->title }}" class="block w-full h-auto max-h-96 object-contain mx-auto bg-gray-100">
             @endif
 
             <div class="p-8">
@@ -180,12 +181,17 @@
                 @endif
 
                 {{-- Body with content locker --}}
+                {{-- Nepali text with Korean (Hangul) terms: font-nepali has both fonts. --}}
+                <div class="font-nepali">
                 <x-content-locker :post="$post">
                     @if(is_array($post->body))
                         @foreach($post->body as $block)
                             @if(is_string($block['content'] ?? null) && preg_match('/^\s*\[poll:(\d+)\]\s*$/', $block['content'], $_m))
                                 @php $_poll = \App\Domains\Blog\Models\Poll::with('options')->find($_m[1]); @endphp
                                 @if($_poll && $_poll->canBeSeenBy(auth()->user()))<div class="not-prose my-4">@include('partials.poll-card', ['poll' => $_poll])</div>@endif
+                            @elseif(($block['type'] ?? '') === 'paragraph' && is_string($block['content'] ?? null) && preg_match('#</?(br|p|div|span|strong|em|b|i|u|ul|ol|li|h[1-6])\b[^>]*>|&nbsp;#i', $block['content']))
+                                {{-- Older drafts saved tags like <br> or <div> inside a paragraph; render them instead of showing the code. --}}
+                                <div>{!! \App\Support\TrustedHtml::sanitize($block['content']) !!}</div>
                             @elseif(($block['type'] ?? '') === 'paragraph')
                                 <p>{{ $block['content'] ?? '' }}</p>
                             @elseif(($block['type'] ?? '') === 'heading')
@@ -202,6 +208,7 @@
                         {!! nl2br(e($post->body)) !!}
                     @endif
                 </x-content-locker>
+                </div>
 
                 {{-- ═══════════════════ RECIPE DETAILS ═══════════════════ --}}
                 @if($post->isRecipe())

@@ -46,3 +46,6 @@ Readers are Nepalis in Korea who meet these words in Korean at offices and on fo
 
 ## App API
 A new module also gets endpoints under `routes/api.php` (v1) for the Android and iOS apps: public reads, owner-only writes behind `EnsureApiWriter`, a named rate limit, and a row in `docs/API.md`.
+
+## AI articles
+Articles from the AI post maker follow `docs/AI_ARTICLE_STYLE.md` (Nepali first, sections, FAQ, SEO and sources filled, no raw HTML). Change `GenerateAiPost::writerRules()` and that page together.
