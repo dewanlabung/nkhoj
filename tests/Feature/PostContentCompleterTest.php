@@ -155,4 +155,42 @@ class PostContentCompleterTest extends TestCase
 
         $this->assertNull($post->fresh()->seo_title);
     }
+
+    public function test_complete_flagged_stops_at_the_given_limit(): void
+    {
+        $reply = "SEO_TITLE: T\nSEO_DESC: D\nBODY:\n<p>Body</p>\nFAQ:\nQ: Q1\nA: A1\nSOURCES:\nNONE";
+        $this->fakeGemini($reply);
+        $this->incompletePost();
+        $this->incompletePost();
+        $this->incompletePost();
+
+        $result = app(PostContentCompleter::class)->completeFlagged('test-key', 'gemini-3.8-flash', 2);
+
+        $this->assertSame(2, $result['done']);
+        $this->assertSame(0, $result['failed']);
+        $this->assertSame(2, $result['total']);
+        $this->assertSame(1, Post::whereNull('seo_title')->count());
+    }
+
+    public function test_scheduled_completion_is_a_no_op_when_disabled(): void
+    {
+        app(SiteSettingsService::class)->save(['ai_complete_posts_enabled' => false, 'gemini_api_key' => 'test-key'] + $this->settingsBefore);
+        $this->incompletePost();
+
+        $this->artisan('ai:complete-posts')->assertExitCode(0);
+
+        $this->assertSame(1, Post::whereNull('seo_title')->count());
+    }
+
+    public function test_scheduled_completion_fills_flagged_posts_when_enabled(): void
+    {
+        $reply = "SEO_TITLE: T\nSEO_DESC: D\nBODY:\n<p>Body</p>\nFAQ:\nQ: Q1\nA: A1\nSOURCES:\nNONE";
+        $this->fakeGemini($reply);
+        app(SiteSettingsService::class)->save(['ai_complete_posts_enabled' => true, 'gemini_api_key' => 'test-key'] + $this->settingsBefore);
+        $post = $this->incompletePost();
+
+        $this->artisan('ai:complete-posts')->assertExitCode(0);
+
+        $this->assertSame('T', $post->fresh()->seo_title);
+    }
 }

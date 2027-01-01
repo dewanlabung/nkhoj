@@ -433,7 +433,18 @@
                 body: '',
                 guestName: '',
                 loading: false,
+                suggestingReply: false,
                 comments: [],
+                suggestReply(commentId) {
+                    this.suggestingReply = true;
+                    fetch('/admin/comments/' + commentId + '/suggest-reply', {
+                        method: 'POST',
+                        headers: {'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content},
+                    })
+                    .then(r => r.json())
+                    .then(d => { if (d.reply) this.body = d.reply; this.suggestingReply = false; })
+                    .catch(() => this.suggestingReply = false);
+                },
                 submitComment(parentId) {
                     if (!this.body.trim()) return;
                     this.loading = true;
@@ -471,7 +482,10 @@
 
             {{-- Comments list --}}
             <div class="space-y-5">
-                @php app(\App\Services\Badges\BadgeService::class)->preload($comments->pluck('user_id')->merge($comments->flatMap(fn ($c) => $c->replies->pluck('user_id')))); @endphp
+                @php
+                    app(\App\Services\Badges\BadgeService::class)->preload($comments->pluck('user_id')->merge($comments->flatMap(fn ($c) => $c->replies->pluck('user_id'))));
+                    $aiCommentReplyEnabled = !empty(app(\App\Services\SiteSettingsService::class)->get()['ai_comment_reply_enabled']);
+                @endphp
                 @forelse($comments as $comment)
                 <div class="flex gap-3" id="comment-{{ $comment->id }}">
                     <div class="w-9 h-9 rounded-full bg-brand-400 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
@@ -509,6 +523,16 @@
                                 class="text-xs text-gray-400 hover:text-brand-600 font-medium transition-colors">
                                 ↩ जवाफ
                             </button>
+                            @if(auth()->user()?->isAdmin() && $aiCommentReplyEnabled)
+                            <button
+                                @click="replyTo = {{ $comment->id }}; replyName = '{{ $comment->displayName() }}'; suggestReply({{ $comment->id }}); $nextTick(() => $el.closest('.comment-wrap').querySelector('textarea').focus())"
+                                :disabled="suggestingReply"
+                                class="text-xs text-purple-400 hover:text-purple-600 font-medium transition-colors disabled:opacity-50"
+                                title="Draft a suggested reply with AI — you review and post it yourself, never posted automatically">
+                                <span x-show="!suggestingReply">✨ AI जवाफ</span>
+                                <span x-show="suggestingReply" x-cloak>✨ लेख्दै...</span>
+                            </button>
+                            @endif
                             @auth
                             @if(auth()->id() === $comment->user_id || auth()->user()?->isAdmin())
                             <form method="POST" action="/comments/{{ $comment->id }}" class="inline ml-1" onsubmit="return confirm('हटाउनुहोस्?')">
