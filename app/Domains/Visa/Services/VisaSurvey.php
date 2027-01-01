@@ -266,6 +266,9 @@ class VisaSurvey
                 $year = VisaProgress::today()->year;
                 $details['years'][$year] = array_merge($details['years'][$year] ?? ['visa' => $profile->visa_code], $measures);
             }
+            if (isset($answers['visa_end'], $answers['contract_end']) && $answers['visa_end'] === $answers['contract_end']) {
+                unset($details['mismatch']); // an older "they differ" tick no longer applies
+            }
             $profile->details = $details;
             $profile->save();
 

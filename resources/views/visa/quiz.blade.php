@@ -8,9 +8,12 @@
     $steps = collect($quiz->questions)->map(fn ($q, $i) => $q + ['i' => $i])->groupBy(fn ($q) => $q['step'] ?? 'प्रश्नहरू');
     $hasPoints = collect($quiz->questions)->flatMap(fn ($q) => $q['options'] ?? [])->max('points') > 0;
     $conditions = collect($quiz->questions)->contains(fn ($q) => isset($q['min']) || collect($q['options'] ?? [])->contains('block', true));
+    // The contract end follows the visa end unless the member says they differ.
+    $keys = array_column(array_map(fn ($q, $i) => ['k' => $q['key'] ?? "-$i", 'i' => $i], $quiz->questions, array_keys($quiz->questions)), 'i', 'k');
+    [$visaAt, $contractAt] = isset($keys['visa_end'], $keys['contract_end']) ? [$keys['visa_end'], $keys['contract_end']] : [null, null];
     $types = collect($quiz->questions)->contains(fn ($q) => ($q['type'] ?? '') === 'visa') ? \App\Domains\Visa\Models\VisaType::orderBy('sort')->get(['code', 'name_ne']) : collect();
 @endphp
-<div class="space-y-4" x-data="visaSurvey(@js($quiz->questions), @js((object) $prefill), {{ $steps->count() }})">
+<div class="space-y-4" x-data="visaSurvey(@js($quiz->questions), @js((object) $prefill), {{ $steps->count() }}, @js($visaAt), @js($contractAt))">
     <a href="/visa" class="text-sm font-semibold text-brand-600">← भिसा सेन्टर</a>
     <div class="{{ $card }}">
         <h1 class="text-xl font-bold text-gray-900 dark:text-white">{{ $quiz->title }}</h1>
@@ -44,7 +47,10 @@
                 @elseif($type === 'visa')
                 <select name="answers[{{ $i }}]" x-model="a[{{ $i }}]" aria-label="{{ $q['text'] }}" class="{{ $field }}"><option value="">—</option>@foreach($types as $t)<option value="{{ $t->code }}">{{ $t->code }} · {{ $t->name_ne }}</option>@endforeach</select>
                 @else
-                <input name="answers[{{ $i }}]" x-model="a[{{ $i }}]" aria-label="{{ $q['text'] }}" class="{{ $field }}" @if($type === 'number') type="number" inputmode="numeric" min="0" @elseif($type === 'date') inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" @input="dash($event.target, {{ $i }})" @else maxlength="150" @endif>
+                @if($i === $contractAt)
+                <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" class="mt-1" x-model="same" @change="toggleSame()"> मेरो भिसा र श्रम करार (근로계약) एकै दिन सकिन्छ</label>
+                @endif
+                <input @if($i === $contractAt) x-show="!same" @endif name="answers[{{ $i }}]" x-model="a[{{ $i }}]" aria-label="{{ $q['text'] }}" class="{{ $field }}" @if($type === 'number') type="number" inputmode="numeric" min="0" @elseif($type === 'date') inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" @input="dash($event.target, {{ $i }})" @else maxlength="150" @endif>
                 @endif
             </fieldset>
             @endforeach
@@ -72,8 +78,15 @@
     <p class="text-xs text-gray-400">@if($quiz->checked_on)अन्तिम जाँच: {{ $quiz->checked_on->format('Y-m-d') }}. @endif @if($quiz->source_url)<a href="{{ $quiz->source_url }}" target="_blank" rel="noopener nofollow" class="underline">आधिकारिक स्रोत</a>. @endif अंक पुगे पनि भिसा पक्का हुँदैन। राहदानी वा ARC नम्बर नलेख्नुहोस्।</p>
 </div>
 <script>
-    function visaSurvey(questions, prefill, count) {
+    function visaSurvey(questions, prefill, count, visaAt, contractAt) {
         return {
+            same: contractAt !== null && (!prefill[contractAt] || prefill[contractAt] === prefill[visaAt]),
+            init() {
+                if (contractAt === null) return;
+                if (this.same) this.a[contractAt] = this.a[visaAt];
+                this.$watch(() => this.a[visaAt], v => { if (this.same) this.a[contractAt] = v; });
+            },
+            toggleSame() { this.a[contractAt] = this.same ? this.a[visaAt] : ''; },
             step: 0, last: count - 1,
             // Boxes that can be ticked together start as a list.
             a: questions.map((q, i) => prefill[i] ?? (q.type === 'multi' ? [] : '')),
