@@ -59,7 +59,7 @@ class AiRecipeContentTest extends TestCase
 
         $this->actingAs($admin)->post('/admin/ai-content/recipe-topics', [
             'keyword' => 'Nepali momo',
-        ])->assertRedirect('/admin/ai-content');
+        ])->assertRedirect('/admin/ai-content?tab=recipes');
 
         $topic = AiRecipeTopic::where('keyword', 'Nepali momo')->firstOrFail();
         $this->assertSame('ne', $topic->language);
@@ -172,7 +172,7 @@ class AiRecipeContentTest extends TestCase
         $this->actingAs($admin)->post('/admin/ai-content/settings', [
             'ai_recipe_enabled' => '1',
             'ai_recipe_daily_limit' => '12',
-        ])->assertRedirect('/admin/ai-content');
+        ])->assertRedirect('/admin/ai-content?tab=settings');
 
         $settings = app(\App\Services\SiteSettingsService::class)->get();
         $this->assertTrue($settings['ai_recipe_enabled']);
@@ -187,7 +187,7 @@ class AiRecipeContentTest extends TestCase
         $response = $this->actingAs($admin)->get('/admin/ai-content');
 
         $response->assertOk();
-        $response->assertSee('AI Recipe Generator');
+        $response->assertSee('Recipe Topics');
         $response->assertSee('Nepali momo');
     }
 

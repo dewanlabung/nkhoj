@@ -15,12 +15,110 @@
 </div>
 @endif
 
+<div x-data="{ tab: '{{ in_array(request('tab'), ['settings', 'posts', 'recipes']) ? request('tab') : 'posts' }}' }">
+
 {{-- Header --}}
-<div class="flex items-center justify-between mb-6">
-    <div>
-        <h1 class="text-xl font-bold text-gray-900 dark:text-white">AI Content Generator</h1>
-        <p class="text-xs text-gray-400 mt-0.5">Gemini API auto-generates English + Nepali drafts daily from RSS feeds</p>
+<div class="mb-4">
+    <h1 class="text-xl font-bold text-gray-900 dark:text-white">AI Content Generator</h1>
+    <p class="text-xs text-gray-400 mt-0.5">One Gemini key, three categories: shared settings, and a topics/drafts workspace per content module.</p>
+</div>
+
+{{-- Tabs --}}
+<div class="flex gap-1 border-b border-gray-200 dark:border-gray-700 mb-6 overflow-x-auto">
+    <button type="button" @click="tab = 'settings'"
+        :class="tab === 'settings' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700'"
+        class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap">⚙️ Settings</button>
+    <button type="button" @click="tab = 'posts'"
+        :class="tab === 'posts' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700'"
+        class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap">📝 Posts ({{ $topics->count() }})</button>
+    <button type="button" @click="tab = 'recipes'"
+        :class="tab === 'recipes' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700'"
+        class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap">🍲 Recipes ({{ $recipeTopics->count() }})</button>
+</div>
+
+{{-- ═══════════════════ SETTINGS TAB ═══════════════════ --}}
+<div x-show="tab === 'settings'" x-cloak class="space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
+            <h2 class="font-semibold text-gray-900 dark:text-white text-sm mb-4 flex items-center gap-2">
+                <span class="text-lg">🤖</span> Gemini API
+            </h2>
+            <form method="POST" action="/admin/ai-content/settings" class="space-y-3">
+                @csrf
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">API Key</label>
+                    <input type="password" name="gemini_api_key" value="{{ $geminiKey }}"
+                        placeholder="AIza..."
+                        class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <p class="text-xs text-gray-400 mt-1">Get free key at <a href="https://aistudio.google.com" target="_blank" class="text-brand-500 underline">aistudio.google.com</a>. Shared by every module below.</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Model</label>
+                    <select name="gemini_model" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        @foreach($geminiModels as $value => $label)
+                            <option value="{{ $value }}" {{ $geminiModel === $value ? 'selected' : '' }}>{{ $label }}</option>
+                        @endforeach
+                        @unless(array_key_exists($geminiModel, $geminiModels))
+                            <option value="{{ $geminiModel }}" selected>{{ $geminiModel }}</option>
+                        @endunless
+                    </select>
+                </div>
+                <label class="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-400">
+                    <input type="checkbox" name="ai_generate_images" value="1" {{ $aiImages ? 'checked' : '' }} class="mt-0.5 rounded border-gray-300">
+                    <span>Make a featured image for each post draft with Gemini. Billed to this API key by Google.</span>
+                </label>
+
+                <div class="pt-3 mt-3 border-t border-gray-100 dark:border-gray-700">
+                    <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-3">Per-module limits</p>
+
+                    <div class="space-y-3">
+                        <label class="block text-xs text-gray-600 dark:text-gray-400">📝 AI thumbnail backgrounds per day, site-wide (0 turns the button off)
+                            <input type="number" name="ai_thumbnail_daily_limit" min="0" max="200" value="{{ app(\App\Services\SiteSettingsService::class)->get()['ai_thumbnail_daily_limit'] ?? \App\Domains\Blog\Http\Controllers\ThumbnailAiController::DEFAULT_DAILY_LIMIT }}" class="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2">
+                        </label>
+                        <label class="block text-xs text-gray-600 dark:text-gray-400">📝 Nepali drafts from government notices per day (0 turns it off)
+                            <input type="number" name="gov_ai_daily_limit" min="0" max="200" value="{{ app(\App\Services\SiteSettingsService::class)->get()['gov_ai_daily_limit'] ?? \App\Domains\GovInfo\Services\NepaliDraftWriter::DEFAULT_DAILY_LIMIT }}" class="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2">
+                        </label>
+
+                        <div class="rounded-lg bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-800 p-3">
+                            <label class="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300 font-medium">
+                                <input type="checkbox" name="ai_recipe_enabled" value="1" {{ $aiRecipeEnabled ? 'checked' : '' }} class="mt-0.5 rounded border-gray-300">
+                                <span>🍲 Turn on AI recipe generation (off by default)</span>
+                            </label>
+                            <p class="text-xs text-gray-400 mt-1 ml-6">The scheduled run and "Run All" on the Recipes tab do nothing while this is off.</p>
+                            <label class="block text-xs text-gray-600 dark:text-gray-400 mt-2 ml-6">AI recipes per day, site-wide (0 turns it off)
+                                <input type="number" name="ai_recipe_daily_limit" min="0" max="50" value="{{ $aiRecipeDailyLimit }}" class="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="w-full py-2 bg-gray-800 dark:bg-gray-600 text-white text-sm rounded-lg hover:bg-gray-700 font-medium">Save Settings</button>
+            </form>
+        </div>
+
+        <div class="bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-800 p-5 h-fit">
+            <p class="text-sm font-semibold text-blue-700 dark:text-blue-300 mb-2">How this is organized</p>
+            <ul class="space-y-2 text-xs text-blue-600 dark:text-blue-400 list-disc pl-4">
+                <li>One Gemini key/model, shared by every module.</li>
+                <li>Each module below has its own enable switch and daily cap, so a runaway cost on one module can't happen on another.</li>
+                <li>Every module's topics and draft review live on their own tab — nothing here generates or publishes anything by itself.</li>
+            </ul>
+            <p class="text-xs font-semibold text-blue-700 dark:text-blue-300 mt-4 mb-2">📡 Useful RSS Feeds (Posts)</p>
+            <div class="space-y-1 text-xs text-blue-600 dark:text-blue-400 font-mono">
+                <p>TechCrunch AI: feeds.feedburner.com/TechCrunch/</p>
+                <p>BBC Health: feeds.bbci.co.uk/news/health/rss.xml</p>
+                <p>WHO: who.int/rss-feeds/news-english.xml</p>
+                <p>Reuters: feeds.reuters.com/reuters/technologyNews</p>
+            </div>
+        </div>
     </div>
+</div>
+
+{{-- ═══════════════════ POSTS TAB ═══════════════════ --}}
+<div x-show="tab === 'posts'" x-cloak>
+
+<div class="flex items-center justify-end mb-4">
     <form method="POST" action="/admin/ai-content/run-all">
         @csrf
         <button class="px-4 py-2 bg-brand-500 text-white text-sm rounded-lg hover:bg-brand-600 font-medium flex items-center gap-2">
@@ -32,49 +130,9 @@
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-{{-- LEFT: Topics + Settings --}}
+{{-- LEFT: Add Topic --}}
 <div class="lg:col-span-1 space-y-5">
 
-    {{-- Gemini Settings --}}
-    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
-        <h2 class="font-semibold text-gray-900 dark:text-white text-sm mb-4 flex items-center gap-2">
-            <span class="text-lg">🤖</span> Gemini API Settings
-        </h2>
-        <form method="POST" action="/admin/ai-content/settings" class="space-y-3">
-            @csrf
-            <div>
-                <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">API Key</label>
-                <input type="password" name="gemini_api_key" value="{{ $geminiKey }}"
-                    placeholder="AIza..."
-                    class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                <p class="text-xs text-gray-400 mt-1">Get free key at <a href="https://aistudio.google.com" target="_blank" class="text-brand-500 underline">aistudio.google.com</a></p>
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Model</label>
-                <select name="gemini_model" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                    @foreach($geminiModels as $value => $label)
-                        <option value="{{ $value }}" {{ $geminiModel === $value ? 'selected' : '' }}>{{ $label }}</option>
-                    @endforeach
-                    @unless(array_key_exists($geminiModel, $geminiModels))
-                        <option value="{{ $geminiModel }}" selected>{{ $geminiModel }}</option>
-                    @endunless
-                </select>
-            </div>
-            <label class="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-400">
-                <input type="checkbox" name="ai_generate_images" value="1" {{ $aiImages ? 'checked' : '' }} class="mt-0.5 rounded border-gray-300">
-                <span>Make a featured image for each draft with Gemini. Image generation is billed to this API key by Google.</span>
-            </label>
-            <label class="block text-xs text-gray-600 dark:text-gray-400">AI thumbnail backgrounds per day, for the whole site (0 turns the button off)
-                <input type="number" name="ai_thumbnail_daily_limit" min="0" max="200" value="{{ app(\App\Services\SiteSettingsService::class)->get()['ai_thumbnail_daily_limit'] ?? \App\Domains\Blog\Http\Controllers\ThumbnailAiController::DEFAULT_DAILY_LIMIT }}" class="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2">
-            </label>
-            <label class="block text-xs text-gray-600 dark:text-gray-400">Nepali drafts from government notices per day (0 turns it off)
-                <input type="number" name="gov_ai_daily_limit" min="0" max="200" value="{{ app(\App\Services\SiteSettingsService::class)->get()['gov_ai_daily_limit'] ?? \App\Domains\GovInfo\Services\NepaliDraftWriter::DEFAULT_DAILY_LIMIT }}" class="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2">
-            </label>
-            <button class="w-full py-2 bg-gray-800 dark:bg-gray-600 text-white text-sm rounded-lg hover:bg-gray-700 font-medium">Save Settings</button>
-        </form>
-    </div>
-
-    {{-- Add Topic --}}
     <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
         <h2 class="font-semibold text-gray-900 dark:text-white text-sm mb-4">+ Add Topic</h2>
         <form method="POST" action="/admin/ai-content/topics" class="space-y-3">
@@ -108,21 +166,10 @@
             <input type="url" name="rss_source" placeholder="RSS feed URL (optional)"
                 class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
 
-            <p class="text-xs text-gray-400">Popular feeds: TechCrunch, BBC Health, WHO, Reuters Nepal</p>
+            <p class="text-xs text-gray-400">See the Settings tab for useful RSS feeds.</p>
 
             <button class="w-full py-2 bg-brand-500 text-white text-sm rounded-lg hover:bg-brand-600 font-medium">Add Topic</button>
         </form>
-    </div>
-
-    {{-- RSS Presets --}}
-    <div class="bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-800 p-4">
-        <p class="text-xs font-semibold text-blue-700 dark:text-blue-300 mb-2">📡 Useful RSS Feeds</p>
-        <div class="space-y-1 text-xs text-blue-600 dark:text-blue-400 font-mono">
-            <p>TechCrunch AI: feeds.feedburner.com/TechCrunch/</p>
-            <p>BBC Health: feeds.bbci.co.uk/news/health/rss.xml</p>
-            <p>WHO: who.int/rss-feeds/news-english.xml</p>
-            <p>Reuters: feeds.reuters.com/reuters/technologyNews</p>
-        </div>
     </div>
 </div>
 
@@ -251,13 +298,13 @@
 
 </div>
 </div>
+</div>
 
-{{-- ═══════════════════ AI RECIPE GENERATOR ═══════════════════ --}}
-<div class="flex items-center justify-between mt-10 mb-6">
-    <div>
-        <h1 class="text-xl font-bold text-gray-900 dark:text-white">🍲 AI Recipe Generator</h1>
-        <p class="text-xs text-gray-400 mt-0.5">Same Gemini key/model as above. Drafts land unpublished for review — nothing goes live on its own.</p>
-    </div>
+{{-- ═══════════════════ RECIPES TAB ═══════════════════ --}}
+<div x-show="tab === 'recipes'" x-cloak>
+
+<div class="flex items-center justify-between mb-4">
+    <p class="text-xs text-gray-400">Drafts land unpublished for review — nothing goes live on its own. Turn generation on in the Settings tab.</p>
     <form method="POST" action="/admin/ai-content/recipe-topics/run-all">
         @csrf
         <button class="px-4 py-2 bg-brand-500 text-white text-sm rounded-lg hover:bg-brand-600 font-medium flex items-center gap-2">
@@ -269,23 +316,8 @@
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-{{-- LEFT: Module settings + Add Topic --}}
+{{-- LEFT: Add Topic --}}
 <div class="lg:col-span-1 space-y-5">
-
-    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
-        <h2 class="font-semibold text-gray-900 dark:text-white text-sm mb-4">Recipe Module Settings</h2>
-        <form method="POST" action="/admin/ai-content/settings" class="space-y-3">
-            @csrf
-            <label class="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-400">
-                <input type="checkbox" name="ai_recipe_enabled" value="1" {{ $aiRecipeEnabled ? 'checked' : '' }} class="mt-0.5 rounded border-gray-300">
-                <span>Turn on AI recipe generation (off by default). The scheduled run and "Run All" do nothing while this is off.</span>
-            </label>
-            <label class="block text-xs text-gray-600 dark:text-gray-400">AI recipes per day, site-wide (0 turns it off)
-                <input type="number" name="ai_recipe_daily_limit" min="0" max="50" value="{{ $aiRecipeDailyLimit }}" class="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2">
-            </label>
-            <button class="w-full py-2 bg-gray-800 dark:bg-gray-600 text-white text-sm rounded-lg hover:bg-gray-700 font-medium">Save Settings</button>
-        </form>
-    </div>
 
     <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
         <h2 class="font-semibold text-gray-900 dark:text-white text-sm mb-4">+ Add Recipe Topic</h2>
@@ -437,6 +469,9 @@
     </div>
 
 </div>
+</div>
+</div>
+
 </div>
 
 @endsection
