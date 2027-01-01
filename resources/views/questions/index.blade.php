@@ -103,6 +103,9 @@
                     <div class="flex items-start justify-between gap-2 mb-2">
                         <a href="/questions/{{ $q->slug }}"
                             class="text-base font-semibold text-gray-900 dark:text-white hover:text-brand-600 dark:hover:text-brand-400 leading-snug min-w-0">
+                            @if($q->ai_question_topic_id)
+                            <span class="inline-block px-1.5 py-0.5 mr-1 rounded text-[10px] font-semibold align-middle bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-300" title="AI-suggested topic">✨ AI</span>
+                            @endif
                             {{ $q->title }}
                         </a>
                         <x-post-menu :post="$q" type="question" class="flex-shrink-0" />

@@ -113,4 +113,33 @@ class AiArticleParserTest extends TestCase
         $this->assertCount(1, $parsed['faq']);
         $this->assertSame('Second question', $parsed['faq'][0]['q']);
     }
+
+    public function test_parses_a_poll_block_when_present(): void
+    {
+        $text = "TITLE: T\nEXCERPT: E\nBODY:\nb\nFAQ:\nQ: Q\nA: A\nPOLL_QUESTION: Have you used this service?\nPOLL_OPTIONS:\n- Yes\n- No\n- Not sure\nTAGS: t";
+
+        $parsed = AiArticleParser::parse($text, false);
+
+        $this->assertNotNull($parsed['poll']);
+        $this->assertSame('Have you used this service?', $parsed['poll']['question']);
+        $this->assertSame(['Yes', 'No', 'Not sure'], $parsed['poll']['options']);
+    }
+
+    public function test_poll_is_null_when_no_poll_block_is_present(): void
+    {
+        $text = "TITLE: T\nEXCERPT: E\nBODY:\nb\nTAGS: t";
+
+        $parsed = AiArticleParser::parse($text, false);
+
+        $this->assertNull($parsed['poll']);
+    }
+
+    public function test_poll_is_null_when_fewer_than_two_options_are_given(): void
+    {
+        $text = "TITLE: T\nEXCERPT: E\nBODY:\nb\nPOLL_QUESTION: Only one option?\nPOLL_OPTIONS:\n- Yes\nTAGS: t";
+
+        $parsed = AiArticleParser::parse($text, false);
+
+        $this->assertNull($parsed['poll']);
+    }
 }
