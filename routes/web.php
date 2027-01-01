@@ -696,6 +696,8 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/ai-content',                           [AdminAi::class, 'aiContent']);
     Route::post('/ai-content/topics',                   [AdminAi::class, 'storeAiTopic']);
     Route::post('/ai-content/topics/{topic}/toggle',    [AdminAi::class, 'toggleAiTopic']);
+    Route::post('/ai-content/topics/{topic}/language',  [AdminAi::class, 'updateAiTopicLanguage']);
+    Route::post('/ai-content/topics/switch-to-nepali',  [AdminAi::class, 'switchAllTopicsToNepali']);
     Route::delete('/ai-content/topics/{topic}',         [AdminAi::class, 'deleteAiTopic']);
     Route::post('/ai-content/topics/{topic}/run',       [AdminAi::class, 'runAiTopic']);
     Route::post('/ai-content/run-all',                  [AdminAi::class, 'runAllAiTopics']);

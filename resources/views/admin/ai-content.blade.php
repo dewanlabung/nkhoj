@@ -90,9 +90,9 @@
             </select>
 
             <select name="language" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="ne" selected>Nepali only</option>
                 <option value="both">Both (English + Nepali)</option>
                 <option value="en">English only</option>
-                <option value="ne">Nepali only</option>
             </select>
 
             <select name="frequency" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
@@ -133,6 +133,10 @@
     <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
         <div class="px-5 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
             <h2 class="font-semibold text-gray-900 dark:text-white text-sm">Topics ({{ $topics->count() }})</h2>
+            <form method="POST" action="/admin/ai-content/topics/switch-to-nepali" onsubmit="return confirm('Switch every topic to Nepali only?')">
+                @csrf
+                <button class="text-xs px-2 py-1 bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-300 rounded-lg hover:bg-purple-100 font-medium">🇳🇵 Switch all to Nepali</button>
+            </form>
         </div>
         <table class="w-full text-sm">
             <thead class="bg-gray-50 dark:bg-gray-700 text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">
@@ -157,9 +161,15 @@
                         @endif
                     </td>
                     <td class="px-5 py-3 hidden sm:table-cell">
-                        <span class="text-xs px-2 py-0.5 rounded-full {{ $topic->language === 'both' ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300' }} font-medium">
-                            {{ strtoupper($topic->language) }}
-                        </span>
+                        <form method="POST" action="/admin/ai-content/topics/{{ $topic->id }}/language">
+                            @csrf
+                            <select name="language" onchange="this.form.submit()"
+                                class="text-xs rounded-full border-0 py-0.5 pl-2 pr-6 font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 {{ $topic->language === 'ne' ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300' }}">
+                                <option value="ne" {{ $topic->language === 'ne' ? 'selected' : '' }}>NE</option>
+                                <option value="both" {{ $topic->language === 'both' ? 'selected' : '' }}>BOTH</option>
+                                <option value="en" {{ $topic->language === 'en' ? 'selected' : '' }}>EN</option>
+                            </select>
+                        </form>
                     </td>
                     <td class="px-5 py-3 hidden md:table-cell text-gray-600 dark:text-gray-300 capitalize">{{ str_replace('_', ' ', $topic->frequency) }}</td>
                     <td class="px-5 py-3 hidden md:table-cell text-gray-400 text-xs">
