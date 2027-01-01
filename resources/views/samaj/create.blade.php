@@ -32,14 +32,15 @@
                 <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Mission</label>
                 <textarea name="mission" rows="2" maxlength="2000"
                           class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"
-                          placeholder="Why this Samaj exists">{{ old('mission') }}</textarea>
+                          placeholder="e.g. Helping newly-arrived Jhapali workers in Ansan find housing and answer EPS questions">{{ old('mission') }}</textarea>
+                <p class="text-xs text-gray-400 mt-1">This is usually the first thing someone reads before asking to join — a full sentence works better than a one-word answer.</p>
             </div>
 
             <div>
                 <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Goals</label>
                 <textarea name="goals" rows="2" maxlength="2000"
                           class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"
-                          placeholder="What this Samaj is working toward">{{ old('goals') }}</textarea>
+                          placeholder="e.g. Hold a monthly meetup and build a shared directory of trusted local services">{{ old('goals') }}</textarea>
             </div>
 
             <div>

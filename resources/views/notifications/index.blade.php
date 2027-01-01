@@ -25,6 +25,8 @@
                 @elseif($n->type === 'page_admin_invite') 🛡️
                 @elseif($n->type === 'page_message') ✉️
                 @elseif($n->type === 'announcement') 📢
+                @elseif($n->type === 'samaj_post_pending') 🕓
+                @elseif($n->type === 'samaj_digest') 📋
                 @else 🔔
                 @endif
             </div>
@@ -44,6 +46,10 @@
                 <p class="text-sm text-gray-800"><a href="{{ $n->data['url'] ?? '/pages/messages' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'You have a new page message.' }}</a></p>
                 @elseif($n->type === 'announcement')
                 <p class="text-sm text-gray-800"><a href="{{ $n->data['url'] ?? '/' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'New announcement.' }}</a></p>
+                @elseif($n->type === 'samaj_post_pending')
+                <p class="text-sm text-gray-800"><a href="{{ $n->data['url'] ?? '/' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'A post is awaiting approval.' }}</a></p>
+                @elseif($n->type === 'samaj_digest')
+                <p class="text-sm text-gray-800"><a href="{{ $n->data['url'] ?? '/' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'Weekly update from your Samaj.' }}</a></p>
                 @elseif($n->type === 'badge')
                 <p class="text-sm text-gray-800">
                     <a href="{{ $n->data['url'] ?? '/badges' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'You have a badge update.' }}</a>
