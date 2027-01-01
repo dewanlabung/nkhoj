@@ -30,7 +30,7 @@ class SitemapController extends Controller
             ->published()
             ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
             ->latest('published_at')
-            ->limit(50)
+            ->limit(\App\Services\SiteOption::on('google_news_enabled', false) ? \App\Services\SiteOption::limit('google_news_feed_limit', 50) : 50)
             ->get();
 
         return response()->view('feed', compact('posts'))

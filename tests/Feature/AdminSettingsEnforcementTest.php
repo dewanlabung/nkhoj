@@ -125,7 +125,7 @@ class AdminSettingsEnforcementTest extends TestCase
         $this->settings(['security' => ['max_login_attempts' => 2], 'ga_enabled' => false, 'ga_id' => 'G-TEST123']);
         $user = $this->user();
 
-        $this->get('/login')->assertOk()->assertDontSee('G-TEST123');
+        $this->get('/login')->assertOk()->assertDontSee('G-TEST123', false);
         foreach (range(1, 2) as $try) {
             $this->post('/login', ['email' => $user->email, 'password' => 'wrong']);
         }
@@ -156,5 +156,77 @@ class AdminSettingsEnforcementTest extends TestCase
             ->assertSessionHasNoErrors()->assertRedirect();
 
         $this->assertSame(['draft', 'draft'], Post::where('author_id', $member->id)->pluck('status')->all());
+    }
+
+    private function article(array $extra = []): Post
+    {
+        $category = DB::table('categories')->value('id') ?? DB::table('categories')->insertGetId(['slug' => 'life', 'name_en' => 'Life']);
+
+        return Post::create($extra + [
+            'uuid' => Str::uuid(), 'author_id' => $this->user()->id, 'category_id' => $category, 'slug' => 's-' . Str::random(8),
+            'title' => 'Settings post', 'body' => [['type' => 'paragraph', 'content' => 'words']],
+            'status' => 'published', 'published_at' => now(), 'view_count' => 4321,
+        ]);
+    }
+
+    public function test_analytics_adsense_and_favicon_reach_the_page(): void
+    {
+        $this->settings(['ga_id' => 'G-TEST123', 'adsense_id' => 'ca-pub-1234567890123456', 'favicon_url' => '/brand/f.png']);
+
+        $this->get('/login')->assertOk()->assertSee('G-TEST123', false)
+            ->assertSee('client=ca-pub-1234567890123456', false)->assertSee('/brand/f.png', false);
+    }
+
+    public function test_comment_and_reaction_switches(): void
+    {
+        $post = $this->article();
+        $this->settings(['comment_system' => false, 'emoji_reactions' => false]);
+
+        $this->get("/posts/{$post->slug}")->assertOk()->assertDontSee('id="comments"', false)->assertDontSee("fetch('/react/", false);
+        $this->postJson("/posts/{$post->slug}/comments", ['body' => 'x'])->assertStatus(403);
+        $this->postJson("/react/{$post->id}", ['emoji' => 'heart'])->assertStatus(403);
+    }
+
+    public function test_comment_approval_holds_members(): void
+    {
+        $post = $this->article();
+        $this->settings(['comment_approval' => true]);
+
+        $this->actingAs($this->user())->postJson("/posts/{$post->slug}/comments", ['body' => 'x'])->assertOk()->assertJsonPath('held', true);
+    }
+
+    public function test_author_date_and_view_switches(): void
+    {
+        $post = $this->article();
+        $this->settings(['show_post_view_count' => false]);
+
+        $this->get("/posts/{$post->slug}")->assertOk()->assertDontSee('4,321 views');
+    }
+
+    public function test_link_rule_and_breaking_news(): void
+    {
+        $this->settings(['security' => ['post_links' => 'nofollow'], 'show_breaking_news' => false]);
+
+        $this->assertStringContainsString('rel="nofollow ugc"', \App\Services\SiteOption::postLinks('<a href="https://x.test">x</a>'));
+        $widget = new \App\Models\Core\Widget(['type' => 'breaking_ticker', 'title' => 't', 'config' => []]);
+        $this->assertStringNotContainsString('ticker-track', view('partials._widget', ['widget' => $widget, 'data' => []])->render());
+    }
+
+    public function test_feed_and_sitemap_follow_their_settings(): void
+    {
+        $this->article();
+        $this->settings(['google_news_enabled' => true, 'google_news_publication_name' => 'My Paper', 'google_news_rss_content' => 'full', 'sitemap_priority' => 'none']);
+
+        $this->get('/feed.xml')->assertOk()->assertSee('<title>My Paper</title>', false)->assertSee('<content:encoded>', false);
+        $this->get('/sitemap.xml')->assertOk()->assertDontSee('<priority>', false)->assertSee('<changefreq>', false);
+    }
+
+    public function test_a_switched_off_post_format_is_refused(): void
+    {
+        $this->settings(['formats_enabled' => ['gallery' => false]]);
+        $category = DB::table('categories')->value('id') ?? DB::table('categories')->insertGetId(['slug' => 'life', 'name_en' => 'Life']);
+
+        $this->actingAs($this->user())->post('/posts', ['title' => 'g', 'status' => 'published', 'post_format' => 'gallery', 'category_id' => $category])
+            ->assertSessionHasErrors('post_format');
     }
 }

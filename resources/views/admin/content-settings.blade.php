@@ -82,7 +82,7 @@ $s   = $settings;
                     ['restrict_rss',              'Redirect RSS Posts to the Original Site',  'Yes'],
                 ] as [$key, $label, $onLabel])
                 <div class="flex items-center justify-between py-2 border-b border-gray-50 dark:border-gray-700 last:border-0"
-                     x-data="{ on: {{ ($s[$key] ?? false) ? 'true' : 'false' }} }">
+                     x-data="{ on: {{ ($s[$key] ?? str_starts_with($key, 'show_post_')) ? 'true' : 'false' }} }">
                     <span class="text-sm text-brand-600">{{ $label }}</span>
                     <div class="flex items-center gap-3">
                         <span class="text-sm font-medium text-green-600" x-show="on">{{ $onLabel }}</span>
