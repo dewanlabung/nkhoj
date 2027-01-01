@@ -20,6 +20,18 @@ class CommentController extends Controller
     {
         $post = Post::where('slug', $slug)->published()->firstOrFail();
 
+        $guest = !auth()->check();
+        if ($guest) {
+            if (!(app(\App\Services\SiteSettingsService::class)->get()['allow_guest_comments'] ?? true)) {
+                $message = 'टिप्पणी गर्न साइन इन गर्नुहोस्।';
+
+                return $request->wantsJson()
+                    ? response()->json(['message' => $message], 403)
+                    : redirect('/login')->with('error', $message);
+            }
+            \App\Services\Captcha::check($request);
+        }
+
         $data = $request->validate([
             'body'       => 'required|string|max:2000',
             'parent_id'  => 'nullable|integer|exists:comments,id',
@@ -31,13 +43,13 @@ class CommentController extends Controller
             'parent_id'  => $data['parent_id'] ?? null,
             'body'       => $data['body'],
             'guest_name' => auth()->check() ? null : ($data['guest_name'] ?? 'अतिथि'),
-            'is_approved' => true,
+            'is_approved' => !$guest,
         ]);
 
         $this->spamGuard->checkComment($comment);
 
         // notify post author
-        if ($post->author_id && $post->author_id !== auth()->id()) {
+        if (!$guest && $post->author_id && $post->author_id !== auth()->id()) {
             CreateNotification::dispatch($post->author_id, 'comment', [
                 'commenter'  => auth()->user()?->name ?? ($data['guest_name'] ?? 'अतिथि'),
                 'post_title' => $post->title,
@@ -48,10 +60,10 @@ class CommentController extends Controller
 
         if ($request->wantsJson()) {
             $comment->load('author');
-            return response()->json(['comment' => $comment, 'display_name' => $comment->displayName()]);
+            return response()->json(['comment' => $comment, 'display_name' => $comment->displayName(), 'held' => $guest]);
         }
 
-        return back()->with('success', 'टिप्पणी थपियो!');
+        return back()->with('success', $guest ? 'टिप्पणी स्वीकृतिपछि देखिनेछ।' : 'टिप्पणी थपियो!');
     }
 
     public function destroy(int $id)

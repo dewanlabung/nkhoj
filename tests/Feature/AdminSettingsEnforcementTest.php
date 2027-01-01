@@ -1,0 +1,160 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Blog\Post;
+use App\Models\UserEngagement\User;
+use App\Services\Captcha;
+use App\Services\PostApproval;
+use App\Services\SecurityRules;
+use App\Services\SiteSettingsService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+/** The switches on the admin settings pages change what the site does. */
+class AdminSettingsEnforcementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function user(): User
+    {
+        $name = Str::random(8);
+
+        return User::create([
+            'uuid' => Str::uuid(), 'name' => $name, 'username' => $name,
+            'email' => "$name@example.com", 'password' => bcrypt('right-password-1'), 'role' => 'author',
+        ]);
+    }
+
+    private function settings(array $data): void
+    {
+        $this->mock(SiteSettingsService::class)->shouldReceive('get')->andReturn($data);
+    }
+
+    public function test_password_rules_follow_the_security_page(): void
+    {
+        $this->settings(['security' => ['min_password_length' => 12, 'password_complexity' => true]]);
+        $check = fn (string $p) => Validator::make(['p' => $p], ['p' => SecurityRules::password()])->passes();
+
+        $this->assertFalse($check('Ab1!short'));
+        $this->assertFalse($check('longbutplainword'));
+        $this->assertTrue($check('long-enough-1!'));
+    }
+
+    public function test_failed_sign_ins_lock_after_the_saved_limit(): void
+    {
+        $this->settings(['security' => ['max_login_attempts' => 2, 'lockout_time' => 3]]);
+        $request = Request::create('/login', 'POST', ['email' => 'a@example.com']);
+
+        SecurityRules::signInFailed($request);
+        $this->assertNull(SecurityRules::lockoutMessage($request));
+        SecurityRules::signInFailed($request);
+        $this->assertStringContainsString('3 minute', SecurityRules::lockoutMessage($request));
+        SecurityRules::signInSucceeded($request);
+        $this->assertNull(SecurityRules::lockoutMessage($request));
+    }
+
+    public function test_captcha_blocks_a_missing_or_wrong_answer_only_when_on(): void
+    {
+        $request = fn (array $in = []) => Request::create('/contact', 'POST', $in);
+        $this->settings([]);
+        Captcha::check($request());
+
+        $this->settings(['captcha' => ['enabled' => true, 'site_key' => 'k', 'secret' => 's']]);
+        Http::fake(['*' => Http::sequence()->push(['success' => false])->push(['success' => true])]);
+        foreach ([[], ['cf-turnstile-response' => 'bad']] as $input) {
+            try {
+                Captcha::check($request($input));
+                $this->fail('The captcha let it through.');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('captcha', $e->errors());
+            }
+        }
+        Captcha::check($request(['cf-turnstile-response' => 'good']));
+    }
+
+    public function test_approval_switches_hold_members_but_not_staff(): void
+    {
+        $member = \Mockery::mock(\App\Models\UserEngagement\User::class)->makePartial();
+        $member->shouldReceive('isAdmin', 'isEditor')->andReturn(false);
+        $admin = \Mockery::mock(\App\Models\UserEngagement\User::class)->makePartial();
+        $admin->shouldReceive('isAdmin')->andReturn(true);
+        $live = (object) ['status' => 'published', 'published_at' => now()];
+
+        $this->settings(['require_post_approval' => true]);
+        $this->assertTrue(PostApproval::mustHold($member, 'published'));
+        $this->assertFalse(PostApproval::mustHold($member, 'draft'));
+        $this->assertFalse(PostApproval::mustHold($member, 'published', $live));
+        $this->assertFalse(PostApproval::mustHold($admin, 'published'));
+
+        $this->settings(['require_approval_edited' => true]);
+        $this->assertTrue(PostApproval::mustHold($member, 'published', $live));
+        $this->assertFalse(PostApproval::mustHold($member, 'published'));
+    }
+
+    public function test_guest_comment_switch_on_the_real_page(): void
+    {
+        $category = DB::table('categories')->value('id') ?? DB::table('categories')->insertGetId(['slug' => 'life', 'name_en' => 'Life']);
+        $post = Post::create([
+            'uuid' => Str::uuid(),
+            'author_id' => $this->user()->id, 'category_id' => $category, 'slug' => 'guest-switch-' . uniqid(),
+            'title' => 'Guest switch', 'body' => [['type' => 'paragraph', 'content' => 'x']],
+            'status' => 'published', 'published_at' => now(),
+        ]);
+
+        $post->comments()->create(['body' => 'पहिलेको', 'guest_name' => 'क', 'is_approved' => true]);
+
+        $this->settings(['allow_guest_comments' => false]);
+        $this->get("/posts/{$post->slug}")->assertOk()->assertDontSee('@click="submitComment', false);
+        $this->postJson("/posts/{$post->slug}/comments", ['body' => 'spam'])->assertStatus(403);
+        $this->assertSame(1, $post->comments()->count());
+
+        $this->settings(['allow_guest_comments' => true]);
+        $this->postJson("/posts/{$post->slug}/comments", ['body' => 'नमस्ते'])->assertOk()->assertJsonPath('held', true);
+        $this->assertFalse((bool) $post->comments()->where('body', 'नमस्ते')->first()->is_approved);
+    }
+
+    public function test_web_sign_in_locks_and_analytics_obeys_its_switch(): void
+    {
+        $this->settings(['security' => ['max_login_attempts' => 2], 'ga_enabled' => false, 'ga_id' => 'G-TEST123']);
+        $user = $this->user();
+
+        $this->get('/login')->assertOk()->assertDontSee('G-TEST123');
+        foreach (range(1, 2) as $try) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'wrong']);
+        }
+        $this->post('/login', ['email' => $user->email, 'password' => 'right-password-1'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_the_register_form_shows_and_enforces_the_captcha(): void
+    {
+        $this->settings(['captcha' => ['enabled' => true, 'site_key' => 'site-key-1', 'secret' => 's']]);
+
+        $this->get('/register')->assertOk()->assertSee('cf-turnstile', false)->assertSee('site-key-1', false);
+        $this->post('/register', ['name' => 'A', 'email' => 'bot@example.com', 'password' => 'long-password-1', 'password_confirmation' => 'long-password-1'])
+            ->assertSessionHasErrors('captcha');
+        $this->assertSame(0, User::where('email', 'bot@example.com')->count());
+    }
+
+    public function test_a_members_post_waits_for_approval_from_the_app_and_the_website(): void
+    {
+        $category = DB::table('categories')->value('id') ?? DB::table('categories')->insertGetId(['slug' => 'life', 'name_en' => 'Life']);
+        $this->settings(['require_post_approval' => true]);
+        $member = $this->user();
+
+        \Laravel\Sanctum\Sanctum::actingAs($member, ['read', 'write']);
+        $this->postJson('/api/v1/posts', ['title' => 'From app', 'body' => 'text', 'category_id' => $category])->assertStatus(201);
+
+        $this->actingAs($member, 'web')->post('/posts', ['title' => 'From web', 'status' => 'published', 'category_id' => $category, 'body' => 'text'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame(['draft', 'draft'], Post::where('author_id', $member->id)->pluck('status')->all());
+    }
+}

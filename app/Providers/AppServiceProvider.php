@@ -24,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Story::observe(StoryObserver::class);
+        \App\Services\SecurityRules::registerRateLimiters();
 
         // Publishing or editing content empties the signed-out visitors' page cache.
         foreach (['created', 'updated', 'deleted'] as $change) {

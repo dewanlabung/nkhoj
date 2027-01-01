@@ -223,7 +223,7 @@ $tabs = [
                 </div>
                 <div class="divide-y divide-gray-100 dark:divide-gray-700">
                     @foreach([
-                        ['allow_guest_comments',  'Guest Comments',     'Allow non-registered users to post comments.',       $s['allow_guest_comments']  ?? false],
+                        ['allow_guest_comments',  'Guest Comments',     'Allow non-registered users to post comments.',       $s['allow_guest_comments']  ?? true],
                         ['require_post_approval', 'Post Approval',      'New posts require admin approval before publishing.', $s['require_post_approval'] ?? false],
                         ['show_breaking_news',    'Breaking News',      'Show the breaking news ticker on the homepage.',      $s['show_breaking_news']    ?? false],
                     ] as [$name, $label, $desc, $on])

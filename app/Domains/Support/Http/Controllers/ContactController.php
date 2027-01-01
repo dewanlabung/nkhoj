@@ -21,6 +21,8 @@ class ContactController extends Controller
 
     public function store(Request $request)
     {
+        \App\Services\Captcha::check($request);
+
         $data = $request->validate([
             'name'    => 'required|string|max:100',
             'email'   => 'required|email|max:150',

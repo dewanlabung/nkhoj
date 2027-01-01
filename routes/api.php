@@ -18,7 +18,7 @@ Route::middleware('throttle:60,1')->group(function () {
 Route::prefix('v1')->name('api.v1.')->group(function () {
     // Auth — register, issue / revoke tokens
     Route::post('/auth/register', [V1\AuthController::class, 'register'])->middleware('throttle:10,1,register');
-    Route::post('/auth/token',    [V1\AuthController::class, 'token'])->middleware('throttle:10,1,sign-in');
+    Route::post('/auth/token',    [V1\AuthController::class, 'token'])->middleware('throttle:10,1,sign-in', 'throttle:settings-login');
     Route::post('/auth/forgot-password', [V1\AuthController::class, 'forgotPassword'])->middleware('throttle:5,10,forgot');
     Route::delete('/auth/token',  [V1\AuthController::class, 'revoke'])->middleware('auth:sanctum');
     Route::get('/auth/me',        [V1\AuthController::class, 'me'])->middleware('auth:sanctum');
@@ -89,7 +89,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::middleware([$writer, 'throttle:60,1,write'])->group(function () use ($writer) {
             Route::get('/me/posts', [V1\PostController::class, 'mine'])->withoutMiddleware($writer);
             Route::get('/me/posts/{id}', [V1\PostController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
-            Route::post('/posts', [V1\PostController::class, 'store']);
+            Route::post('/posts', [V1\PostController::class, 'store'])->middleware('throttle:settings-posts');
             Route::match(['patch', 'post'], '/posts/{id}', [V1\PostController::class, 'update'])->whereNumber('id');
             Route::delete('/posts/{id}', [V1\PostController::class, 'destroy'])->whereNumber('id');
             Route::get('/me/events', [V1\EventController::class, 'mine'])->withoutMiddleware($writer);

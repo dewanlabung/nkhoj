@@ -65,7 +65,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/posts/create', [DashboardController::class, 'create']);
     Route::get('/posts/mine', [DashboardController::class, 'index']);
     Route::post('/thumbnails/ai-background', [\App\Domains\Blog\Http\Controllers\ThumbnailAiController::class, 'store'])->middleware('throttle:6,1,thumb-ai', 'readonly.forbid');
-    Route::post('/posts', [DashboardController::class, 'store'])->middleware('readonly.forbid');
+    Route::post('/posts', [DashboardController::class, 'store'])->middleware('readonly.forbid', 'throttle:settings-posts');
     Route::get('/posts/{id}/edit', [DashboardController::class, 'edit'])->whereNumber('id');
     Route::put('/posts/{id}', [DashboardController::class, 'update'])->whereNumber('id');
     Route::delete('/posts/{id}', [DashboardController::class, 'destroy'])->whereNumber('id')->middleware('readonly.forbid');
@@ -104,14 +104,14 @@ Route::middleware('auth')->group(function () {
 });
 
 // Comments (auth or guest)
-Route::post('/posts/{slug}/comments', [CommentController::class, 'store'])->middleware('throttle:15,1', 'readonly.forbid');
+Route::post('/posts/{slug}/comments', [CommentController::class, 'store'])->middleware('throttle:settings-comments', 'readonly.forbid');
 Route::delete('/comments/{id}', [CommentController::class, 'destroy'])->middleware('auth');
 Route::post('/comments/{comment}/react', [\App\Http\Controllers\CommentReactionController::class, 'toggle']);
 
 // Auth routes
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:settings-login');
     Route::get('/register', [AuthController::class, 'showRegister']);
     Route::post('/register', [AuthController::class, 'register']);
 

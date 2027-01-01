@@ -257,7 +257,7 @@
 <div x-show="tab === 'analytics'" class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 max-w-2xl">
     <h3 class="font-bold text-gray-900 dark:text-white mb-5">Google Analytics</h3>
     <form method="POST" action="/admin/seo/settings" class="space-y-5"
-        x-data="{ ga: {{ ($s['ga_enabled'] ?? false) ? 'true' : 'false' }} }">
+        x-data="{ ga: {{ ($s['ga_enabled'] ?? true) ? 'true' : 'false' }} }">
         @csrf
         <input type="hidden" name="sitemap_frequency" value="{{ $s['sitemap_frequency'] ?? 'auto' }}">
         <input type="hidden" name="sitemap_lastmod"   value="{{ $s['sitemap_lastmod'] ?? 'none' }}">

@@ -582,8 +582,13 @@ class SettingsController extends BaseAdminController
     {
         $this->requireAdmin();
         $s = $this->settings->get();
-        $s['ga_enabled']        = $request->boolean('ga_enabled');
-        $s['ga_id']             = $request->input('ga_id', '');
+        // The sitemap form posts here too, without the analytics fields.
+        if ($request->has('ga_enabled')) {
+            $s['ga_enabled'] = $request->boolean('ga_enabled');
+        }
+        if ($request->has('ga_id')) {
+            $s['ga_id'] = $request->input('ga_id') ?? '';
+        }
         $s['sitemap_frequency'] = $request->input('sitemap_frequency', 'auto');
         $s['sitemap_lastmod']   = $request->input('sitemap_lastmod', 'none');
         $s['sitemap_priority']  = $request->input('sitemap_priority', 'none');
