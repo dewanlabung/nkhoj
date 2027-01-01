@@ -406,6 +406,42 @@ class ContentController extends BaseAdminController
         return back()->with('success', 'Samaj deleted.');
     }
 
+    /**
+     * Site-wide defaults for brand-new Samaj (module toggles, daily post limit) — distinct
+     * from the per-Samaj Settings page its own admin uses. Each Samaj can still override
+     * every one of these for itself; this only sets what a new one starts with.
+     */
+    public function samajSettings()
+    {
+        $this->requireAdmin();
+        $defaults = app(\App\Services\Samaj\SamajSettingsService::class)->defaults();
+        return view('admin.samaj-settings', compact('defaults'));
+    }
+
+    public function updateSamajSettings(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'default_module_qna'                => 'nullable|boolean',
+            'default_module_articles'           => 'nullable|boolean',
+            'default_module_timeline'           => 'nullable|boolean',
+            'default_module_proposals'          => 'nullable|boolean',
+            'default_module_events'             => 'nullable|boolean',
+            'default_member_post_limit_per_day' => 'required|integer|min:0|max:1000',
+        ]);
+
+        app(\App\Services\Samaj\SamajSettingsService::class)->save([
+            'default_module_qna'                => $request->boolean('default_module_qna'),
+            'default_module_articles'           => $request->boolean('default_module_articles'),
+            'default_module_timeline'           => $request->boolean('default_module_timeline'),
+            'default_module_proposals'          => $request->boolean('default_module_proposals'),
+            'default_module_events'             => $request->boolean('default_module_events'),
+            'default_member_post_limit_per_day' => $data['default_member_post_limit_per_day'],
+        ]);
+
+        return back()->with('success', 'Advanced Samaj settings saved. These apply to newly created Samaj only.');
+    }
+
     // ── Event Categories ─────────────────────────────────────────
 
     public function eventCategories()

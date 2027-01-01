@@ -202,6 +202,24 @@
             </div>
         </div>
     </form>
+
+    {{-- Quick actions for this Samaj's own enabled modules only — not FB's generic list. --}}
+    @if($samaj->module_qna || $samaj->module_articles || $samaj->module_proposals || ($isAdminOrMod && $samaj->module_timeline))
+    <div x-show="!composing" class="flex flex-wrap gap-2 mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+        @if($samaj->module_qna)
+        <a href="/ask-question?samaj={{ $samaj->slug }}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">❓ Ask a question</a>
+        @endif
+        @if($samaj->module_articles)
+        <a href="/posts/create?samaj={{ $samaj->slug }}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">📝 Write an article</a>
+        @endif
+        @if($samaj->module_proposals)
+        <button type="button" @click="tab = 'proposals'" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">🗳️ Propose something</button>
+        @endif
+        @if($isAdminOrMod && $samaj->module_timeline)
+        <button type="button" @click="tab = 'timeline'" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">🕓 Add to timeline</button>
+        @endif
+    </div>
+    @endif
 </div>
 @endif
 @endauth
