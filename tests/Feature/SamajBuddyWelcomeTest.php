@@ -59,7 +59,7 @@ class SamajBuddyWelcomeTest extends TestCase
         $this->post("/samaj/{$samaj->slug}/join")->assertRedirect();
 
         $this->assertDatabaseHas('notifications', ['user_id' => $owner->id, 'type' => 'samaj_buddy_assigned']);
-        $this->assertDatabaseHas('notifications', ['user_id' => $newcomer->id, 'type' => 'samaj_buddy_assigned']);
+        $this->assertDatabaseHas('notifications', ['user_id' => $newcomer->id, 'type' => 'samaj_welcome']);
     }
 
     public function test_admin_approving_a_pending_member_also_pairs_a_buddy(): void
@@ -77,7 +77,7 @@ class SamajBuddyWelcomeTest extends TestCase
         $this->post("/samaj/{$samaj->slug}/members/{$newcomer->id}/approve")->assertRedirect();
 
         $this->assertDatabaseHas('notifications', ['user_id' => $owner->id, 'type' => 'samaj_buddy_assigned']);
-        $this->assertDatabaseHas('notifications', ['user_id' => $newcomer->id, 'type' => 'samaj_buddy_assigned']);
+        $this->assertDatabaseHas('notifications', ['user_id' => $newcomer->id, 'type' => 'samaj_welcome']);
     }
 
     public function test_no_buddy_notification_when_nobody_opted_in(): void
@@ -148,6 +148,6 @@ class SamajBuddyWelcomeTest extends TestCase
         $this->postJson("/api/v1/samaj/{$samaj->slug}/join")->assertOk();
 
         $this->assertDatabaseHas('notifications', ['user_id' => $owner->id, 'type' => 'samaj_buddy_assigned']);
-        $this->assertDatabaseHas('notifications', ['user_id' => $newcomer->id, 'type' => 'samaj_buddy_assigned']);
+        $this->assertDatabaseHas('notifications', ['user_id' => $newcomer->id, 'type' => 'samaj_welcome']);
     }
 }

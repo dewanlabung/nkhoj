@@ -10,8 +10,10 @@ use App\Models\UserEngagement\User;
 /**
  * Pairs a newly-approved member with one opted-in "buddy" for a welcome nudge.
  * Deliberately lightweight, per the owner's call: NKHOJ has no DM system, so this
- * only sends a notification to each side pointing at the other's profile — it does
- * not open a conversation.
+ * only notifies the buddy, pointing at the newcomer's profile — it does not open
+ * a conversation. The newcomer's own notification is sent separately, bundled
+ * into one consolidated "Welcome to {Samaj}" message by SamajWelcome — not here —
+ * so approving a member never fires more than one notification at the newcomer.
  *
  * Picks whichever opted-in buddy was assigned longest ago (never-assigned buddies
  * first, via NULL ordering), not a random one — a flat random pick is fine for a
@@ -22,7 +24,7 @@ use App\Models\UserEngagement\User;
  */
 class BuddyPairing
 {
-    public static function assign(Samaj $samaj, User $newcomer): void
+    public static function assign(Samaj $samaj, User $newcomer): ?User
     {
         $buddy = SamajMember::where('samaj_id', $samaj->id)
             ->buddies()
@@ -33,7 +35,7 @@ class BuddyPairing
             ->first();
 
         if (!$buddy || !$buddy->user) {
-            return;
+            return null;
         }
 
         $buddy->update(['last_buddy_assigned_at' => now()]);
@@ -47,10 +49,6 @@ class BuddyPairing
             'url'     => "/profile/{$newcomer->username}",
         ]);
 
-        CreateNotification::dispatch($newcomer->id, 'samaj_buddy_assigned', [
-            'title'   => 'Meet your welcome buddy',
-            'message' => "{$buddy->user->name} is your buddy in {$samaj->name} — feel free to say hi, or they'll reach out.",
-            'url'     => "/profile/{$buddy->user->username}",
-        ]);
+        return $buddy->user;
     }
 }

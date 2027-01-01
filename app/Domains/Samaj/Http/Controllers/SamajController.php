@@ -350,7 +350,7 @@ class SamajController extends Controller
 
         if ($status === 'approved') {
             $samaj->increment('members_count');
-            \App\Domains\Samaj\Services\BuddyPairing::assign($samaj, $user);
+            \App\Domains\Samaj\Services\SamajWelcome::send($samaj, $user);
             return back()->with('success', 'You joined ' . $samaj->name . '.');
         }
 
@@ -395,13 +395,7 @@ class SamajController extends Controller
         $member->update(['status' => 'approved']);
         $samaj->increment('members_count');
 
-        CreateNotification::dispatch($userId, 'samaj_join_approved', [
-            'title'   => 'Request approved',
-            'message' => 'You\'re now a member of ' . $samaj->name . '.',
-            'url'     => "/samaj/{$samaj->slug}",
-        ]);
-
-        \App\Domains\Samaj\Services\BuddyPairing::assign($samaj, $member->user);
+        \App\Domains\Samaj\Services\SamajWelcome::send($samaj, $member->user);
 
         return back()->with('success', 'Member approved.');
     }
@@ -455,7 +449,7 @@ class SamajController extends Controller
         $invite = SamajMember::where('samaj_id', $samaj->id)->where('user_id', $user->id)->where('status', 'invited')->firstOrFail();
         $invite->update(['status' => 'approved']);
         $samaj->increment('members_count');
-        \App\Domains\Samaj\Services\BuddyPairing::assign($samaj, $user);
+        \App\Domains\Samaj\Services\SamajWelcome::send($samaj, $user);
 
         return back()->with('success', 'You joined ' . $samaj->name . '.');
     }

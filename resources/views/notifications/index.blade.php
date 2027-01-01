@@ -29,6 +29,7 @@
                 @elseif($n->type === 'samaj_digest') 📋
                 @elseif($n->type === 'samaj_aid_response') 🤝
                 @elseif($n->type === 'samaj_buddy_assigned') 👋
+                @elseif($n->type === 'samaj_welcome') 🎉
                 @elseif($n->type === 'samaj_resource_approved') 📇
                 @elseif($n->type === 'samaj_aid_escalated') 🚩
                 @else 🔔
@@ -58,6 +59,8 @@
                 <p class="text-sm text-gray-800"><a href="{{ $n->data['url'] ?? '/' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'Someone responded to your aid board post.' }}</a></p>
                 @elseif($n->type === 'samaj_buddy_assigned')
                 <p class="text-sm text-gray-800"><a href="{{ $n->data['url'] ?? '/' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'You have a new welcome buddy match.' }}</a></p>
+                @elseif($n->type === 'samaj_welcome')
+                <p class="text-sm text-gray-800"><a href="{{ $n->data['url'] ?? '/' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'Welcome to your new Samaj.' }}</a></p>
                 @elseif($n->type === 'samaj_resource_approved')
                 <p class="text-sm text-gray-800"><a href="{{ $n->data['url'] ?? '/' }}" class="text-brand-600 hover:underline">{{ $n->data['message'] ?? 'Your resource submission was approved.' }}</a></p>
                 @elseif($n->type === 'samaj_aid_escalated')

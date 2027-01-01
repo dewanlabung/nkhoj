@@ -101,7 +101,7 @@ class SamajController extends ContentController
 
         if ($status === 'approved') {
             $samaj->increment('members_count');
-            \App\Domains\Samaj\Services\BuddyPairing::assign($samaj, $user);
+            \App\Domains\Samaj\Services\SamajWelcome::send($samaj, $user);
         }
 
         return $this->one(['status' => $status]);
