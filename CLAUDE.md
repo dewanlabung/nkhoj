@@ -30,6 +30,16 @@ side-bar layout, fluid to the screen, not a narrow locked column.
 - A new admin page gets an entry in `resources/views/admin/shell/menu.blade.php`.
 - Check new pages at 375, 1200 and 1440 px wide with no sideways scrolling.
 
+## Nepali content with Korean official terms
+Readers are Nepalis in Korea who meet these words in Korean at offices and on forms.
+- Write every official application, document, permit, visa status and agency name in both languages:
+  Nepali first, the exact official Korean name in brackets, e.g. `विदेशी दर्ता कार्ड (외국인등록증)`.
+- This applies to pages, form labels, seeded content, notifications and AI prompts.
+- Take the Korean name from the official source. If it is not confirmed, say so; do not invent one.
+- The record of terms is `VisaProgress::targets()['terms']` (editable in Admin → Visa center, shown on `/visa`).
+  Add a new official term there when you use it.
+- Do not state a visa rule, amount or date as official unless it was read from an official source.
+
 ## Delivery
 - Deploy by pushing to `master` only when the owner says so.
 - Tailwind is prebuilt: run `npm run build` and commit `public/build` when classes change.

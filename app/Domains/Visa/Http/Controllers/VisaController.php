@@ -16,11 +16,21 @@ class VisaController extends Controller
 {
     public const MAX_STAGES = 6;
 
-    public function index(VisaProgress $progress)
+    public function index(VisaProgress $progress, PathFinder $finder)
     {
         $profile = auth()->check() ? VisaProfile::firstWhere('user_id', auth()->id()) : null;
 
+        $goal = $profile?->details['goal_code'] ?? null;
+        $preview = (bool) auth()->user()?->isAdmin();
+        $routes = $profile?->visa_code && $goal
+            ? $finder->find($preview ? VisaRule::where('is_active', true)->get() : VisaRule::visible()->get(), $profile->visa_code, $goal, $finder->facts($profile))['routes']
+            : [];
+
         return view('visa.index', [
+            'mismatch'  => $profile ? $progress->mismatch($profile) : null,
+            'chart'     => $profile ? $progress->years($profile) : ['rows' => [], 'incomeLabel' => ''],
+            'suggested' => $routes,
+            'preview'   => $preview,
             'profile'   => $profile,
             'visa'      => $profile ? $progress->countdown($profile->visa_start, $profile->visa_end) : null,
             'contract'  => $profile ? $progress->countdown($profile->contract_start, $profile->contract_end) : null,
@@ -74,6 +84,15 @@ class VisaController extends Controller
         return redirect('/visa')->with('success', 'तपाईंको विवरण सुरक्षित भयो।');
     }
 
+    /** Each dialog on the page saves only its own fields, so one can never wipe another's. */
+    public function saveSection(Request $request, string $section)
+    {
+        $data = $request->validateWithBag($section, self::sectionRules($section, $request), self::messages(), self::labels());
+        self::patch($request->user()->id, $section, $data);
+
+        return redirect('/visa')->with('success', 'तपाईंको विवरण सुरक्षित भयो।');
+    }
+
     public function destroy(Request $request)
     {
         VisaProfile::where('user_id', $request->user()->id)->delete();
@@ -114,17 +133,105 @@ class VisaController extends Controller
         ];
     }
 
-    public static function store(int $userId, array $data): VisaProfile
+    public static function labels(): array
     {
-        $stages = collect($data['stages'] ?? [])->filter(fn ($s) => !empty($s['code']) && !empty($s['start']))
+        return ['visa_start' => 'भिसा सुरु मिति', 'visa_end' => 'भिसा अन्त्य मिति', 'contract_start' => 'करार सुरु मिति', 'contract_end' => 'करार अन्त्य मिति',
+            'entry_date' => 'कोरिया प्रवेश मिति', 'goal_date' => 'लक्ष्य महिना', 'stages.*.start' => 'सुरु महिना', 'stages.*.end' => 'अन्त्य महिना'];
+    }
+
+    public static function messages(): array
+    {
+        return ['date_format' => ':attribute YYYY-MM-DD जस्तै ढाँचामा लेख्नुहोस्।', 'after_or_equal' => ':attribute सुरु मितिभन्दा पछि हुनुपर्छ।'];
+    }
+
+    /** The rules for one of the three dialogs: dates, goal or readiness. */
+    public static function sectionRules(string $section, Request $request): array
+    {
+        $all = self::rules();
+        $pick = fn (array $keys) => array_intersect_key($all, array_flip($keys));
+        $date = ['nullable', 'date_format:Y-m-d', 'after:1990-01-01', 'before:2100-01-01'];
+
+        return match ($section) {
+            'dates' => [
+                'visa_start' => $date, 'contract_start' => $date,
+                // The start dates are optional; the order is only checked when one is given.
+                'visa_end' => $request->filled('visa_start') ? [...$date, 'after_or_equal:visa_start'] : $date,
+                'contract_end' => $request->filled('contract_start') ? [...$date, 'after_or_equal:contract_start'] : $date,
+                'mismatch' => 'nullable|boolean', 'remind' => 'nullable|boolean',
+            ],
+            'goal' => ['entry_date' => $date] + $pick(['visa_code', 'goal_code', 'goal_date', 'stages', 'stages.*.code', 'stages.*.start', 'stages.*.end']),
+            'readiness' => ['year' => 'required|integer|min:2000|max:' . (VisaProgress::today()->year + 1),
+                'assets' => 'nullable|integer|min:0|max:100000000', 'assets_target' => 'nullable|integer|min:0|max:100000000']
+                + $pick(['income', 'income_target', 'volunteer', 'volunteer_target', 'kiip', 'topik', 'age', 'degree', 'married', 'checks', 'checks.*']),
+        };
+    }
+
+    public static function patch(int $userId, string $section, array $data): VisaProfile
+    {
+        $profile = VisaProfile::firstOrNew(['user_id' => $userId]);
+        $details = $profile->details ?? [];
+        $before = [$profile->visa_end?->format('Y-m-d'), $profile->contract_end?->format('Y-m-d')];
+
+        // Only the keys that arrived are written.
+        if ($section === 'dates') {
+            $profile->fill(array_intersect_key($data, array_flip(['visa_start', 'visa_end', 'contract_start', 'contract_end'])));
+            if (array_key_exists('remind', $data)) {
+                $profile->remind = (bool) $data['remind'];
+            }
+            if (array_key_exists('mismatch', $data)) {
+                $details['mismatch'] = (bool) $data['mismatch'];
+            }
+        } elseif ($section === 'goal') {
+            if (array_key_exists('visa_code', $data)) {
+                $profile->visa_code = $data['visa_code'];
+            }
+            if (array_key_exists('stages', $data)) {
+                $details['stages'] = self::stages($data['stages'] ?? []);
+            }
+            $details = array_merge($details, array_intersect_key($data, array_flip(['goal_code', 'goal_date', 'entry_date'])));
+        } else {
+            $year = (int) $data['year'];
+            unset($data['year']);
+            $measures = array_intersect_key($data, array_flip(['income', 'kiip', 'topik', 'assets', 'degree']));
+            $details['years'][$year] = array_merge($details['years'][$year] ?? ['visa' => $profile->visa_code], $measures);
+            krsort($details['years']);
+            $details['years'] = array_slice($details['years'], 0, 15, true);
+            // An older year only adds to the chart; today's values drive the progress bars.
+            if ($year >= VisaProgress::today()->year) {
+                $details = array_merge($details, $data);
+                if (array_key_exists('checks', $data) === false) {
+                    $details['checks'] = [];
+                }
+            }
+        }
+
+        $profile->details = $details;
+        if ($before !== [$profile->visa_end?->format('Y-m-d'), $profile->contract_end?->format('Y-m-d')]) {
+            $profile->reminded = null;
+        }
+        $profile->save();
+
+        return $profile;
+    }
+
+    private static function stages(array $stages): array
+    {
+        return collect($stages)->filter(fn ($s) => !empty($s['code']) && !empty($s['start']))
             ->map(fn ($s) => ['code' => $s['code'], 'start' => $s['start'], 'end' => !empty($s['end']) && $s['end'] >= $s['start'] ? $s['end'] : null])
             ->sortBy('start')->values()->all();
+    }
+
+    public static function store(int $userId, array $data): VisaProfile
+    {
+        $stages = self::stages($data['stages'] ?? []);
         $details = ['stages' => $stages];
         foreach (['goal_code', 'goal_date', 'income', 'income_target', 'volunteer', 'volunteer_target', 'kiip', 'topik', 'age', 'degree', 'married', 'checks'] as $key) {
             $details[$key] = $data[$key] ?? null;
         }
 
         $profile = VisaProfile::firstOrNew(['user_id' => $userId]);
+        // Keep what this form does not carry: yearly records, assets, entry date, mismatch tick.
+        $details = array_merge($profile->details ?? [], $details);
         $changed = $profile->visa_end?->format('Y-m-d') !== ($data['visa_end'] ?? null) || $profile->contract_end?->format('Y-m-d') !== ($data['contract_end'] ?? null);
         $profile->fill([
             'visa_code' => $data['visa_code'] ?? null,

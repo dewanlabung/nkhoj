@@ -808,6 +808,9 @@ Route::prefix('visa')->group(function () {
     Route::get('/test/{slug}',      [$visa, 'quiz']);
     Route::get('/path',             [$visa, 'path']);
     Route::post('/me',              [$visa, 'save'])->middleware('auth', 'throttle:30,1,visa');
+    foreach (['dates', 'goal', 'readiness'] as $section) {
+        Route::put("/{$section}",    [$visa, 'saveSection'])->defaults('section', $section)->middleware('auth', 'throttle:30,1,visa');
+    }
     Route::delete('/me',            [$visa, 'destroy'])->middleware('auth', 'throttle:30,1,visa');
     Route::get('/{code}',           [$visa, 'show'])->where('code', '[A-Z]-[0-9A-Z-]+');
 });

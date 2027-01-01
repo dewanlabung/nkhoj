@@ -78,7 +78,7 @@ class NepaliDraftWriter
         Write a short news post in natural Nepali (Devanagari), in your own words. Do not translate sentence by sentence and do not copy it.
         Use only what the notice says. Never invent or guess dates, amounts, eligibility, deadlines or rules.
         If the notice has little detail, write only a few sentences and tell readers to open the original notice for details.
-        Keep official Korean names in brackets after the Nepali where it helps.
+        Give every official application, document, permit and agency name as Nepali followed by the exact Korean name in brackets, for example राहदानी (여권).
 
         Answer with JSON only: {"title": "...", "summary": "1-2 sentences", "paragraphs": ["..."], "tags": ["2 to 4 short tags"]}
 

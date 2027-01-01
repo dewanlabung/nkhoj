@@ -70,6 +70,64 @@ class VisaCenterTest extends TestCase
         $this->actingAs($member)->post('/visa/me', ['visa_start' => '2027-01-01', 'visa_end' => '2026-01-01'])->assertSessionHasErrors('visa_end');
     }
 
+    public function test_each_set_dialog_saves_only_its_own_fields(): void
+    {
+        $member = $this->user();
+        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('dlg-dates', false)->assertSee('dlg-goal', false)->assertSee('dlg-readiness', false);
+        $this->actingAs($member)->put('/visa/goal', ['visa_code' => 'E-9', 'goal_code' => 'F-5', 'goal_date' => '2031-08', 'entry_date' => '2022-08-10',
+            'stages' => [['code' => 'E-9', 'start' => '2022-08', 'end' => '2026-08']]])->assertSessionHasNoErrors();
+        $this->actingAs($member)->put('/visa/dates', ['visa_end' => '2027-07-15', 'contract_end' => '2027-02-28', 'mismatch' => '0', 'remind' => '1'])->assertSessionHasNoErrors();
+        $profile = fn () => VisaProfile::firstWhere('user_id', $member->id);
+        $this->assertSame(['E-9', '2027-07-15', 'F-5', '2022-08-10'], [$profile()->visa_code, $profile()->visa_end->format('Y-m-d'), $profile()->details['goal_code'], $profile()->details['entry_date']]);
+
+        // Ends 137 days apart: warned without the tick. The page shows the breakdown and the journey.
+        $this->actingAs($member)->get('/visa')->assertSee('137 दिनको फरक')->assertSee('0 वर्ष 6 महिना 15 दिन')->assertSee('कोरिया प्रवेश')->assertSee('कानुनी ग्यारेन्टी होइन');
+        $this->actingAs($member)->put('/visa/dates', ['visa_end' => '2027-07-15', 'contract_end' => '2027-07-01', 'mismatch' => '0']);
+        $this->actingAs($member)->get('/visa')->assertDontSee('श्रम करारको म्याद मिल्दैन</strong>', false);
+        $this->actingAs($member)->put('/visa/dates', ['visa_end' => '2027-07-15', 'contract_end' => '2027-07-01', 'mismatch' => '1']);
+        $this->actingAs($member)->get('/visa')->assertSee('श्रम करारको म्याद मिल्दैन</strong>', false);
+        $this->assertSame('F-5', $profile()->details['goal_code'], 'saving dates leaves the goal alone');
+
+        // Bad or impossible dates are refused in that dialog's own error bag.
+        foreach (['07/15/2027', '2027-02-30', '2027-13-01'] as $bad) {
+            $this->actingAs($member)->put('/visa/dates', ['visa_end' => $bad])->assertSessionHasErrorsIn('dates', 'visa_end');
+        }
+        $this->actingAs($member)->put('/visa/dates', ['visa_start' => '2027-01-02', 'visa_end' => '2027-01-01'])->assertSessionHasErrorsIn('dates', 'visa_end');
+        $this->actingAs($member)->put('/visa/dates', ['visa_end' => '2026-01-01', 'contract_end' => '']);
+        $this->actingAs($member)->get('/visa')->assertSee('म्याद सकियो');
+    }
+
+    public function test_yearly_readiness_feeds_the_chart_and_survives_missing_data(): void
+    {
+        $member = $this->user();
+        $this->actingAs($member)->get('/visa')->assertOk()->assertDontSee('तालिकामा हेर्नुहोस्');
+        $this->actingAs($member)->put('/visa/readiness', ['year' => 2025, 'income' => 2600, 'kiip' => 2])->assertSessionHasNoErrors();
+        $this->actingAs($member)->put('/visa/readiness', ['year' => 2026, 'income' => 3900, 'income_target' => 5200, 'kiip' => 4, 'degree' => 2])->assertSessionHasNoErrors();
+        $progress = app(VisaProgress::class);
+        $rows = $progress->years(VisaProfile::firstWhere('user_id', $member->id))['rows'];
+        $this->assertSame([2025, 2026], array_column($rows, 'year'));
+        $this->assertSame(['income' => 75, 'korean' => 80, 'assets' => null, 'degree' => 50], $rows[1]['values']);
+        $this->assertSame(3900, VisaProfile::firstWhere('user_id', $member->id)->details['income'], 'this year drives the bars');
+        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('तालिकामा हेर्नुहोस्')->assertSee('2,600 만원');
+
+        // The one-form save older apps use keeps the yearly records.
+        $this->actingAs($member)->post('/visa/me', $this->journey())->assertSessionHasNoErrors();
+        $this->assertCount(2, VisaProfile::firstWhere('user_id', $member->id)->details['years']);
+
+        $write = $member->createToken('app', ['read', 'write'])->plainTextToken;
+        $this->app['auth']->forgetGuards();
+        $this->withToken($write)->putJson('/api/v1/me/visa/dates', ['visa_end' => '2028-01-01'])->assertOk()->assertJsonPath('data.timeline.goal.code', 'F-5');
+        $this->withToken($write)->getJson('/api/v1/me/visa/analytics')->assertOk()->assertJsonPath('data.years.rows.1.year', 2026);
+    }
+
+    public function test_official_terms_show_in_both_languages_and_can_be_edited(): void
+    {
+        $this->get('/visa')->assertOk()->assertSee('आधिकारिक शब्दावली')->assertSee('외국인등록증')->assertSee('체류기간 연장허가');
+        $this->get('/visa/E-9')->assertSee('रोजगार करारपत्र (근로계약서)');
+        $this->actingAs($this->user('admin'))->post('/admin/visa/targets', ['income' => 0, 'volunteer' => 0, 'kiip' => 5, 'terms' => "सील = 도장\nno korean"])->assertSessionHasNoErrors();
+        $this->assertSame([['ne' => 'सील', 'ko' => '도장']], VisaProgress::terms());
+    }
+
     public function test_reminders_are_sent_once_per_step(): void
     {
         $member = $this->user();

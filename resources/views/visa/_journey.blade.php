@@ -1,0 +1,39 @@
+@php
+    $goal = $timeline['goal'];
+    $entry = $profile?->details['entry_date'] ?? null;
+    $nodes = collect($entry ? [['code' => '✈', 'when' => substr($entry, 0, 7), 'state' => 'done', 'note' => 'कोरिया प्रवेश']] : [])
+        ->concat(collect($timeline['stages'])->map(fn ($s) => ['code' => $s['code'], 'when' => $s['start'], 'state' => $s['done'] >= 1 ? 'done' : ($s['done'] > 0 ? 'now' : 'plan'), 'note' => $s['end'] . ' सम्म']))
+        ->when($goal, fn ($n) => $n->push(['code' => $goal['code'], 'when' => $goal['date'], 'state' => 'goal', 'note' => 'करिब ' . $goal['months'] . ' महिना बाँकी']));
+    $look = ['done' => 'bg-brand-500 border-brand-500 text-white', 'now' => 'border-brand-500 text-brand-600 ring-4 ring-brand-500/20', 'plan' => 'border-gray-300 dark:border-gray-600 text-gray-500', 'goal' => 'border-amber-500 text-amber-600'];
+    $word = ['done' => 'पूरा', 'now' => 'अहिले', 'plan' => 'योजना', 'goal' => 'लक्ष्य'];
+@endphp
+<section class="{{ $card }}">
+    <div class="flex items-center justify-between gap-2">
+        <h2 class="font-bold text-gray-900 dark:text-white">भिसा यात्रा @if($goal)→ {{ $goal['code'] }}@endif</h2>
+        <button type="button" onclick="visaOpen('goal')" aria-haspopup="dialog" class="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200">⚙ लक्ष्य सेट</button>
+    </div>
+    @if($nodes->isEmpty())
+    <p class="mt-3 text-sm text-gray-500">“लक्ष्य सेट” थिचेर कोरिया आएदेखिको भिसा र लक्ष्य राख्नुहोस्।</p>
+    @else
+    <div class="overflow-x-auto mt-3" tabindex="0" role="group" aria-label="भिसा यात्रा">
+        <ol class="flex min-w-max">
+            @foreach($nodes as $node)
+            <li class="w-28 shrink-0 text-center">
+                <div class="flex items-center">
+                    <span class="h-0.5 flex-1 {{ $loop->first ? '' : 'bg-gray-300 dark:bg-gray-600' }}"></span>
+                    <span class="w-10 h-10 rounded-full border-2 grid place-items-center text-xs font-bold {{ $look[$node['state']] }}">{{ $node['state'] === 'done' ? '✓' : ($node['state'] === 'goal' ? '🎯' : '●') }}</span>
+                    <span class="h-0.5 flex-1 {{ $loop->last ? '' : 'bg-gray-300 dark:bg-gray-600' }}"></span>
+                </div>
+                <p class="mt-1 font-bold text-sm text-gray-900 dark:text-white">{{ $node['code'] }}</p>
+                <p class="text-xs text-gray-600 dark:text-gray-300">{{ $node['when'] }}</p>
+                <p class="text-xs text-gray-400">{{ $word[$node['state']] }} · {{ $node['note'] }}</p>
+            </li>
+            @endforeach
+        </ol>
+    </div>
+    @endif
+    @foreach(collect($timeline['stages'])->pluck('gap')->push($goal['gap'] ?? null)->filter() as $gap)
+    <p class="mt-2 text-xs font-semibold text-red-600">⚠ {{ $gap[0] }} देखि {{ $gap[1] }} सम्म कुनै भिसा राखिएको छैन। म्याद थप चाहिन्छ कि जाँच्नुहोस्।</p>
+    @endforeach
+    @if($goal)<p class="mt-2 text-xs text-gray-400">लक्ष्य मिति तपाईंको योजना हो। कानुनी ग्यारेन्टी होइन; नीति र योग्यतामा भर पर्छ।</p>@endif
+</section>

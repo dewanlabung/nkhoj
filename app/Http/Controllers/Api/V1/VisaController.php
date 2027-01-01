@@ -39,6 +39,11 @@ class VisaController extends ContentController
         return $this->mine(Web::store($request->user()->id, $request->validate(Web::rules())), $progress);
     }
 
+    public function saveSection(Request $request, VisaProgress $progress, string $section)
+    {
+        return $this->mine(Web::patch($request->user()->id, $section, $request->validate(Web::sectionRules($section, $request))), $progress);
+    }
+
     public function destroy(Request $request)
     {
         VisaProfile::where('user_id', $request->user()->id)->delete();
@@ -54,6 +59,8 @@ class VisaController extends ContentController
             'contract'  => $progress->countdown($profile->contract_start, $profile->contract_end),
             'timeline'  => $progress->timeline($profile),
             'readiness' => $progress->readiness($profile),
+            'mismatch'  => $progress->mismatch($profile),
+            'years'     => $progress->years($profile),
         ] : ['profile' => null]);
     }
 }

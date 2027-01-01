@@ -41,9 +41,15 @@
             <label class="text-xs font-semibold text-gray-500">Volunteer hours<input type="number" min="0" name="volunteer" value="{{ $targets['volunteer'] }}" class="{{ $field }}"></label>
             <label class="text-xs font-semibold text-gray-500">KIIP level<input type="number" min="0" max="5" name="kiip" value="{{ $targets['kiip'] }}" class="{{ $field }}"></label>
         </div>
+        <div class="grid sm:grid-cols-3 gap-3">
+            @foreach(['gni' => 'GNI per person (만원), 0 = use income target', 'assets' => 'Asset target (만원), 0 = none', 'mismatch_days' => 'Warn when visa and contract end differ by more than (days)'] as $name => $text)
+            <label class="text-xs font-semibold text-gray-500">{{ $text }}<input type="number" min="0" name="{{ $name }}" value="{{ $targets[$name] }}" class="{{ $field }}"></label>
+            @endforeach
+        </div>
         <label class="block text-xs font-semibold text-gray-500">Checklist, one per line<textarea name="checklist" rows="5" class="{{ $field }}">{{ implode("\n", $targets['checklist']) }}</textarea></label>
         <label class="block text-xs font-semibold text-gray-500">Main routes shown to everyone, one per line as <code>name: E-9 &gt; E-7-4 &gt; F-5</code><textarea name="routes" rows="5" class="{{ $field }}">{{ implode("\n", $targets['routes']) }}</textarea></label>
-        <button class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Save targets and routes</button>
+        <label class="block text-xs font-semibold text-gray-500">Official terms, one per line as <code>Nepali = 한국어</code><textarea name="terms" rows="8" class="{{ $field }}">{{ implode("\n", $targets['terms']) }}</textarea></label>
+        <button class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Save targets, routes and terms</button>
     </form>
 </div>
 @endsection
