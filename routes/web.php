@@ -1049,8 +1049,20 @@ Route::post('/samaj/{slug}/timeline/{entryId}/reject',  [\App\Domains\Samaj\Http
 Route::post('/samaj/{slug}/proposals',                    [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storeProposal'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
 Route::post('/samaj/{slug}/proposals/{proposalId}/vote',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'voteProposal'])->whereNumber('proposalId')->middleware('auth', 'throttle:20,1', 'readonly.forbid');
 Route::post('/samaj/{slug}/proposals/{proposalId}/close', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'closeProposal'])->whereNumber('proposalId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/aid',                      [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storeAidPost'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/aid/{postId}/respond',     [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'respondToAidPost'])->whereNumber('postId')->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/aid/{postId}/resolve',     [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'resolveAidPost'])->whereNumber('postId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/resources',                    [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storeResource'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/resources/{resourceId}/approve', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'approveResource'])->whereNumber('resourceId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/resources/{resourceId}/reject',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'rejectResource'])->whereNumber('resourceId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/resources/{resourceId}/vouch',   [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'vouchResource'])->whereNumber('resourceId')->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/chapters',                     [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storeChapter'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/chapters/{chapterId}/join',    [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'joinChapter'])->whereNumber('chapterId')->middleware('auth', 'throttle:20,1', 'readonly.forbid');
+Route::post('/samaj/{slug}/chapters/{chapterId}/leave',   [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'leaveChapter'])->whereNumber('chapterId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/chapters/{chapterId}/delete',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'deleteChapter'])->whereNumber('chapterId')->middleware('auth', 'readonly.forbid');
 Route::post('/samaj/{slug}/pin',             [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'togglePin'])->middleware('auth', 'readonly.forbid');
 Route::post('/samaj/{slug}/notifications',   [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'setNotificationLevel'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/buddy',           [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'toggleBuddy'])->middleware('auth', 'readonly.forbid');
 Route::post('/samaj/{slug}/posts/{postId}/fact-check', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'factCheckPost'])->whereNumber('postId')->middleware('auth', 'throttle:20,1');
 
 // Old "Communities" URLs — kept as permanent redirects so existing links/bookmarks still resolve.

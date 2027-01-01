@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Domains\Samaj\Services;
+
+use App\Domains\Samaj\Models\Samaj;
+use App\Domains\Samaj\Models\SamajMember;
+use App\Jobs\CreateNotification;
+use App\Models\UserEngagement\User;
+
+/**
+ * Pairs a newly-approved member with one opted-in "buddy" for a welcome nudge.
+ * Deliberately lightweight, per the owner's call: NKHOJ has no DM system, so this
+ * only notifies the buddy, pointing at the newcomer's profile — it does not open
+ * a conversation. The newcomer's own notification is sent separately, bundled
+ * into one consolidated "Welcome to {Samaj}" message by SamajWelcome — not here —
+ * so approving a member never fires more than one notification at the newcomer.
+ *
+ * Picks whichever opted-in buddy was assigned longest ago (never-assigned buddies
+ * first, via NULL ordering), not a random one — a flat random pick is fine for a
+ * handful of opted-in members, but as a Samaj grows the same generous person keeps
+ * getting picked every time by chance. This is a simple round-robin, not a queue:
+ * last_buddy_assigned_at on samaj_members is just a timestamp, updated each time
+ * that member is chosen.
+ */
+class BuddyPairing
+{
+    public static function assign(Samaj $samaj, User $newcomer): ?User
+    {
+        $buddy = SamajMember::where('samaj_id', $samaj->id)
+            ->buddies()
+            ->where('user_id', '!=', $newcomer->id)
+            ->with('user')
+            ->orderByRaw('last_buddy_assigned_at IS NOT NULL')
+            ->orderBy('last_buddy_assigned_at')
+            ->first();
+
+        if (!$buddy || !$buddy->user) {
+            return null;
+        }
+
+        $buddy->update(['last_buddy_assigned_at' => now()]);
+
+        SamajMember::where('samaj_id', $samaj->id)->where('user_id', $newcomer->id)
+            ->update(['buddy_met_at' => now()]);
+
+        CreateNotification::dispatch($buddy->user_id, 'samaj_buddy_assigned', [
+            'title'   => 'Say hi to a new member',
+            'message' => "{$newcomer->name} just joined {$samaj->name} — you're their welcome buddy. Say hi!",
+            'url'     => "/profile/{$newcomer->username}",
+        ]);
+
+        return $buddy->user;
+    }
+}

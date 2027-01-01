@@ -86,7 +86,7 @@ class SearchController extends Controller
                     ->orWhere('page_type', 'like', $like))
                 ->count();
 
-            $counts['events'] = Event::where('is_published', true)
+            $counts['events'] = Event::where('is_published', true)->visibleTo(auth()->user())
                 ->where(fn($q) => $q->whereRaw('MATCH(title,description) AGAINST(? IN BOOLEAN MODE)', [$ft])
                     ->orWhere('title', 'like', $like)
                     ->orWhere('venue', 'like', $like))
@@ -140,7 +140,7 @@ class SearchController extends Controller
                     ->paginate(12)
                     ->withQueryString(),
 
-                'events' => Event::where('is_published', true)
+                'events' => Event::where('is_published', true)->visibleTo(auth()->user())
                     ->where(fn($q) => $q->whereRaw('MATCH(title,description) AGAINST(? IN BOOLEAN MODE)', [$ft])
                         ->orWhere('title', 'like', $like)
                         ->orWhere('venue', 'like', $like))
@@ -245,7 +245,7 @@ class SearchController extends Controller
             $results[] = ['type' => 'user', 'label' => $u->name . ' @' . $u->username, 'url' => '/profile/' . $u->username, 'icon' => '👤'];
         }
 
-        $events = Event::where('is_published', true)
+        $events = Event::where('is_published', true)->visibleTo(auth()->user())
             ->where('title', 'like', $like)
             ->limit(2)
             ->get(['id', 'title', 'slug', 'uuid']);
@@ -278,7 +278,7 @@ class SearchController extends Controller
                 ->orderByDesc('followers_count')
                 ->limit(4)->get(),
 
-            'events' => Event::where('is_published', true)
+            'events' => Event::where('is_published', true)->visibleTo(auth()->user())
                 ->where(fn($q) => $q->whereRaw('MATCH(title,description) AGAINST(? IN BOOLEAN MODE)', [$ft])
                     ->orWhere('title', 'like', $like)
                     ->orWhere('venue', 'like', $like))

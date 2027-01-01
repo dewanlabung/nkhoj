@@ -2,7 +2,14 @@
 @section('title', $samaj->name . ' – Nkhoj Samaj')
 
 @section('content')
-<div x-data="{ tab: '{{ $searchQuery !== '' ? 'search' : 'wall' }}', inviting: false, groupMenu: false }" x-cloak>
+@php
+    // A form that redirects back() with a ?tab= hint (e.g. the "similar chapter name"
+    // warning) should land on that tab instead of always resetting to Wall — whitelisted
+    // against the real tab keys below, since this feeds straight into a JS string.
+    $_validTabKeys = ['wall', 'members', 'qna', 'articles', 'events', 'aid', 'resources', 'chapters', 'timeline', 'proposals', 'pending', 'search'];
+    $_initialTab = $searchQuery !== '' ? 'search' : (in_array(request()->query('tab'), $_validTabKeys, true) ? request()->query('tab') : 'wall');
+@endphp
+<div x-data="{ tab: '{{ $_initialTab }}', inviting: false, groupMenu: false }" x-cloak>
 
 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm overflow-hidden mb-6">
     <div class="h-40 relative" style="background:{{ $samaj->cover_url ? "url('{$samaj->cover_url}') center/cover" : 'linear-gradient(135deg,#059669,#0d9488)' }}"></div>
@@ -92,6 +99,10 @@
                                 @csrf
                                 <button type="submit" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">{{ $isPinned ? '📌 Unpin Samaj' : '📌 Pin Samaj' }}</button>
                             </form>
+                            <form method="POST" action="/samaj/{{ $samaj->slug }}/buddy">
+                                @csrf
+                                <button type="submit" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">{{ $isBuddy ? '🤝 Stop being a welcome buddy' : '🤝 Become a welcome buddy' }}</button>
+                            </form>
                             <div class="px-4 py-2">
                                 <p class="text-xs font-semibold text-gray-400 mb-1">🔔 Notifications</p>
                                 <form method="POST" action="/samaj/{{ $samaj->slug }}/notifications" class="space-y-1">
@@ -160,9 +171,13 @@
                 ['key' => 'members', 'label' => 'Members', 'show' => true, 'count' => $memberDirectory->count()],
                 ['key' => 'qna', 'label' => 'Q&A', 'show' => $samaj->module_qna, 'count' => $samajQuestions->count()],
                 ['key' => 'articles', 'label' => 'Articles', 'show' => $samaj->module_articles, 'count' => $samajArticles->count()],
+                ['key' => 'events', 'label' => 'Events', 'show' => $samaj->module_events, 'count' => $samajEvents->count()],
+                ['key' => 'aid', 'label' => 'Help', 'show' => $samaj->module_aid, 'count' => $aidPosts->count()],
+                ['key' => 'resources', 'label' => 'Resources', 'show' => $samaj->module_resources, 'count' => $samajResources->count()],
+                ['key' => 'chapters', 'label' => 'Chapters', 'show' => $samaj->module_chapters, 'count' => $samajChapters->count()],
                 ['key' => 'timeline', 'label' => 'Timeline', 'show' => $samaj->module_timeline, 'count' => $timelineEntries->count()],
                 ['key' => 'proposals', 'label' => 'Proposals', 'show' => $samaj->module_proposals, 'count' => $proposals->where('status', 'open')->count()],
-                ['key' => 'pending', 'label' => 'Pending', 'show' => ($isAdminOrMod && ($pendingPosts->isNotEmpty() || $pendingMembers->isNotEmpty())) || (!$isAdminOrMod && $pendingPosts->isNotEmpty()), 'count' => $pendingPosts->count() + $pendingMembers->count()],
+                ['key' => 'pending', 'label' => 'Pending', 'show' => ($isAdminOrMod && ($pendingPosts->isNotEmpty() || $pendingMembers->isNotEmpty() || $pendingResources->isNotEmpty())) || (!$isAdminOrMod && $pendingPosts->isNotEmpty()), 'count' => $pendingPosts->count() + $pendingMembers->count() + $pendingResources->count()],
                 ['key' => 'search', 'label' => 'Search results', 'show' => $searchQuery !== '', 'count' => $searchResults->count()],
             ])->filter(fn ($t) => $t['show']);
         @endphp
@@ -178,6 +193,42 @@
         @endforeach
     </div>
 </div>
+
+{{-- ───────────────────────── Activity stats strip ───────────────────────── --}}
+@php
+    $_stats = collect([
+        ['icon' => '👥', 'label' => 'members', 'count' => $samaj->members_count],
+        ['icon' => '📝', 'label' => 'posts', 'count' => $samaj->posts_count],
+        $samaj->module_events ? ['icon' => '📅', 'label' => 'upcoming events', 'count' => $samajEvents->count()] : null,
+        $samaj->module_aid ? ['icon' => '🤝', 'label' => 'open help requests', 'count' => $aidPosts->count()] : null,
+        $samaj->module_resources ? ['icon' => '📌', 'label' => 'local resources', 'count' => $samajResources->count()] : null,
+        $samaj->module_chapters ? ['icon' => '📍', 'label' => 'chapters', 'count' => $samajChapters->count()] : null,
+    ])->filter();
+@endphp
+<div class="flex flex-wrap gap-2 mb-5">
+    @foreach($_stats as $stat)
+    <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-gray-800 shadow-sm text-xs text-gray-600 dark:text-gray-300">
+        <span>{{ $stat['icon'] }}</span>
+        <span class="font-bold text-gray-900 dark:text-white">{{ $stat['count'] }}</span>
+        <span>{{ $stat['label'] }}</span>
+    </div>
+    @endforeach
+</div>
+
+{{-- ───────────────────────── New-member welcome checklist ───────────────────────── --}}
+@if($onboardingChecklist->isNotEmpty())
+<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 mb-5 border border-emerald-100 dark:border-emerald-900/40">
+    <p class="text-xs font-bold text-emerald-600 uppercase tracking-wide mb-3">👋 Getting started in {{ $samaj->name }}</p>
+    <div class="space-y-2">
+        @foreach($onboardingChecklist as $step)
+        <div class="flex items-center gap-2 text-sm {{ $step['done'] ? 'text-gray-400 line-through' : 'text-gray-700 dark:text-gray-300' }}">
+            <span>{{ $step['done'] ? '✅' : '⬜' }}</span>
+            <span>{{ $step['label'] }}</span>
+        </div>
+        @endforeach
+    </div>
+</div>
+@endif
 
 @if(session('success'))
 <div class="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 text-green-700 dark:text-green-400 rounded-xl px-4 py-3 text-sm mb-5">{{ session('success') }}</div>
@@ -202,7 +253,7 @@
 </div>
 @endif
 
-@if($samaj->mission || $samaj->goals || $samaj->rules)
+@if($samaj->mission || $samaj->goals || $samaj->rules || $mostHelpful->isNotEmpty())
 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 mb-5">
     <p class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">About {{ $samaj->name }}</p>
     @if($samaj->mission)<p class="text-sm text-gray-700 dark:text-gray-300"><strong>Mission:</strong> {{ $samaj->mission }}</p>@endif
@@ -212,6 +263,19 @@
         <summary class="text-xs font-semibold text-gray-500 cursor-pointer">Rules</summary>
         <p class="text-sm text-gray-600 dark:text-gray-300 mt-1 whitespace-pre-line">{{ $samaj->rules }}</p>
     </details>
+    @endif
+    @if($mostHelpful->isNotEmpty())
+    <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+        <p class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">🌟 Most helpful this month</p>
+        <div class="flex flex-wrap gap-3">
+            @foreach($mostHelpful as $row)
+            <a href="/profile/{{ $row['user']->username }}" class="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300 hover:underline">
+                <span class="font-semibold">{{ $row['user']->name }}</span>
+                <span class="text-xs text-gray-400">{{ $row['count'] }} {{ \Illuminate\Support\Str::plural('time', $row['count']) }}</span>
+            </a>
+            @endforeach
+        </div>
+    </div>
     @endif
 </div>
 @endif
@@ -239,13 +303,25 @@
     </form>
 
     {{-- Quick actions for this Samaj's own enabled modules only — not FB's generic list. --}}
-    @if($samaj->module_qna || $samaj->module_articles || $samaj->module_proposals || ($isAdminOrMod && $samaj->module_timeline))
+    @if($samaj->module_qna || $samaj->module_articles || $samaj->module_proposals || $samaj->module_events || $samaj->module_aid || $samaj->module_resources || $samaj->module_chapters || ($isAdminOrMod && $samaj->module_timeline))
     <div x-show="!composing" class="flex flex-wrap gap-2 mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
         @if($samaj->module_qna)
         <a href="/ask-question?samaj={{ $samaj->slug }}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">❓ Ask a question</a>
         @endif
         @if($samaj->module_articles)
         <a href="/posts/create?samaj={{ $samaj->slug }}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">📝 Write an article</a>
+        @endif
+        @if($samaj->module_events)
+        <a href="/events/create?samaj={{ $samaj->slug }}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">📅 Host an event</a>
+        @endif
+        @if($samaj->module_aid)
+        <button type="button" @click="tab = 'aid'" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">🤝 Offer or ask for help</button>
+        @endif
+        @if($samaj->module_resources)
+        <button type="button" @click="tab = 'resources'" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">📇 Recommend a resource</button>
+        @endif
+        @if($samaj->module_chapters)
+        <button type="button" @click="tab = 'chapters'" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">📍 Find a local chapter</button>
         @endif
         @if($samaj->module_proposals)
         <button type="button" @click="tab = 'proposals'" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">🗳️ Propose something</button>
@@ -391,6 +467,233 @@
         </a>
         @empty
         <p class="text-sm text-gray-400">No articles yet.</p>
+        @endforelse
+    </div>
+</div>
+@endif
+
+{{-- ───────────────────────── Events ───────────────────────── --}}
+@if($samaj->module_events)
+<div x-show="tab === 'events'" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+    <div class="flex items-center justify-between mb-3">
+        <h2 class="font-bold text-sm text-gray-900 dark:text-white">Upcoming events</h2>
+        @if($canPost)
+        <a href="/events/create?samaj={{ $samaj->slug }}" class="text-xs font-semibold text-emerald-600 hover:underline">+ Host an event</a>
+        @endif
+    </div>
+
+    <div class="space-y-3">
+        @forelse($samajEvents as $event)
+        @php($myStatus = auth()->check() ? (($event->isAttendingBy(auth()->user(), 'going')) ? 'going' : ($event->isAttendingBy(auth()->user(), 'interested') ? 'interested' : null)) : null)
+        <div class="border border-gray-100 dark:border-gray-700 rounded-xl p-3">
+            <a href="/events/{{ $event->slug }}" class="text-sm font-semibold text-gray-800 dark:text-gray-200 hover:underline">{{ $event->title }}</a>
+            <p class="text-xs text-gray-400 mt-1">
+                📅 {{ $event->starts_at->format('M j, Y · g:i A') }}
+                @if($event->venue) · 📍 {{ $event->venue }} @endif
+                · hosted by {{ $event->organizer->name ?? $event->organizer ?? 'Unknown' }}
+            </p>
+            <p class="text-xs text-gray-400 mt-1">👍 {{ $event->going_count }} going · ★ {{ $event->interested_count }} interested</p>
+
+            @auth
+            <div class="flex gap-2 mt-2">
+                <form method="POST" action="/events/{{ $event->id }}/attend">
+                    @csrf
+                    <input type="hidden" name="status" value="going">
+                    <button class="text-xs font-semibold px-2 py-1 rounded-lg {{ $myStatus === 'going' ? 'bg-emerald-500 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300' }}">👍 Going</button>
+                </form>
+                <form method="POST" action="/events/{{ $event->id }}/attend">
+                    @csrf
+                    <input type="hidden" name="status" value="interested">
+                    <button class="text-xs font-semibold px-2 py-1 rounded-lg {{ $myStatus === 'interested' ? 'bg-amber-400 text-amber-900' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300' }}">★ Interested</button>
+                </form>
+            </div>
+            @endauth
+        </div>
+        @empty
+        <p class="text-sm text-gray-400">No upcoming events yet.</p>
+        @endforelse
+    </div>
+</div>
+@endif
+
+{{-- ───────────────────────── Mutual aid board ───────────────────────── --}}
+@if($samaj->module_aid)
+<div x-show="tab === 'aid'" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+    <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-1">Offer or ask for help</h2>
+    <p class="text-xs text-gray-400 mb-3">A board for this Samaj only — "I can help with X" or "I need help with Y." Responding just lets the poster know who to reach out to.</p>
+
+    @if($canPost)
+    <form method="POST" action="/samaj/{{ $samaj->slug }}/aid" class="grid sm:grid-cols-4 gap-2 mb-4">
+        @csrf
+        <select name="type" class="sm:col-span-1 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+            <option value="need">I need help</option>
+            <option value="offer">I can help</option>
+        </select>
+        <input type="text" name="title" required maxlength="160" placeholder="What's it about?" class="sm:col-span-3 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+        <textarea name="body" maxlength="2000" placeholder="Details (optional)" rows="2" class="sm:col-span-4 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs resize-none"></textarea>
+        <button class="sm:col-span-4 py-2 rounded-lg text-xs font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Post to the board</button>
+    </form>
+    @endif
+
+    <div class="space-y-3">
+        @forelse($aidPosts as $post)
+        <div class="border border-gray-100 dark:border-gray-700 rounded-xl p-3">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full {{ $post->type === 'need' ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-600' : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600' }}">
+                    {{ $post->type === 'need' ? 'Needs help' : 'Can help' }}
+                </span>
+                <span class="text-xs text-gray-400">{{ $post->user->name ?? 'Unknown' }} · {{ $post->created_at->diffForHumans() }}</span>
+            </div>
+            <p class="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-1">{{ $post->title }}</p>
+            @if($post->body)<p class="text-sm text-gray-600 dark:text-gray-300 mt-1 whitespace-pre-line">{{ $post->body }}</p>@endif
+
+            @if($post->responses->isNotEmpty())
+            <div class="mt-2 pl-3 border-l-2 border-gray-100 dark:border-gray-700 space-y-1">
+                @foreach($post->responses as $r)
+                <p class="text-xs text-gray-500">↳ <span class="font-semibold">{{ $r->user->name ?? 'Unknown' }}</span>@if($r->message) — "{{ $r->message }}"@endif</p>
+                @endforeach
+            </div>
+            @endif
+
+            @auth
+            <div class="flex items-center gap-3 mt-2">
+                @if($post->user_id !== auth()->id())
+                <form method="POST" action="/samaj/{{ $samaj->slug }}/aid/{{ $post->id }}/respond" class="flex gap-2 flex-1">
+                    @csrf
+                    <input type="text" name="message" maxlength="300" placeholder="Optional note" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+                    <button class="text-xs font-semibold px-3 py-1.5 rounded-lg text-white whitespace-nowrap" style="background:linear-gradient(135deg,#059669,#0d9488)">{{ $post->type === 'need' ? 'I can help' : "I'm interested" }}</button>
+                </form>
+                @endif
+                @if($post->user_id === auth()->id() || $isAdminOrMod)
+                <form method="POST" action="/samaj/{{ $samaj->slug }}/aid/{{ $post->id }}/resolve" onsubmit="return confirm('Mark this as resolved?')">
+                    @csrf
+                    <button class="text-xs font-semibold text-gray-400 hover:text-emerald-600 whitespace-nowrap">✓ Mark resolved</button>
+                </form>
+                @endif
+            </div>
+            @endauth
+        </div>
+        @empty
+        <div class="text-center py-8">
+            <p class="text-sm text-gray-400">Nothing posted yet.</p>
+            <p class="text-xs text-gray-400 mt-1">Need a hand with paperwork, moving, or finding something in Korean? Post it above — someone in {{ $samaj->name }} may know exactly how to help.</p>
+        </div>
+        @endforelse
+    </div>
+</div>
+@endif
+
+{{-- ───────────────────────── Vouched resource directory ───────────────────────── --}}
+@if($samaj->module_resources)
+<div x-show="tab === 'resources'" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+    <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-1">Local resources</h2>
+    <p class="text-xs text-gray-400 mb-3">Trusted, Nepali-speaking doctors, lawyers, mechanics and more — submissions are reviewed by an admin before they're listed.</p>
+
+    @if($canPost)
+    <form method="POST" action="/samaj/{{ $samaj->slug }}/resources" class="grid sm:grid-cols-4 gap-2 mb-4">
+        @csrf
+        <select name="category" class="sm:col-span-1 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+            @foreach(\App\Domains\Samaj\Models\SamajResource::categories() as $val => $label)
+            <option value="{{ $val }}">{{ $label }}</option>
+            @endforeach
+        </select>
+        <input type="text" name="name" required maxlength="160" placeholder="Name / business" class="sm:col-span-3 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+        <input type="text" name="phone" maxlength="40" placeholder="Phone (optional)" class="sm:col-span-2 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+        <input type="text" name="languages" maxlength="160" placeholder="Languages spoken (optional)" class="sm:col-span-2 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+        <input type="text" name="address" maxlength="255" placeholder="Address (optional)" class="sm:col-span-4 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+        <textarea name="notes" maxlength="1000" placeholder="Why do you recommend them? (optional)" rows="2" class="sm:col-span-4 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs resize-none"></textarea>
+        <button class="sm:col-span-4 py-2 rounded-lg text-xs font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Submit for review</button>
+    </form>
+    @endif
+
+    <div class="space-y-3">
+        @forelse($samajResources as $resource)
+        <div class="border border-gray-100 dark:border-gray-700 rounded-xl p-3">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600">{{ \App\Domains\Samaj\Models\SamajResource::categories()[$resource->category] ?? $resource->category }}</span>
+                @if($resource->vouches_count)
+                <span class="text-xs text-gray-400">✓ Vouched by {{ $resource->vouches_count }}</span>
+                @endif
+            </div>
+            <p class="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-1">{{ $resource->name }}</p>
+            <p class="text-xs text-gray-500 mt-0.5">
+                @if($resource->phone) 📞 {{ $resource->phone }} @endif
+                @if($resource->languages) · 🗣️ {{ $resource->languages }} @endif
+                @if($resource->address) · 📍 {{ $resource->address }} @endif
+            </p>
+            @if($resource->notes)<p class="text-sm text-gray-600 dark:text-gray-300 mt-1 whitespace-pre-line">{{ $resource->notes }}</p>@endif
+
+            @auth
+            <form method="POST" action="/samaj/{{ $samaj->slug }}/resources/{{ $resource->id }}/vouch" class="mt-2">
+                @csrf
+                <button class="text-xs font-semibold px-3 py-1.5 rounded-lg {{ $resource->vouchedBy(auth()->user()) ? 'bg-emerald-500 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300' }}">
+                    {{ $resource->vouchedBy(auth()->user()) ? '✓ Vouched — undo' : "✓ I've used this" }}
+                </button>
+            </form>
+            @endauth
+        </div>
+        @empty
+        <div class="text-center py-8">
+            <p class="text-sm text-gray-400">Nothing in the directory yet.</p>
+            <p class="text-xs text-gray-400 mt-1">Know a trustworthy Nepali-speaking doctor, lawyer or mechanic? Add the first recommendation above.</p>
+        </div>
+        @endforelse
+    </div>
+</div>
+@endif
+
+{{-- ───────────────────────── Regional chapters ───────────────────────── --}}
+@if($samaj->module_chapters)
+<div x-show="tab === 'chapters'" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+    <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-1">Local chapters</h2>
+    <p class="text-xs text-gray-400 mb-3">Find members near you for local meetups — you can be in one chapter at a time.</p>
+
+    @if($canPost)
+    @if(session('similar_chapter_name'))
+    <div class="flex items-center justify-between gap-2 mb-3 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-xs text-amber-700 dark:text-amber-300">
+        <span>A chapter close to "{{ old('name') }}" already exists: <strong>{{ session('similar_chapter_name') }}</strong>. Join that one, or:</span>
+        <form method="POST" action="/samaj/{{ $samaj->slug }}/chapters" class="shrink-0">
+            @csrf
+            <input type="hidden" name="name" value="{{ old('name') }}">
+            <input type="hidden" name="confirm" value="1">
+            <button class="font-bold underline whitespace-nowrap">Create anyway</button>
+        </form>
+    </div>
+    @endif
+    <form method="POST" action="/samaj/{{ $samaj->slug }}/chapters" class="flex gap-2 mb-4">
+        @csrf
+        <input type="text" name="name" value="{{ old('name') }}" required maxlength="80" placeholder="New chapter name, e.g. Ansan" class="flex-1 min-w-0 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+        <button class="px-4 py-2 rounded-lg text-xs font-bold text-white whitespace-nowrap" style="background:linear-gradient(135deg,#059669,#0d9488)">+ Start chapter</button>
+    </form>
+    @endif
+
+    <div class="space-y-2">
+        @forelse($samajChapters as $chapter)
+        @php($mine = auth()->check() && $chapter->hasMember(auth()->user()))
+        <div class="flex items-center justify-between border border-gray-100 dark:border-gray-700 rounded-xl p-3">
+            <div>
+                <p class="text-sm font-semibold text-gray-800 dark:text-gray-200">📍 {{ $chapter->name }}</p>
+                <p class="text-xs text-gray-400">{{ $chapter->members_count }} {{ \Illuminate\Support\Str::plural('member', $chapter->members_count) }}</p>
+            </div>
+            <div class="flex items-center gap-2">
+                @auth
+                <form method="POST" action="/samaj/{{ $samaj->slug }}/chapters/{{ $chapter->id }}/{{ $mine ? 'leave' : 'join' }}">
+                    @csrf
+                    <button class="text-xs font-semibold px-3 py-1.5 rounded-lg {{ $mine ? 'bg-emerald-500 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300' }}">
+                        {{ $mine ? '✓ Joined' : 'Join' }}
+                    </button>
+                </form>
+                @endauth
+                @if($isAdminOrMod)
+                <form method="POST" action="/samaj/{{ $samaj->slug }}/chapters/{{ $chapter->id }}/delete" onsubmit="return confirm('Remove this chapter?')">
+                    @csrf
+                    <button class="text-xs text-gray-400 hover:text-red-500">✕</button>
+                </form>
+                @endif
+            </div>
+        </div>
+        @empty
+        <p class="text-sm text-gray-400">No chapters yet — start one for your city.</p>
         @endforelse
     </div>
 </div>
@@ -572,6 +875,34 @@
             @endforelse
         </div>
     </div>
+
+    @if($isAdminOrMod && $pendingResources->isNotEmpty())
+    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+        <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-3">Pending resource submissions ({{ $pendingResources->count() }})</h2>
+        <div class="space-y-3">
+            @foreach($pendingResources as $resource)
+            <div class="border border-amber-100 dark:border-amber-900/40 rounded-xl p-3">
+                <div class="flex items-center justify-between">
+                    <p class="text-sm font-semibold text-gray-800 dark:text-gray-200">{{ $resource->name }} <span class="text-xs font-normal text-gray-400">({{ \App\Domains\Samaj\Models\SamajResource::categories()[$resource->category] ?? $resource->category }})</span></p>
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-900/20 text-amber-600">Awaiting approval</span>
+                </div>
+                <p class="text-xs text-gray-400 mt-1">Submitted by {{ $resource->submittedBy->name ?? 'Unknown' }}</p>
+                @if($resource->notes)<p class="text-sm text-gray-600 dark:text-gray-300 mt-1 whitespace-pre-line">{{ $resource->notes }}</p>@endif
+                <div class="flex gap-2 mt-2">
+                    <form method="POST" action="/samaj/{{ $samaj->slug }}/resources/{{ $resource->id }}/approve">
+                        @csrf
+                        <button class="text-xs font-semibold text-emerald-600 hover:underline">Approve</button>
+                    </form>
+                    <form method="POST" action="/samaj/{{ $samaj->slug }}/resources/{{ $resource->id }}/reject">
+                        @csrf
+                        <button class="text-xs font-semibold text-red-500 hover:underline">Reject</button>
+                    </form>
+                </div>
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
 </div>
 
 {{-- ───────────────────────── Members ───────────────────────── --}}

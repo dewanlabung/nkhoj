@@ -70,7 +70,7 @@ class HashtagController extends Controller
         $userId = auth()->id();
 
         // Events, reels and recipes carrying this tag (separate sections from the post feed above, since each has its own card layout).
-        $events = Event::where('is_published', true)->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
+        $events = Event::where('is_published', true)->visibleTo(auth()->user())->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
             ->orderByDesc('starts_at')->limit(6)->get();
         $reels = Reel::where('is_published', true)->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
             ->latest()->limit(6)->get();

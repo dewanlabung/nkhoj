@@ -29,7 +29,7 @@ class EventController extends Controller
         $type     = $request->query('type');
         $search   = $request->query('q');
 
-        $query = Event::where('is_published', true)->with('organizer');
+        $query = Event::where('is_published', true)->visibleTo(auth()->user())->with('organizer');
 
         if ($search) {
             $query->where('title', 'like', "%{$search}%");
@@ -48,13 +48,13 @@ class EventController extends Controller
         };
 
         $events   = $query->paginate(12)->withQueryString();
-        $featured = Event::where('is_published', true)->where('is_featured', true)
+        $featured = Event::where('is_published', true)->where('is_featured', true)->visibleTo(auth()->user())
                          ->where('starts_at', '>=', now())->orderBy('starts_at')->limit(3)->get();
 
         $categories = EventCategory::active()->pluck('name')->all();
         $types      = ['in-person', 'online', 'hybrid'];
 
-        $trendingEvents = Event::where('is_published', true)
+        $trendingEvents = Event::where('is_published', true)->visibleTo(auth()->user())
             ->where('starts_at', '>=', now())
             ->orderByRaw('(going_count + interested_count) desc')
             ->limit(5)
@@ -68,9 +68,10 @@ class EventController extends Controller
     public function show(string $slug)
     {
         $event     = Event::where('slug', $slug)->where('is_published', true)->with(['organizer', 'topic'])->firstOrFail();
+        abort_unless($event->isVisibleTo(auth()->user()), 404);
         $isGoing   = auth()->check() && $event->isAttendingBy(auth()->user(), 'going');
         $interested = auth()->check() && $event->isAttendingBy(auth()->user(), 'interested');
-        $related   = Event::where('is_published', true)
+        $related   = Event::where('is_published', true)->visibleTo(auth()->user())
             ->where('id', '!=', $event->id)
             ->where(fn($q) => $q->where('category', $event->category)->orWhere('event_type', $event->event_type))
             ->where('starts_at', '>=', now())
@@ -84,13 +85,22 @@ class EventController extends Controller
         return view('events.show', compact('event', 'isGoing', 'interested', 'related', 'customFields', 'sidebarWidgets', 'widgetData'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $categories = EventCategory::active()->get();
         $customFields = CustomField::activeFor('event')->where('show_in_registration', true)->values();
         $topics = Topic::roots()->enabled()->orderBy('sort_order')->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get()
             ->filter(fn (Topic $t) => $t->canBePostedToBy(auth()->user()));
-        return view('events.create', compact('categories', 'customFields', 'topics'));
+
+        $samaj = null;
+        if ($request->filled('samaj')) {
+            $samaj = \App\Domains\Samaj\Models\Samaj::where('slug', $request->samaj)->first();
+            if ($samaj && (!$samaj->module_events || !$samaj->canPost(auth()->user()))) {
+                $samaj = null;
+            }
+        }
+
+        return view('events.create', compact('categories', 'customFields', 'topics', 'samaj'));
     }
 
     /** @throws ValidationException */
@@ -125,10 +135,19 @@ class EventController extends Controller
             'ticket_price'     => 'nullable|numeric|min:0',
             'thumbnail'        => 'nullable|image|max:4096',
             'tags'             => 'nullable|string',
+            'samaj_id'         => 'nullable|exists:samajs,id',
         ]);
 
         if (!empty($data['category_id'])) {
             $this->guardTopicChoice((int) $data['category_id']);
+        }
+
+        // A samaj_id is only honored when the Samaj actually allows Events and the
+        // organizer is an approved member of it (same rule as Q&A/Articles).
+        $samaj = null;
+        if (!empty($data['samaj_id'])) {
+            $samaj = \App\Domains\Samaj\Models\Samaj::find($data['samaj_id']);
+            abort_if($samaj && (!$samaj->module_events || !$samaj->canPost(auth()->user())), 403, 'You must be an approved member to post an event in this Samaj.');
         }
 
         // Custom fields are checked before the event is created, so a bad value never
@@ -148,10 +167,11 @@ class EventController extends Controller
             $thumbnailUrl = $this->saveOptimizedThumbnail($request->file('thumbnail'), 'events');
         }
 
-        $event = DB::transaction(function () use ($data, $slug, $thumbnailUrl, $customFieldInput) {
+        $event = DB::transaction(function () use ($data, $slug, $thumbnailUrl, $customFieldInput, $samaj) {
             $event = Event::create([
                 'uuid'             => Str::uuid(),
                 'user_id'          => auth()->id(),
+                'samaj_id'         => $samaj?->id,
                 'title'            => $data['title'],
                 'slug'             => $slug,
                 'description'      => $data['description'] ?? null,
@@ -313,6 +333,10 @@ class EventController extends Controller
             $col = $status === 'going' ? 'going_count' : 'interested_count';
             $event->increment($col);
             $attending = true;
+        }
+
+        if (!$request->wantsJson()) {
+            return back()->with('success', $attending ? "Marked as {$status}." : 'RSVP removed.');
         }
 
         return response()->json([

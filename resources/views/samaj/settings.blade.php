@@ -103,7 +103,7 @@
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
             <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Modules</p>
             <div class="space-y-2">
-                @foreach(['module_qna' => 'Q&A', 'module_articles' => 'Articles', 'module_timeline' => 'Timeline', 'module_proposals' => 'Proposals', 'module_events' => 'Events'] as $field => $label)
+                @foreach(['module_qna' => 'Q&A', 'module_articles' => 'Articles', 'module_timeline' => 'Timeline', 'module_proposals' => 'Proposals', 'module_events' => 'Events', 'module_aid' => 'Mutual aid board', 'module_resources' => 'Local resources directory', 'module_chapters' => 'Regional chapters'] as $field => $label)
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" name="{{ $field }}" value="1" {{ old($field, $samaj->$field) ? 'checked' : '' }} class="rounded border-gray-300">
                     <span class="text-sm text-gray-700 dark:text-gray-300">{{ $label }}</span>

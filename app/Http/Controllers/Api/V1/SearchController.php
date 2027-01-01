@@ -20,7 +20,7 @@ class SearchController extends Controller
             ->select('id', 'title', 'slug', 'thumbnail_url', 'published_at')
             ->limit(5)->get()->map(fn($p) => [...$p->toArray(), 'type' => 'post']);
 
-        $events = Event::where('is_published', true)
+        $events = Event::where('is_published', true)->visibleTo($request->user())
             ->where('title', 'like', "%{$q}%")
             ->select('id', 'title', 'slug', 'thumbnail_url', 'starts_at')
             ->limit(5)->get()->map(fn($e) => [...$e->toArray(), 'type' => 'event']);

@@ -9,7 +9,7 @@ class EventController extends ContentController
 {
     public function index(Request $request)
     {
-        $query = Event::where('is_published', true)
+        $query = Event::where('is_published', true)->visibleTo($request->user())
             ->with('organizer:id,name,username')
             ->select('id', 'title', 'slug', 'description', 'thumbnail_url', 'category', 'event_type', 'starts_at', 'ends_at', 'venue', 'location', 'going_count', 'interested_count', 'user_id');
 
@@ -36,11 +36,13 @@ class EventController extends ContentController
         ]);
     }
 
-    public function show(string $slug)
+    public function show(Request $request, string $slug)
     {
         $event = Event::where('slug', $slug)->where('is_published', true)
             ->with('organizer:id,name,username')
             ->firstOrFail();
+
+        abort_unless($event->isVisibleTo($request->user()), 404);
 
         return response()->json(['data' => $event]);
     }

@@ -16,7 +16,7 @@ class SitemapController extends Controller
         $posts      = Post::published()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)->latest('published_at')->get(['slug', 'published_at', 'updated_at']);
         $categories = Category::where('is_active', true)->get(['slug', 'updated_at']);
         $tags       = Tag::all(['slug', 'updated_at']);
-        $events     = Event::where('is_published', true)->latest()->get(['slug', 'uuid', 'updated_at']);
+        $events     = Event::where('is_published', true)->visibleTo(null)->latest()->get(['slug', 'uuid', 'updated_at']);
         $questions  = Question::where('status', 'open')->latest()->get(['slug', 'id', 'updated_at']);
         $pages      = SocialPage::where('status', 'active')->latest()->get(['slug', 'updated_at']);
 

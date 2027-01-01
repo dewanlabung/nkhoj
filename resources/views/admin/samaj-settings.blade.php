@@ -19,7 +19,7 @@
     @csrf @method('PUT')
 
     <h2 class="font-bold text-gray-900 dark:text-white">Modules enabled by default</h2>
-    @foreach(['default_module_qna' => 'Q&A', 'default_module_articles' => 'Articles', 'default_module_timeline' => 'Timeline', 'default_module_proposals' => 'Proposals', 'default_module_events' => 'Events'] as $key => $label)
+    @foreach(['default_module_qna' => 'Q&A', 'default_module_articles' => 'Articles', 'default_module_timeline' => 'Timeline', 'default_module_proposals' => 'Proposals', 'default_module_events' => 'Events', 'default_module_aid' => 'Mutual aid board', 'default_module_resources' => 'Local resources directory', 'default_module_chapters' => 'Regional chapters'] as $key => $label)
     <label class="flex items-center gap-2"><input type="checkbox" name="{{ $key }}" value="1" @checked($defaults[$key])> {{ $label }}</label>
     @endforeach
 

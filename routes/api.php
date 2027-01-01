@@ -35,6 +35,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/samaj',               [V1\SamajController::class, 'index']);
         Route::get('/samaj/{slug}',        [V1\SamajController::class, 'show'])->middleware('optional.auth:sanctum');
         Route::get('/samaj/{slug}/posts',  [V1\SamajController::class, 'posts'])->middleware('optional.auth:sanctum');
+        Route::get('/samaj/{slug}/aid',    [V1\SamajController::class, 'aidPosts'])->middleware('optional.auth:sanctum');
+        Route::get('/samaj/{slug}/resources', [V1\SamajController::class, 'resources'])->middleware('optional.auth:sanctum');
+        Route::get('/samaj/{slug}/chapters', [V1\SamajController::class, 'chapters'])->middleware('optional.auth:sanctum');
         Route::get('/search',             [V1\SearchController::class, 'index']);
         Route::get('/hashtags',           [V1\HashtagController::class, 'index']);
         Route::get('/hashtags/{slug}',    [V1\HashtagController::class, 'show']);
@@ -108,7 +111,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/samaj/{slug}/leave', [V1\SamajController::class, 'leave']);
             Route::post('/samaj/{slug}/posts', [V1\SamajController::class, 'storePost'])->middleware('throttle:15,1,samaj-post');
             Route::post('/samaj/{slug}/pin', [V1\SamajController::class, 'togglePin']);
+            Route::post('/samaj/{slug}/buddy', [V1\SamajController::class, 'toggleBuddy']);
             Route::post('/samaj/{slug}/notifications', [V1\SamajController::class, 'setNotificationLevel']);
+            Route::post('/samaj/{slug}/aid', [V1\SamajController::class, 'storeAidPost'])->middleware('throttle:10,1,samaj-aid');
+            Route::post('/samaj/{slug}/aid/{postId}/respond', [V1\SamajController::class, 'respondToAidPost'])->middleware('throttle:20,1,samaj-aid-respond');
+            Route::post('/samaj/{slug}/aid/{postId}/resolve', [V1\SamajController::class, 'resolveAidPost']);
+            Route::post('/samaj/{slug}/resources', [V1\SamajController::class, 'storeResource'])->middleware('throttle:10,1,samaj-resource');
+            Route::post('/samaj/{slug}/resources/{resourceId}/vouch', [V1\SamajController::class, 'vouchResource'])->middleware('throttle:20,1,samaj-resource-vouch');
+            Route::post('/samaj/{slug}/chapters', [V1\SamajController::class, 'storeChapter'])->middleware('throttle:10,1,samaj-chapter');
+            Route::post('/samaj/{slug}/chapters/{chapterId}/join', [V1\SamajController::class, 'joinChapter'])->middleware('throttle:20,1,samaj-chapter-join');
+            Route::post('/samaj/{slug}/chapters/{chapterId}/leave', [V1\SamajController::class, 'leaveChapter']);
             Route::get('/me/questions', [V1\QuestionController::class, 'mine'])->withoutMiddleware($writer);
             Route::get('/me/questions/{id}', [V1\QuestionController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
             Route::post('/questions', [V1\QuestionController::class, 'store']);
