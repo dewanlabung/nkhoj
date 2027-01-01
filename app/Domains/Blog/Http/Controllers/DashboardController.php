@@ -128,7 +128,7 @@ class DashboardController extends Controller
             'seo_desc'      => 'nullable|string|max:320',
             'seo_keywords'  => 'nullable|string|max:300',
             'thumbnail_url'    => 'nullable|string|max:500',
-            'thumbnail'        => 'nullable|image|max:4096',
+            'thumbnail'        => 'nullable|image|max:' . (\App\Services\SiteOption::limit('max_image_size', 4, 20) * 1024),
             'tags'             => 'nullable|string',
             'sources'          => 'nullable|array',
             'sources.*.label'  => 'nullable|string|max:200',
@@ -150,6 +150,11 @@ class DashboardController extends Controller
         if (!empty($data['samaj_id'])) {
             $samaj = \App\Domains\Samaj\Models\Samaj::find($data['samaj_id']);
             abort_if($samaj && (!$samaj->module_articles || !$samaj->canPost(auth()->user())), 403, 'You must be an approved member to write an article in this Samaj.');
+        }
+
+        $format = $data['post_format'] ?? 'article';
+        if ($format !== 'article' && !(\App\Services\SiteOption::get('formats_enabled', [])[$format] ?? true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['post_format' => 'This kind of post is turned off.']);
         }
 
         $thumbnailUrl = $this->savedImageAddress($data['thumbnail_url'] ?? null);
@@ -279,7 +284,7 @@ class DashboardController extends Controller
             'seo_title'      => 'nullable|string|max:160',
             'seo_desc'       => 'nullable|string|max:320',
             'thumbnail_url'  => 'nullable|string|max:500',
-            'thumbnail'      => 'nullable|image|max:4096',
+            'thumbnail'      => 'nullable|image|max:' . (\App\Services\SiteOption::limit('max_image_size', 4, 20) * 1024),
             'image_caption'  => 'nullable|string|max:300',
             'tags'           => 'nullable|string',
             'is_featured'    => 'nullable|boolean',

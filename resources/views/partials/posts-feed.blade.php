@@ -23,9 +23,8 @@
             <div class="p-3">
                 <h3 class="text-sm font-bold text-gray-900 dark:text-white group-hover:text-brand-600 transition-colors line-clamp-2 font-nepali leading-snug">{{ $post->title }}</h3>
                 <div class="flex items-center gap-1.5 mt-1.5 text-xs text-gray-400">
-                    <span class="truncate">{{ $post->author->name }}</span>
-                    <span>·</span>
-                    <span>{{ number_format($post->view_count) }} views</span>
+                    @if(\App\Services\SiteOption::on('show_post_author'))<span class="truncate">{{ $post->author->name }}</span>@endif
+                    @if(\App\Services\SiteOption::on('show_post_view_count'))<span>{{ number_format($post->view_count) }} views</span>@endif
                 </div>
             </div>
         </a>

@@ -85,7 +85,7 @@
                     <div class="flex flex-wrap gap-1 mt-2 pt-2 border-t border-gray-50 dark:border-gray-700">
                         <span class="text-xs text-gray-400 mr-1">Suggestions:</span>
                         @foreach($allTags->take(12) as $tag)
-                        <button type="button" @click="addTag('{{ $tag->name_en }}')"
+                        <button type="button" @click="addTag({{ \Illuminate\Support\Js::from($tag->name_en) }})"
                             class="text-xs px-2 py-0.5 bg-gray-100 dark:bg-gray-700 hover:bg-brand-50 hover:text-brand-600 text-gray-500 dark:text-gray-400 rounded-full transition-colors">
                             +{{ $tag->name_en }}
                         </button>

@@ -149,6 +149,7 @@
 
                 {{-- Meta --}}
                 <div class="flex items-center gap-4 pb-6 border-b border-gray-100 mb-6">
+                    @if(\App\Services\SiteOption::on('show_post_author'))
                     <div class="flex items-center gap-2">
                         <div class="w-9 h-9 rounded-full bg-brand-500 flex items-center justify-center text-white font-semibold text-sm">
                             {{ strtoupper(substr($post->author->name, 0, 1)) }}
@@ -156,12 +157,13 @@
                         <div>
                             <a href="/profile/{{ $post->author->username }}" class="text-sm font-semibold text-gray-800 hover:text-brand-600">{{ $post->author->name }}</a>
                             <x-user-badges :user="$post->author" place="post" :size="16" />
-                            <p class="text-xs text-gray-400">{{ $post->published_at->format('d M Y') }}</p>
+                            @if(\App\Services\SiteOption::on('show_post_date'))<p class="text-xs text-gray-400">{{ $post->published_at->format('d M Y') }}</p>@endif
                         </div>
                     </div>
+                    @endif
                     <div class="ml-auto flex items-center gap-4 text-xs text-gray-400">
                         <span>{{ $post->readingTimeMinutes() }} min read</span>
-                        <span>{{ number_format($post->view_count) }} views</span>
+                        @if(\App\Services\SiteOption::on('show_post_view_count'))<span>{{ number_format($post->view_count) }} views</span>@endif
                         <x-post-menu :post="$post" />
                     </div>
                 </div>
@@ -189,21 +191,21 @@
                             @if(is_string($block['content'] ?? null) && preg_match('/^\s*\[poll:(\d+)\]\s*$/', $block['content'], $_m))
                                 @php $_poll = \App\Domains\Blog\Models\Poll::with('options')->find($_m[1]); @endphp
                                 @if($_poll && $_poll->canBeSeenBy(auth()->user()))<div class="not-prose my-4">@include('partials.poll-card', ['poll' => $_poll])</div>@endif
-                            @elseif(($block['type'] ?? '') === 'paragraph' && is_string($block['content'] ?? null) && preg_match('#</?(br|p|div|span|strong|em|b|i|u|ul|ol|li|h[1-6])\b[^>]*>|&nbsp;#i', $block['content']))
+                            @elseif(($block['type'] ?? '') === 'paragraph' && ($post->author?->isAdmin() || $post->author?->isEditor()) && is_string($block['content'] ?? null) && preg_match('#</?(br|p|div|span|strong|em|b|i|u|ul|ol|li|h[1-6])\b[^>]*>|&nbsp;#i', $block['content']))
                                 {{-- Older drafts saved tags like <br> or <div> inside a paragraph; render them instead of showing the code. --}}
-                                <div>{!! \App\Support\TrustedHtml::sanitize($block['content']) !!}</div>
+                                <div>{!! \App\Services\SiteOption::postLinks(\App\Support\TrustedHtml::sanitize($block['content'])) !!}</div>
                             @elseif(($block['type'] ?? '') === 'paragraph')
                                 <p>{{ $block['content'] ?? '' }}</p>
                             @elseif(($block['type'] ?? '') === 'heading')
                                 <h2>{{ $block['content'] ?? '' }}</h2>
                             @elseif(($block['type'] ?? '') === 'html')
-                                {!! \App\Support\TrustedHtml::sanitize($block['content'] ?? '') !!}
+                                {!! \App\Services\SiteOption::postLinks(\App\Support\TrustedHtml::sanitize($block['content'] ?? '')) !!}
                             @else
                                 <p>{{ $block['content'] ?? json_encode($block) }}</p>
                             @endif
                         @endforeach
                     @elseif(is_string($post->body) && \App\Support\TrustedHtml::looksLikeHtml($post->body))
-                        {!! \App\Support\TrustedHtml::sanitize($post->body) !!}
+                        {!! \App\Services\SiteOption::postLinks(\App\Support\TrustedHtml::sanitize($post->body)) !!}
                     @else
                         {!! nl2br(e($post->body)) !!}
                     @endif
@@ -349,6 +351,7 @@
                 </div>
                 @endif
 
+                @if(\App\Services\SiteOption::on('emoji_reactions'))
                 {{-- ═══════════════════ REACTIONS ═══════════════════ --}}
                 <div class="mt-10 pt-6 border-t border-gray-100"
                     x-data="{
@@ -400,6 +403,7 @@
                         जम्मा <span x-text="total()"></span> प्रतिक्रिया
                     </p>
                 </div>
+                @endif
 
                 {{-- ═══════════════════ SHARE + BOOKMARK ═══════════════════ --}}
                 <div class="mt-6 pt-4 border-t border-gray-100 flex items-center gap-3 flex-wrap">
@@ -431,6 +435,7 @@
         </div>
 
         {{-- ═══════════════════ COMMENTS ═══════════════════ --}}
+        @if(\App\Services\SiteOption::on('comment_system'))
         <span id="comments" class="block scroll-mt-20"></span>
         <div class="mt-8 bg-white rounded-2xl shadow-sm border border-gray-100 p-6"
             x-data="{
@@ -523,7 +528,7 @@
                         <div class="mt-1 flex items-center gap-1 px-2 flex-wrap"
                              x-data="{ counts: {{ json_encode($comment->reactionCounts()) }}, open: false }">
                             {{-- The reaction package is admin-managed: Admin > Customization > Reactions --}}
-                            @foreach($reactionTypes as $rt)
+                            @foreach(\App\Services\SiteOption::on('emoji_reactions') ? $reactionTypes : [] as $rt)
                             <button @click="
                                 fetch('/comments/{{ $comment->id }}/react', {
                                     method: 'POST',
@@ -539,13 +544,13 @@
                             <span class="mx-1 text-gray-200">|</span>
                             @if($canComment)
                             <button
-                                @click="replyTo = {{ $comment->id }}; replyName = '{{ $comment->displayName() }}'; $nextTick(() => $el.closest('.comment-wrap').querySelector('textarea').focus())"
+                                @click="replyTo = {{ $comment->id }}; replyName = {{ \Illuminate\Support\Js::from($comment->displayName()) }}; $nextTick(() => $el.closest('.comment-wrap').querySelector('textarea').focus())"
                                 class="text-xs text-gray-400 hover:text-brand-600 font-medium transition-colors">
                                 ↩ जवाफ
                             </button>
                             @if(auth()->user()?->isAdmin() && $aiCommentReplyEnabled)
                             <button
-                                @click="replyTo = {{ $comment->id }}; replyName = '{{ $comment->displayName() }}'; suggestReply({{ $comment->id }}); $nextTick(() => $el.closest('.comment-wrap').querySelector('textarea').focus())"
+                                @click="replyTo = {{ $comment->id }}; replyName = {{ \Illuminate\Support\Js::from($comment->displayName()) }}; suggestReply({{ $comment->id }}); $nextTick(() => $el.closest('.comment-wrap').querySelector('textarea').focus())"
                                 :disabled="suggestingReply"
                                 class="text-xs text-purple-400 hover:text-purple-600 font-medium transition-colors disabled:opacity-50"
                                 title="Draft a suggested reply with AI — you review and post it yourself, never posted automatically">
@@ -632,6 +637,7 @@
                 @endforelse
             </div>
         </div>
+        @endif
     {{-- Series navigation --}}
     @if($post->series_id && $post->relationLoaded('series') && $post->series)
     @php

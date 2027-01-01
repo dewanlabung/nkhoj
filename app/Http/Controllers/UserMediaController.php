@@ -63,7 +63,7 @@ class UserMediaController extends Controller
     public function upload(Request $request)
     {
         $request->validate([
-            'file' => 'required|image|max:8192',
+            'file' => 'required|image|max:' . (\App\Services\SiteOption::limit('max_image_size', 8, 20) * 1024),
             'type' => 'nullable|string|in:posts,events,pages,questions,recipes,profiles,stories',
         ]);
 

@@ -26,7 +26,10 @@ trait SavesOptimizedThumbnail
                 ->encodeUsingFormat(Format::WEBP, quality: 80)
                 ->save($destPath);
         } catch (\Throwable) {
-            $filename = time() . '_' . Str::slug($file->getClientOriginalName()) . '.' . $file->getClientOriginalExtension();
+            // Keep the original only as a picture: the name and ending never come from the visitor.
+            $ext = $file->extension();
+            abort_unless(in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true), 422, 'That picture could not be read.');
+            $filename = time() . '_' . Str::random(8) . '.' . $ext;
             $destPath = public_path($dir . '/' . $filename);
             $file->move(public_path($dir), $filename);
         }

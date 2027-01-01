@@ -125,7 +125,7 @@ class AdminSettingsEnforcementTest extends TestCase
         $this->settings(['security' => ['max_login_attempts' => 2], 'ga_enabled' => false, 'ga_id' => 'G-TEST123']);
         $user = $this->user();
 
-        $this->get('/login')->assertOk()->assertDontSee('G-TEST123');
+        $this->get('/login')->assertOk()->assertDontSee('G-TEST123', false);
         foreach (range(1, 2) as $try) {
             $this->post('/login', ['email' => $user->email, 'password' => 'wrong']);
         }
@@ -156,5 +156,167 @@ class AdminSettingsEnforcementTest extends TestCase
             ->assertSessionHasNoErrors()->assertRedirect();
 
         $this->assertSame(['draft', 'draft'], Post::where('author_id', $member->id)->pluck('status')->all());
+    }
+
+    private function article(array $extra = []): Post
+    {
+        $category = DB::table('categories')->value('id') ?? DB::table('categories')->insertGetId(['slug' => 'life', 'name_en' => 'Life']);
+
+        return Post::create($extra + [
+            'uuid' => Str::uuid(), 'author_id' => $this->user()->id, 'category_id' => $category, 'slug' => 's-' . Str::random(8),
+            'title' => 'Settings post', 'body' => [['type' => 'paragraph', 'content' => 'words']],
+            'status' => 'published', 'published_at' => now(), 'view_count' => 4321,
+        ]);
+    }
+
+    public function test_analytics_adsense_and_favicon_reach_the_page(): void
+    {
+        $this->settings(['ga_id' => 'G-TEST123', 'adsense_id' => 'ca-pub-1234567890123456', 'favicon_url' => '/brand/f.png']);
+
+        $this->get('/login')->assertOk()->assertSee('G-TEST123', false)
+            ->assertSee('client=ca-pub-1234567890123456', false)->assertSee('/brand/f.png', false);
+    }
+
+    public function test_comment_and_reaction_switches(): void
+    {
+        $post = $this->article();
+        $this->settings(['comment_system' => false, 'emoji_reactions' => false]);
+
+        $this->get("/posts/{$post->slug}")->assertOk()->assertDontSee('id="comments"', false)->assertDontSee("fetch('/react/", false);
+        $this->postJson("/posts/{$post->slug}/comments", ['body' => 'x'])->assertStatus(403);
+        $this->postJson("/react/{$post->id}", ['emoji' => 'heart'])->assertStatus(403);
+    }
+
+    public function test_comment_approval_holds_members(): void
+    {
+        $post = $this->article();
+        $this->settings(['comment_approval' => true]);
+
+        $this->actingAs($this->user())->postJson("/posts/{$post->slug}/comments", ['body' => 'x'])->assertOk()->assertJsonPath('held', true);
+    }
+
+    public function test_author_date_and_view_switches(): void
+    {
+        $post = $this->article();
+        $this->settings(['show_post_view_count' => false]);
+
+        $this->get("/posts/{$post->slug}")->assertOk()->assertDontSee('4,321 views');
+    }
+
+    public function test_link_rule_and_breaking_news(): void
+    {
+        $this->settings(['security' => ['post_links' => 'nofollow'], 'show_breaking_news' => false]);
+
+        $this->assertStringContainsString('rel="nofollow ugc"', \App\Services\SiteOption::postLinks('<a href="https://x.test">x</a>'));
+        $widget = new \App\Models\Core\Widget(['type' => 'breaking_ticker', 'title' => 't', 'config' => []]);
+        $this->assertStringNotContainsString('ticker-track', view('partials._widget', ['widget' => $widget, 'data' => []])->render());
+    }
+
+    public function test_feed_and_sitemap_follow_their_settings(): void
+    {
+        $this->article();
+        $this->settings(['google_news_enabled' => true, 'google_news_publication_name' => 'My Paper', 'google_news_rss_content' => 'full', 'sitemap_priority' => 'none']);
+
+        $this->get('/feed.xml')->assertOk()->assertSee('<title>My Paper</title>', false)->assertSee('<content:encoded>', false);
+        $this->get('/sitemap.xml')->assertOk()->assertDontSee('<priority>', false)->assertSee('<changefreq>', false);
+    }
+
+    public function test_a_switched_off_post_format_is_refused(): void
+    {
+        $this->settings(['formats_enabled' => ['gallery' => false]]);
+        $category = DB::table('categories')->value('id') ?? DB::table('categories')->insertGetId(['slug' => 'life', 'name_en' => 'Life']);
+
+        $this->actingAs($this->user())->post('/posts', ['title' => 'g', 'status' => 'published', 'post_format' => 'gallery', 'category_id' => $category])
+            ->assertSessionHasErrors('post_format');
+    }
+
+    public function test_uploaded_logos_show_in_the_header(): void
+    {
+        $this->settings(['logo_light_url' => '/brand/light.png', 'logo_dark_url' => '/brand/dark.png',
+            'logo_compact_light_url' => '/brand/small-light.png', 'logo_compact_dark_url' => '/brand/small-dark.png']);
+
+        $page = $this->get('/login')->assertOk();
+        foreach (['light', 'dark', 'small-light', 'small-dark'] as $logo) {
+            $page->assertSee("/brand/{$logo}.png", false);
+        }
+    }
+
+    public function test_linkedin_shows_in_the_follow_widget(): void
+    {
+        $this->settings([]);
+        $widget = new \App\Models\Core\Widget(['type' => 'follow_us', 'title' => 'Follow', 'config' => []]);
+        $html = view('partials._widget', ['widget' => $widget, 'data' => ['settings' => ['social_linkedin' => 'https://linkedin.example/nkhoj']]])->render();
+
+        $this->assertStringContainsString('https://linkedin.example/nkhoj', $html);
+    }
+
+    public function test_homepage_sections_can_be_switched_off(): void
+    {
+        $this->article(['title' => 'Only story here']);
+        $this->settings(['show_featured_section' => false, 'show_latest_posts' => false,
+            'homepage_sections' => [['key' => 'hero_strip', 'enabled' => true], ['key' => 'posts_feed', 'enabled' => true]]]);
+
+        $this->get('/')->assertOk()->assertViewHas('heroStrip')->assertDontSee('id="home-feed"', false)
+            ->assertDontSee('Magazine top: one large story', false);
+        $main = \Illuminate\Support\Str::between($this->get('/')->getContent(), 'id="home-main"', 'id="home-sidebar"');
+        $this->assertStringNotContainsString('Only story here', $main);
+    }
+
+    public function test_author_and_date_can_be_hidden(): void
+    {
+        $post = $this->article();
+        $this->settings(['show_post_author' => false, 'show_post_date' => false]);
+
+        $this->get("/posts/{$post->slug}")->assertOk()
+            ->assertDontSee('class="text-sm font-semibold text-gray-800 hover:text-brand-600">' . $post->author->name, false)
+            ->assertDontSee('<p class="text-xs text-gray-400">' . $post->published_at->format('d M Y'), false);
+    }
+
+    public function test_post_limits(): void
+    {
+        $post = $this->article();
+        foreach (range(1, 6) as $n) {
+            $this->article();
+        }
+        $this->settings(['related_posts_limit' => 2]);
+        $this->assertCount(2, $this->get("/posts/{$post->slug}")->assertOk()->viewData('related'));
+
+        $tag = \App\Models\Blog\Tag::create(['name_en' => 'limits', 'slug' => 'limits']);
+        Post::all()->each(fn ($p) => $p->tags()->attach($tag->id));
+        // The classic tag page is only used when hashtag pages don't replace it.
+        $this->settings(['posts_per_page' => 4, 'hashtags' => ['replace_tag_page' => false]]);
+        $this->assertSame(4, $this->withoutMiddleware(\App\Http\Middleware\GuestPageCache::class)->get('/tag/limits')->assertOk()->viewData('posts')->perPage());
+    }
+
+    public function test_image_size_limit_and_feed_limit(): void
+    {
+        $this->article();
+        $this->article();
+        $this->settings(['max_image_size' => 1, 'google_news_enabled' => true, 'google_news_feed_limit' => 1]);
+
+        $this->actingAs($this->user())->postJson('/user/media/upload', ['file' => \Illuminate\Http\UploadedFile::fake()->image('big.jpg')->size(2000)])
+            ->assertStatus(422);
+        $this->assertSame(1, substr_count($this->get('/feed.xml')->getContent(), '<item>'));
+    }
+
+    public function test_the_unused_cron_token_card_is_gone(): void
+    {
+        $this->settings([]);
+        $admin = $this->user();
+        $admin->forceFill(['role' => 'admin'])->save();
+
+        $this->actingAs($admin)->get('/admin/security')->assertOk()->assertDontSee('Cron Job Token')->assertSee('/admin/tools/cronjob', false);
+    }
+
+    public function test_contact_mail_falls_back_to_the_general_address(): void
+    {
+        config(['mail.default' => 'array']);
+        $this->settings(['contact_email' => 'hello@nkhoj.example', 'email' => ['contact_forward' => true]]);
+
+        $this->post('/contact', ['name' => 'A', 'email' => 'a@example.com', 'body' => 'Hi'])->assertSessionHasNoErrors();
+        $this->app->terminate();
+
+        $sent = app('mailer')->getSymfonyTransport()->messages();
+        $this->assertSame('hello@nkhoj.example', $sent[0]->getOriginalMessage()->getTo()[0]->getAddress());
     }
 }

@@ -1,7 +1,5 @@
 @php
-    $__s        = file_exists(storage_path('app/site_settings.json'))
-                    ? (json_decode(file_get_contents(storage_path('app/site_settings.json')), true) ?? [])
-                    : [];
+    $__s        = app(\App\Services\SiteSettingsService::class)->get();
     $siteName      = $__s['site_name']   ?? config('app.name', 'nkhoj');
     $taglineNe     = $__s['tagline_ne']  ?? 'नेपाली समाचार';
     $taglineEn     = $__s['tagline_en']  ?? '';
@@ -29,7 +27,14 @@
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#6366f1">
     <link rel="apple-touch-icon" href="/app-icons/icon-192.png">
+    @if(!empty($__s['favicon_url']))
+    <link rel="icon" href="{{ $__s['favicon_url'] }}">
+    @else
     <link rel="icon" type="image/png" sizes="192x192" href="/app-icons/icon-192.png">
+    @endif
+    @if(preg_match('/^ca-pub-\d{10,20}$/', (string) ($__s['adsense_id'] ?? '')))
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ $__s['adsense_id'] }}" crossorigin="anonymous"></script>
+    @endif
     @php
         $__pageTitle = trim(View::yieldContent('title', $siteName));
         $__fullTitle = $__pageTitle . ($taglineEn ? ' — '.$taglineEn : ($taglineNe ? ' — '.$taglineNe : ''));
@@ -110,15 +115,15 @@
                 return sprintf('#%02x%02x%02x',round(($r+$m)*255),round(($g+$m)*255),round(($b+$m)*255));
             }
         }
-        [$__h, $__s, $__l] = __hexToHsl($__brandHex);
+        [$__hue, $__sat, $__light] = __hexToHsl($__brandHex);
         $__brand = [
-            50  => __hslToHex($__h, max(0,$__s-20), min(98,$__l+44)),
-            100 => __hslToHex($__h, max(0,$__s-10), min(96,$__l+38)),
-            200 => __hslToHex($__h, $__s,            min(92,$__l+28)),
+            50  => __hslToHex($__hue, max(0,$__sat-20), min(98,$__light+44)),
+            100 => __hslToHex($__hue, max(0,$__sat-10), min(96,$__light+38)),
+            200 => __hslToHex($__hue, $__sat,            min(92,$__light+28)),
             500 => $__brandHex,
-            600 => __hslToHex($__h, min(100,$__s+5), max(5,$__l-8)),
-            700 => __hslToHex($__h, min(100,$__s+8), max(5,$__l-18)),
-            900 => __hslToHex($__h, min(100,$__s+10),max(5,$__l-32)),
+            600 => __hslToHex($__hue, min(100,$__sat+5), max(5,$__light-8)),
+            700 => __hslToHex($__hue, min(100,$__sat+8), max(5,$__light-18)),
+            900 => __hslToHex($__hue, min(100,$__sat+10),max(5,$__light-32)),
         ];
         $__customCss    = $__s['appearance']['custom_css'] ?? '';
         $__beRadius     = $__s['appearance']['border_radius'] ?? '0.75rem';

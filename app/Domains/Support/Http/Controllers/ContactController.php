@@ -33,6 +33,8 @@ class ContactController extends Controller
         ContactMessage::create($data);
 
         $email = app(SiteSettingsService::class)->get()['email'] ?? [];
+        // The Email page's address wins; otherwise the contact address from General settings.
+        $email['contact_email'] = ($email['contact_email'] ?? null) ?: (app(SiteSettingsService::class)->get()['contact_email'] ?? null);
         if (!empty($email['contact_forward']) && !empty($email['contact_email'])) {
             // Sent after the page is returned; the message is already saved if mail fails.
             dispatch(function () use ($data, $email) {
