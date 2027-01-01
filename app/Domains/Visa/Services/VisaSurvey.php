@@ -71,6 +71,11 @@ class VisaSurvey
                 $out[self::id($q)] = $value;
             }
         }
+        foreach (['visa', 'contract'] as $what) {
+            if (isset($out["{$what}_start"], $out["{$what}_end"]) && $out["{$what}_end"] < $out["{$what}_start"]) {
+                $errors['answers'] = 'सकिने मिति सुरु मितिभन्दा पछि हुनुपर्छ।';
+            }
+        }
         if ($errors) {
             throw ValidationException::withMessages($errors);
         }
@@ -182,10 +187,20 @@ class VisaSurvey
                     }
                 }
             }
-            foreach (['goal_code', 'entry_date', 'faculty', 'certs'] as $key) {
+            foreach (['goal_code', 'next_code', 'entry_date', 'faculty', 'certs'] as $key) {
                 if (isset($answers[$key])) {
                     $details[$key] = $answers[$key];
                 }
+            }
+            foreach (['next_date', 'goal_date'] as $key) {
+                if (isset($answers[$key])) {
+                    $details[$key] = substr($answers[$key], 0, 7);
+                }
+            }
+            $ends = [$profile->visa_end?->format('Y-m-d'), $profile->contract_end?->format('Y-m-d')];
+            $profile->fill(array_intersect_key($answers, array_flip(['visa_start', 'visa_end', 'contract_start', 'contract_end'])));
+            if ($ends !== [$profile->visa_end?->format('Y-m-d'), $profile->contract_end?->format('Y-m-d')]) {
+                $profile->reminded = null; // new dates get new reminders
             }
             if ($measures) {
                 $year = VisaProgress::today()->year;

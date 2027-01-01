@@ -24,13 +24,19 @@ class VisaController extends Controller
     {
         $profile = auth()->check() ? VisaProfile::firstWhere('user_id', auth()->id()) : null;
 
+        return view('visa.index', $this->overview($profile, $progress, $finder, $planner));
+    }
+
+    /** Everything the charts and dialogs need, shared by the visa centre and a survey result. */
+    private function overview(?VisaProfile $profile, VisaProgress $progress, PathFinder $finder, VisaPlan $planner): array
+    {
         $goal = $profile?->details['goal_code'] ?? null;
         $preview = (bool) auth()->user()?->isAdmin();
         $rules = $preview ? VisaRule::where('is_active', true)->get() : VisaRule::visible()->get();
         $routes = $profile?->visa_code && $goal ? $finder->find($rules, $profile->visa_code, $goal, $finder->facts($profile))['routes'] : [];
         $plans = $profile ? $planner->targets($profile, $rules) : [];
 
-        return view('visa.index', [
+        return [
             'mismatch'  => $profile ? $progress->mismatch($profile) : null,
             'chart'     => $profile ? $progress->years($profile) : ['rows' => [], 'incomeLabel' => ''],
             'suggested' => $routes,
@@ -47,7 +53,7 @@ class VisaController extends Controller
             'targets'   => VisaProgress::targets(),
             'types'     => VisaType::where('is_active', true)->orderBy('sort')->get(),
             'quizzes'   => VisaQuiz::where('is_active', true)->orderBy('title')->get(),
-        ]);
+        ];
     }
 
     public function path(Request $request, PathFinder $finder)
@@ -82,10 +88,16 @@ class VisaController extends Controller
         $saved = $profile?->details['survey'][$slug]['answers'] ?? [];
         // What the profile already knows is filled in, so nobody types it twice.
         $known = $profile ? ['visa_code' => $profile->visa_code] + ($profile->details ?? []) : [];
+        foreach (['visa_start', 'visa_end', 'contract_start', 'contract_end'] as $column) {
+            $known[$column] = $profile?->{$column}?->format('Y-m-d');
+        }
         $prefill = [];
         foreach ($quiz->questions as $i => $q) {
-            $value = $saved[VisaSurvey::id($q)] ?? $known[$q['key'] ?? ''] ?? null;
+            // The profile is newer than an old answer when a date was changed in a dialog.
+            $value = $known[$q['key'] ?? ''] ?? $saved[VisaSurvey::id($q)] ?? null;
             if ($value !== null) {
+                // Months are kept as YYYY-MM; a date box needs a day.
+                $value = ($q['type'] ?? '') === 'date' && strlen($value) === 7 ? "$value-01" : $value;
                 $prefill[$i] = is_array($value) ? $value : (string) $value;
             }
         }
@@ -102,15 +114,16 @@ class VisaController extends Controller
         return redirect("/visa/test/{$slug}/result")->with('success', 'तपाईंको उत्तर सुरक्षित भयो।');
     }
 
-    public function result(Request $request, string $slug, VisaSurvey $survey, VisaAdvisor $advisor)
+    public function result(Request $request, string $slug, VisaSurvey $survey, VisaAdvisor $advisor, VisaProgress $progress, PathFinder $finder, VisaPlan $planner)
     {
         $quiz = self::findQuiz($slug);
-        $saved = VisaProfile::firstWhere('user_id', $request->user()->id)?->details['survey'][$slug] ?? null;
+        $profile = VisaProfile::firstWhere('user_id', $request->user()->id);
+        $saved = $profile?->details['survey'][$slug] ?? null;
         if (!$saved) {
             return redirect("/visa/test/{$slug}");
         }
 
-        return view('visa.result', ['quiz' => $quiz, 'score' => $survey->score($quiz, $saved['answers']), 'savedAt' => $saved['at'], 'canExplain' => $advisor->available()]);
+        return view('visa.result', $this->overview($profile, $progress, $finder, $planner) + ['quiz' => $quiz, 'score' => $survey->score($quiz, $saved['answers']), 'savedAt' => $saved['at'], 'canExplain' => $advisor->available()]);
     }
 
     public function explain(Request $request, string $slug, VisaSurvey $survey, VisaAdvisor $advisor)

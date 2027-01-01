@@ -57,9 +57,14 @@
         <button type="button" x-show="!text" @click="ask()" :disabled="busy" class="mt-2 px-4 min-h-[44px] rounded-lg border border-brand-500 text-brand-600 text-sm font-semibold" x-text="busy ? 'पर्खनुहोस्…' : 'AI लाई सोध्ने'">AI लाई सोध्ने</button>
     </div>
     @endif
-    @else
-    <div class="{{ $card }}"><p class="text-sm text-gray-700 dark:text-gray-200">तपाईंको विवरण सुरक्षित भयो। आफ्नो लक्ष्य, तयारीका बार र वर्ष अनुसारको प्रगति भिसा सेन्टरमा हेर्नुहोस्।</p></div>
     @endif
+
+    @include('visa._countdown')
+    @include('visa._journey')
+    @include('visa._targets')
+    @include('visa._suggestions')
+    @include('visa._readiness')
+    @include('visa._dialogs')
 
     <div class="flex flex-wrap gap-2">
         <a href="/visa" class="flex-1 min-h-[44px] grid place-items-center rounded-lg bg-brand-500 text-white text-sm font-semibold px-4">मेरो लक्ष्य र प्रगति</a>

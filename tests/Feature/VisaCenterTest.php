@@ -305,4 +305,24 @@ class VisaCenterTest extends TestCase
         $this->assertSame(81, $survey->score($quiz, $b)['total']);
         $this->actingAs($this->user('admin'))->get('/visa/test/f-2-7')->assertOk()->assertSee('Preview');
     }
+
+    public function test_the_first_survey_shows_the_charts_at_once(): void
+    {
+        $quiz = VisaQuiz::where('slug', 'profile')->firstOrFail();
+        $at = array_flip(array_column($quiz->questions, 'key'));
+        $member = $this->user();
+        $answers = [$at['visa_code'] => 'E-9', $at['goal_code'] => 'F-5', $at['next_code'] => 'E-7-4', $at['next_date'] => '2028-03-01',
+            $at['visa_start'] => '2024-01-01', $at['visa_end'] => '2029-01-01', $at['contract_start'] => '2024-01-01', $at['contract_end'] => '2028-06-30'];
+
+        $this->actingAs($member)->post('/visa/test/profile', ['answers' => [$at['visa_end'] => '2020-01-01'] + $answers, 'consent' => 1])->assertSessionHasErrors('answers');
+        $this->actingAs($member)->post('/visa/test/profile', ['answers' => $answers, 'consent' => 1])->assertRedirect('/visa/test/profile/result');
+
+        $profile = VisaProfile::firstWhere('user_id', $member->id);
+        $this->assertSame(['2029-01-01', '2028-06-30', '2028-03'], [$profile->visa_end->format('Y-m-d'), $profile->contract_end->format('Y-m-d'), $profile->details['next_date']]);
+        $this->actingAs($member)->get('/visa/test/profile/result')->assertOk()
+            ->assertSee('2029-01-01')->assertSee('2028-06-30')->assertSee('भिसा यात्रा')->assertSee('2028-03')->assertSee('id="dlg-dates"', false);
+        // A date changed later in a dialog is what the survey shows next time.
+        $profile->update(['visa_end' => '2030-02-02']);
+        $this->actingAs($member)->get('/visa/test/profile')->assertSee('2030-02-02');
+    }
 }
