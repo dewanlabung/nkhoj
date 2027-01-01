@@ -56,6 +56,21 @@ class AiController extends BaseAdminController
         return back();
     }
 
+    public function updateAiTopicLanguage(Request $request, AiPostTopic $topic)
+    {
+        $this->requireAdmin();
+        $request->validate(['language' => 'required|in:both,en,ne']);
+        $topic->update(['language' => $request->language]);
+        return back()->with('success', "Language for \"{$topic->keyword}\" updated.");
+    }
+
+    public function switchAllTopicsToNepali()
+    {
+        $this->requireAdmin();
+        $count = AiPostTopic::where('language', '!=', 'ne')->update(['language' => 'ne']);
+        return redirect('/admin/ai-content')->with('success', "Switched {$count} topic(s) to Nepali only.");
+    }
+
     public function deleteAiTopic(AiPostTopic $topic)
     {
         $this->requireAdmin();

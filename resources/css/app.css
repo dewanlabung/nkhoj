@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -9,7 +9,9 @@
         @apply bg-gray-50 text-gray-900 antialiased;
     }
     .font-nepali {
-        font-family: 'Noto Sans Devanagari', sans-serif;
+        /* Korean terms (E-9, Gov24, EPS notices) show up in Nepali-language articles about
+           life in Korea, so Noto Sans KR is a same-family fallback for Hangul glyphs. */
+        font-family: 'Noto Sans Devanagari', 'Noto Sans KR', sans-serif;
     }
 }
 

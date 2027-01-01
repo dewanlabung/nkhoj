@@ -67,6 +67,23 @@
     }
 }
 </script>
+@if($post->article_faq && count($post->article_faq))
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+        @foreach($post->article_faq as $faq)
+        {
+            "@type": "Question",
+            "name": "{{ addslashes($faq['q'] ?? '') }}",
+            "acceptedAnswer": { "@type": "Answer", "text": "{{ addslashes($faq['a'] ?? '') }}" }
+        }@if(!$loop->last),@endif
+        @endforeach
+    ]
+}
+</script>
+@endif
 @endsection
 
 @section('content')
