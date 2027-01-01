@@ -217,6 +217,7 @@
 
 @include('partials.site-header')
 @include('partials.announcements')
+@include('partials.ad-zone', ['position' => 'header'])
 
 {{-- Impersonation banner --}}
 @if(session('impersonating_admin_id'))
@@ -246,6 +247,11 @@
     </div>
     @endif
 </main>
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    @include('partials.widget-zone', ['position' => 'footer'])
+    @include('partials.ad-zone', ['position' => 'footer'])
+</div>
 
 {{-- FOOTER --}}
 <footer class="bg-gray-900 text-gray-400 mt-16">
@@ -291,7 +297,7 @@
                 </form>
             </div>
             <div class="mt-6 text-xs text-center text-gray-600">
-                © {{ date('Y') }} {{ $siteName }}. Built with Laravel {{ app()->version() }} · PHP {{ PHP_VERSION }}
+                © {{ date('Y') }} {{ $siteName }}.
             </div>
         </div>
     </div>

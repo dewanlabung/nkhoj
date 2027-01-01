@@ -114,4 +114,33 @@ class AdminSettingsBatchThreeTest extends TestCase
         $this->assertTrue(PostApproval::holdsNew($member));
         $this->assertFalse(PostApproval::holdsNew($this->user('editor')));
     }
+
+    public function test_saved_ad_zones_and_widget_places_show_on_the_site(): void
+    {
+        $this->settings([]);
+        $this->withoutMiddleware(\App\Http\Middleware\GuestPageCache::class);
+        foreach (['header', 'sidebar', 'footer', 'in_content', 'after_post'] as $position) {
+            \App\Models\Configuration\AdZone::create(['name' => $position, 'position' => $position, 'code' => "<b>ad-$position</b>", 'is_active' => true]);
+        }
+        \App\Models\Configuration\AdZone::create(['name' => 'off', 'position' => 'header', 'code' => '<b>ad-off</b>', 'is_active' => false]);
+        foreach (['footer', 'latest_posts', 'category_page'] as $position) {
+            \App\Models\Core\Widget::create(['type' => 'custom_html', 'title' => $position, 'where_to_display' => $position,
+                'display_order' => 0, 'is_active' => true, 'config' => ['html' => "<i>widget-$position</i>"]]);
+        }
+        $category = \Illuminate\Support\Facades\DB::table('categories')->insertGetId(['name_en' => 'News', 'slug' => 'news-' . uniqid()]);
+        $post = Post::create([
+            'uuid' => (string) \Illuminate\Support\Str::uuid(), 'title' => 'A story', 'body' => 'Text',
+            'author_id' => $this->user()->id, 'category_id' => $category, 'slug' => 'story-' . uniqid(),
+            'status' => 'published', 'published_at' => now()->subMinute(), 'audience' => 'public',
+        ]);
+
+        $page = $this->get("/posts/{$post->slug}")->assertOk()->assertDontSee('ad-off', false)->assertSee('widget-footer', false);
+        foreach (['header', 'sidebar', 'footer', 'in_content', 'after_post'] as $position) {
+            $page->assertSee("ad-$position", false);
+        }
+        $this->get('/')->assertOk()->assertSee('widget-latest_posts', false);
+
+        \App\Domains\Blog\Models\Category::create(['name_en' => 'Visa help', 'slug' => 'visa-help-test', 'is_enabled' => true]);
+        $this->get('/topics/visa-help-test')->assertOk()->assertSee('widget-category_page', false);
+    }
 }

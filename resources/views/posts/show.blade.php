@@ -184,6 +184,7 @@
 
                 {{-- Body with content locker --}}
                 {{-- Nepali text with Korean (Hangul) terms: font-nepali has both fonts. --}}
+                @include('partials.ad-zone', ['position' => 'in_content'])
                 <div class="font-nepali">
                 <x-content-locker :post="$post">
                     @if(is_array($post->body))
@@ -211,6 +212,7 @@
                     @endif
                 </x-content-locker>
                 </div>
+                @include('partials.ad-zone', ['position' => 'after_post'])
 
                 {{-- ═══════════════════ RECIPE DETAILS ═══════════════════ --}}
                 @if($post->isRecipe())
@@ -678,6 +680,7 @@
 
     {{-- Sidebar --}}
     <aside class="space-y-6">
+        @include('partials.ad-zone', ['position' => 'sidebar'])
         {{-- Author card --}}
         <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 text-center">
             <a href="/profile/{{ $post->author->username }}">
