@@ -52,13 +52,25 @@
         </div>
         @endif
 
+        @if($topic->slug === 'visa-guide')
+        <div class="flex flex-wrap gap-2 mb-4">
+            <a href="/visa" class="px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-semibold">मेरो भिसा सेन्टर</a>
+            <a href="/visa/test/profile" class="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 text-sm font-semibold text-gray-700 dark:text-gray-200">प्रोफाइल सर्वे</a>
+            <a href="/ask-question" class="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 text-sm font-semibold text-gray-700 dark:text-gray-200">प्रश्न सोध्ने</a>
+        </div>
+        <div class="mb-4">@include('visa._notices', ['notices' => $visaNotices, 'card' => 'bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-4'])</div>
+        @endif
+
         {{-- Tabs --}}
-        <div class="flex gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl mb-5">
+        <div class="flex gap-1 overflow-x-auto bg-gray-100 dark:bg-gray-800 p-1 rounded-xl mb-5">
             <a href="?tab=posts" class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg transition-colors {{ $activeTab === 'posts' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
                 Articles ({{ $posts->total() }})
             </a>
             <a href="?tab=questions" class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg transition-colors {{ $activeTab === 'questions' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
                 Questions ({{ $questions->total() }})
+            </a>
+            <a href="?tab=polls" class="flex-1 whitespace-nowrap text-center px-2 py-1.5 text-sm font-medium rounded-lg transition-colors {{ $activeTab === 'polls' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
+                Polls ({{ $polls->count() }})
             </a>
             <a href="?tab=events" class="flex-1 text-center py-1.5 text-sm font-medium rounded-lg transition-colors {{ $activeTab === 'events' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
                 Events ({{ $events->total() }})
@@ -154,6 +166,16 @@
             @endforelse
         </div>
         <div class="mt-6">{{ $questions->appends(['tab' => 'questions'])->links() }}</div>
+        @endif
+
+        @if($activeTab === 'polls')
+        <div class="space-y-4">
+            @forelse($polls as $poll)
+                @include('partials.poll-card', ['poll' => $poll])
+            @empty
+            <div class="text-center py-16 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700"><p class="text-gray-400">No polls in this topic yet.</p></div>
+            @endforelse
+        </div>
         @endif
 
         @if($activeTab === 'events')

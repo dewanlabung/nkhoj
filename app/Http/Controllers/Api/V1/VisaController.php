@@ -44,6 +44,17 @@ class VisaController extends ContentController
         return $this->mine(Web::patch($request->user()->id, $section, $request->validate(Web::sectionRules($section, $request))), $progress);
     }
 
+    /** The app sends answers keyed by question position, as in /visa/tests. */
+    public function answer(Request $request, string $slug, \App\Domains\Visa\Services\VisaSurvey $survey)
+    {
+        $quiz = \App\Domains\Visa\Models\VisaQuiz::where('slug', $slug)->where('is_active', true)->firstOrFail();
+        $request->validate(['answers' => 'required|array|max:200', 'consent' => 'accepted']);
+        $answers = $survey->clean($quiz, $request->input('answers'));
+        $survey->save($request->user()->id, $quiz, $answers);
+
+        return response()->json(['data' => $survey->score($quiz, $answers)]);
+    }
+
     public function destroy(Request $request)
     {
         VisaProfile::where('user_id', $request->user()->id)->delete();

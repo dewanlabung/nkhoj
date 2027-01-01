@@ -15,7 +15,11 @@
     <label class="block text-xs font-semibold text-gray-500">Short introduction<input name="intro" value="{{ old('intro', $quiz->intro) }}" class="{{ $field }}"></label>
     <label class="block text-xs font-semibold text-gray-500">Questions and points
         <textarea name="questions_text" rows="18" required class="{{ $field }} font-mono" placeholder="उमेर&#10;- १९–२६ | 30&#10;- २७–३३ | 60&#10;&#10;कोरियन भाषा&#10;- तह २ | 50&#10;- तह ३ | 80">{{ old('questions_text', $quiz->asText()) }}</textarea></label>
-    <p class="text-xs text-gray-400">A question on its own line, then one "- choice | points" line for each answer. Leave a blank line between questions.</p>
+    <div class="text-xs text-gray-400 space-y-1">
+        <p>A question on its own line, then one "- choice | points" line for each answer. Leave a blank line between questions.</p>
+        <p>For a step-by-step survey: <code># Step name</code> starts a step. Add <code>{key:type}</code> after a question; types are choice, multi, number, text, date, visa. Number answers use ranges: <code>- 18-24 | 5</code>. A stored value goes after <code>=</code>: <code>- Level 2 = 2 | 10</code>. Use <code>| !</code> for an answer that rules someone out, and a line <code>* min 50</code> for a question that needs at least that many points, or <code>* cap 40</code> to limit what its whole step can count.</p>
+        <p>These keys also fill the member's profile: visa_code, goal_code, entry_date, age, kiip, topik, degree, income, volunteer, faculty, certs.</p>
+    </div>
     <div class="grid sm:grid-cols-3 gap-3">
         <label class="text-xs font-semibold text-gray-500">Official source link<input type="url" name="source_url" value="{{ old('source_url', $quiz->source_url) }}" class="{{ $field }}"></label>
         <label class="text-xs font-semibold text-gray-500">Checked against the source on<input type="date" name="checked_on" value="{{ old('checked_on', $quiz->checked_on?->format('Y-m-d')) }}" class="{{ $field }}"></label>

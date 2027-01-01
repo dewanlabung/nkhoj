@@ -74,6 +74,9 @@ class TopicController extends Controller
         $recipes = Recipe::whereIn('category_id', $ids)->where('is_published', true)
             ->latest()->paginate(10, ['*'], 'cpage');
 
+        $polls = \App\Domains\Blog\Models\Poll::with(['options', 'author'])->whereIn('category_id', $ids)->latest()->limit(20)->get()
+            ->filter(fn ($p) => $p->canBeSeenBy(auth()->user()))->values();
+
         $members = $base()->selectRaw('author_id, count(*) as total')->groupBy('author_id')
             ->orderByDesc('total')->limit(5)->with('author')->get();
 
@@ -95,7 +98,8 @@ class TopicController extends Controller
         }
 
         return view('topics.show', [
-            'topic' => $topic, 'posts' => $posts, 'questions' => $questions, 'events' => $events, 'reels' => $reels, 'recipes' => $recipes,
+            'topic' => $topic, 'posts' => $posts, 'questions' => $questions, 'events' => $events, 'reels' => $reels, 'recipes' => $recipes, 'polls' => $polls,
+            'visaNotices' => $topic->slug === 'visa-guide' ? \App\Domains\Visa\Services\VisaNoticeWatch::approved() : collect(),
             'sort' => $sort, 'format' => $format, 'members' => $members, 'related' => $related,
             'following' => $topic->isFollowedBy($userId), 'isMuted' => $topic->isMutedBy($userId),
             'canPost' => auth()->check() && $topic->canBePostedToBy(auth()->user()),

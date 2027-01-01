@@ -58,7 +58,8 @@ class VisaPathTest extends TestCase
         $this->assertSame(['F-6>F-5', 'E-7-4>F-5', 'E-7-4R>F-2-R>F-5'], $this->codes($married));
 
         $route = $finder->find($rules, 'E-9', 'F-5', ['kiip' => 2, 'years_korea' => 5])['routes'][0];
-        $this->assertSame(['met', 'unknown', 'unknown'], array_column($route['steps'][0]['conditions'], 'state'));
+        // E-9 → E-7-4 carries the five conditions of the K-point table.
+        $this->assertSame(['met', 'unknown', 'unknown', 'unknown', 'unknown'], array_column($route['steps'][0]['conditions'], 'state'));
         $this->assertSame(['short', 3], [$route['steps'][1]['conditions'][2]['state'], $route['steps'][1]['conditions'][2]['gap']]);
 
         VisaRule::create(['from_code' => 'E-9', 'to_code' => 'F-2', 'status' => 'forbidden']);

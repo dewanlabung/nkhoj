@@ -85,7 +85,7 @@ class VisaAdminController extends BaseAdminController
         ]);
         $questions = VisaQuiz::parse($data['questions_text']);
         if (!$questions) {
-            throw ValidationException::withMessages(['questions_text' => 'Each question needs a title line and at least two "- choice | points" lines, with a blank line between questions.']);
+            throw ValidationException::withMessages(['questions_text' => 'Check the format below: one blank line between questions, and every choice as "- label | points".']);
         }
 
         $quiz = $id ? VisaQuiz::findOrFail($id) : new VisaQuiz();
@@ -102,6 +102,13 @@ class VisaAdminController extends BaseAdminController
         VisaQuiz::findOrFail($id)->delete();
 
         return redirect('/admin/visa')->with('success', 'Test deleted.');
+    }
+
+    public function insights(\App\Domains\Visa\Services\VisaSurvey $survey)
+    {
+        $this->requireAdmin();
+
+        return view('admin.visa.insights', ['insights' => $survey->insights()]);
     }
 
     public function saveTargets(Request $request, SiteSettingsService $settings)

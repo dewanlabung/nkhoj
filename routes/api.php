@@ -69,6 +69,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         foreach (['dates', 'goal', 'readiness'] as $section) {
             Route::put("/me/visa/{$section}", [V1\VisaController::class, 'saveSection'])->defaults('section', $section)->middleware([\App\Http\Middleware\EnsureApiWriter::class, 'throttle:30,1,visa-save']);
         }
+        Route::put('/me/visa/survey/{slug}', [V1\VisaController::class, 'answer'])->middleware([\App\Http\Middleware\EnsureApiWriter::class, 'throttle:30,1,visa-save']);
         Route::delete('/me/visa',        [V1\VisaController::class, 'destroy'])->middleware([\App\Http\Middleware\EnsureApiWriter::class, 'throttle:30,1,visa-save']);
         Route::get('/me/rewards',        [V1\RewardController::class, 'show'])->middleware('throttle:60,1,rewards');
 

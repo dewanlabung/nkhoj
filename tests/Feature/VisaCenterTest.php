@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class VisaCenterTest extends TestCase
@@ -200,5 +201,107 @@ class VisaCenterTest extends TestCase
         $write = $member->createToken('app', ['read', 'write'])->plainTextToken;
         $this->withToken($write)->putJson('/api/v1/me/visa', $this->journey())->assertOk()->assertJsonPath('data.visa.left', 197)
             ->assertJsonPath('data.timeline.goal.code', 'F-5')->assertJsonMissingPath('data.profile.user_id');
+    }
+
+    public function test_the_survey_saves_answers_scores_them_and_fills_the_profile(): void
+    {
+        $quiz = VisaQuiz::create(['slug' => 'w-' . uniqid(), 'title' => 'W', 'pass_score' => 40, 'is_active' => true, 'questions' => VisaQuiz::parse(
+            "# एक\nउमेर {age:number}\n- 18-29 | 10\n- 30- | 5\n\nKIIP {kiip}\n- तह २ = 2 | 10\n- तह ५ = 5 | 30\n\n# दुई\nसीप {certs:multi}\n- फोर्कलिफ्ट = forklift | 10\n- ड्राइभिङ = drive | 5\n\nसंकाय {faculty:text}\n\nप्रवेश {entry_date:date}"
+        )]);
+        $this->assertSame($quiz->questions, VisaQuiz::parse($quiz->asText()));
+        foreach (["X {a:nope}\n- a | 1\n- b | 2", "X {age:number}\n- abc | 1", "X {f:text}\n- a | 1"] as $bad) {
+            $this->assertSame([], VisaQuiz::parse($bad));
+        }
+
+        $url = "/visa/test/{$quiz->slug}";
+        $this->get($url)->assertOk()->assertSee('चरण 1 / 2')->assertDontSee('name="consent"', false);
+        $this->post($url, ['answers' => [1 => '2'], 'consent' => 1])->assertRedirect('/login');
+        $member = $this->user();
+        $this->actingAs($member)->get("$url/result")->assertRedirect($url);
+        $this->actingAs($member)->post($url, ['answers' => [1 => '2']])->assertSessionHasErrors('consent');
+        $this->actingAs($member)->post($url, ['answers' => [0 => '500', 1 => '9'], 'consent' => 1])->assertSessionHasErrors(['answers.0', 'answers.1']);
+        $answers = [0 => '25', 1 => '2', 2 => ['forklift', 'made-up'], 3 => '<b>व्यवस्थापन</b>', 4 => '2022-08-10'];
+        $this->actingAs($member)->post($url, ['answers' => $answers, 'consent' => 1])->assertRedirect("$url/result");
+
+        $d = VisaProfile::firstWhere('user_id', $member->id)->details;
+        $this->assertSame([25, 2, ['forklift'], 'व्यवस्थापन', '2022-08-10'], [$d['age'], $d['kiip'], $d['certs'], $d['faculty'], $d['entry_date']]);
+        $score = app(\App\Domains\Visa\Services\VisaSurvey::class)->score($quiz, $d['survey'][$quiz->slug]['answers']);
+        $this->assertSame([30, 55, 40], [$score['total'], $score['max'], $score['pass']]);
+        $this->assertSame([20, 5], array_column($score['next'], 'gain'));
+        $this->actingAs($member)->get("$url/result")->assertOk()->assertSee('10 अंक')->assertSee('तह ५');
+        $this->actingAs($member)->get($url)->assertOk()->assertSee('forklift');
+
+        // The AI gets question names and points, never the member's words or dates.
+        app(\App\Services\SiteSettingsService::class)->merge(['gemini_api_key' => 'test-key']);
+        Http::fake(['*generativelanguage*' => Http::response(['candidates' => [['content' => ['parts' => [['text' => '<i>भाषा</i> पहिले']]]]]])]);
+        $this->actingAs($member)->postJson("$url/explain")->assertOk()->assertJsonPath('text', 'भाषा पहिले');
+        Http::assertSent(fn ($r) => str_contains($r->body(), 'KIIP') && !str_contains($r->body(), '2022-08-10') && !str_contains($r->body(), $member->email) && !str_contains($r->body(), 'व्यवस्थापन'));
+
+        $write = $member->createToken('app', ['read', 'write'])->plainTextToken;
+        $this->app['auth']->forgetGuards();
+        $this->withToken($write)->putJson("/api/v1/me/visa/survey/{$quiz->slug}", ['answers' => [1 => '5'], 'consent' => true])->assertOk()->assertJsonPath('data.total', 30);
+    }
+
+    public function test_seeded_survey_guide_topic_and_insights(): void
+    {
+        $this->get('/visa/test/profile')->assertOk()->assertSee('कोरिया र भिसा')->assertSee('지게차운전기능사');
+        $this->get('/visa')->assertOk()->assertSee('/topics/visa-guide', false);
+        $this->get('/topics/visa-guide')->assertOk()->assertSee('भिसा गाइड')->assertSee('Polls (')->assertSee('प्रोफाइल सर्वे');
+        $this->get('/topics/visa-guide?tab=polls')->assertOk();
+        $this->actingAs($this->user())->get('/admin/visa/insights')->assertForbidden();
+        $this->actingAs($this->user('admin'))->get('/admin/visa/insights')->assertOk()->assertSee('No names are shown');
+
+        // Nine people are too few to show; ten are enough.
+        $make = fn () => VisaProfile::create(['user_id' => $this->user()->id, 'visa_code' => 'D-8']);
+        VisaProfile::where('visa_code', 'D-8')->delete();
+        collect(range(1, 9))->each($make);
+        $survey = app(\App\Domains\Visa\Services\VisaSurvey::class);
+        $this->assertArrayNotHasKey('D-8', $survey->insights()['groups']['अहिलेको भिसा']);
+        $make();
+        $this->assertSame(10, $survey->insights()['groups']['अहिलेको भिसा']['D-8']);
+    }
+
+    public function test_k_point_e74_follows_the_score_table(): void
+    {
+        $quiz = VisaQuiz::where('slug', 'k-point-e74')->firstOrFail();
+        $this->assertSame($quiz->questions, VisaQuiz::parse($quiz->asText()));
+        $survey = app(\App\Domains\Visa\Services\VisaSurvey::class);
+        $yes = ['e74_stay' => 'yes', 'e74_contract' => 'yes', 'e74_company' => 'yes', 'e74_excluded' => 'no'];
+        $all = $yes + ['income_avg' => 5000, 'korean_level' => '4', 'age' => 30, 'e74_public' => 'yes', 'e74_employer' => 'yes', 'e74_tenure' => 'yes', 'e74_region' => 'yes', 'e74_cert' => 'yes', 'e74_license' => 'yes'];
+        $top = $survey->score($quiz, $all);
+        // 300 for the basic items and 150 of bonus points.
+        $this->assertSame([450, 450, 200, true], [$top['total'], $top['max'], $top['pass'], $top['passed']]);
+
+        $mid = $survey->score($quiz, $yes + ['income_avg' => 3500, 'korean_level' => '2', 'age' => 41, 'e74_employer' => 'yes', 'e74_license' => 'yes', 'e74_fine' => '3']);
+        $this->assertSame([80 + 50 + 10 + 50 + 10 - 20, false], [$mid['total'], $mid['passed']]);
+
+        // Enough points without enough income still fails, as does an excluded person.
+        $poor = $survey->score($quiz, ['income_avg' => 2400] + $all);
+        $this->assertFalse($poor['passed']);
+        $this->assertCount(1, $poor['blocked']);
+        $this->assertFalse($survey->score($quiz, ['e74_excluded' => 'yes'] + $all)['passed']);
+        $this->assertCount(6, $survey->score($quiz, [])['blocked']);
+
+        $this->get('/visa/test/k-point-e74')->assertOk()->assertSee('점수표')->assertSee('आधिकारिक स्रोतसँग जाँच भएको छैन');
+        $this->actingAs($this->user())->post('/visa/test/k-point-e74', ['answers' => [0 => 'no'], 'consent' => 1])->assertRedirect();
+        $this->get('/visa/test/k-point-e74/result')->assertOk()->assertSee('पूरा नभएका अनिवार्य शर्त');
+    }
+
+    public function test_f27_points_cap_the_bonus_and_stay_hidden_until_checked(): void
+    {
+        $quiz = VisaQuiz::where('slug', 'f-2-7')->firstOrFail();
+        $this->assertFalse((bool) $quiz->is_active);
+        $this->get('/visa/test/f-2-7')->assertNotFound();
+        $this->assertSame($quiz->questions, VisaQuiz::parse($quiz->asText()));
+        $survey = app(\App\Domains\Visa\Services\VisaSurvey::class);
+        // The guide's own worked example C: 103 basic points and 47 bonus points counted as 40.
+        $c = ['f27_barred' => 'no', 'age' => 52, 'f27_education' => 'd', 'f27_korean' => '5', 'f27_income' => '10000',
+            'f27_extra' => ['kiip5'], 'f27_degree_bonus' => 'td', 'f27_service' => '3'];
+        $score = $survey->score($quiz, $c);
+        $this->assertSame([143, 170, 80, true], [$score['total'], $score['max'], $score['pass'], $score['passed']]);
+        // Example B: 41, bachelor in science, TOPIK 3, 55m won, volunteering, one small violation = 81.
+        $b = ['f27_barred' => 'no', 'age' => 41, 'f27_education' => 'b2', 'f27_korean' => '3', 'f27_income' => '5000', 'f27_service' => '3', 'f27_immigration' => '1'];
+        $this->assertSame(81, $survey->score($quiz, $b)['total']);
+        $this->actingAs($this->user('admin'))->get('/visa/test/f-2-7')->assertOk()->assertSee('Preview');
     }
 }

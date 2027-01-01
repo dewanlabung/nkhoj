@@ -56,6 +56,7 @@ Apps receive alerts through `/device-tokens` (FCM). The website's own browser al
 | PUT | `/me/visa/dates` (write token) | Only `visa_end`, `contract_end`, optional `visa_start`, `contract_start` (YYYY-MM-DD), `mismatch`, `remind`. |
 | PUT | `/me/visa/goal` (write token) | Only `visa_code`, `entry_date`, `goal_code`, `goal_date`, `stages[]`. |
 | PUT | `/me/visa/readiness` (write token) | `year`, and any of `income`, `kiip`, `topik`, `assets`, `degree`, targets, `checks[]`. |
+| PUT | `/me/visa/survey/{slug}` (write token) | `consent: true` and `answers` keyed by question position from `/visa/tests`. Saves them and returns the score. |
 | DELETE | `/me/visa` (write token) | Removes your saved details. |
 
 ## Reactions

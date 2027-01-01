@@ -9,6 +9,8 @@ use App\Domains\Visa\Models\VisaType;
 use App\Domains\Visa\Services\PathFinder;
 use App\Domains\Visa\Services\VisaNoticeWatch;
 use App\Domains\Visa\Services\VisaPlan;
+use App\Domains\Visa\Services\VisaAdvisor;
+use App\Domains\Visa\Services\VisaSurvey;
 use App\Domains\Visa\Services\VisaProgress;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -73,13 +75,63 @@ class VisaController extends Controller
         ]);
     }
 
-    public function quiz(string $slug)
+    public function quiz(string $slug, VisaSurvey $survey)
+    {
+        $quiz = self::findQuiz($slug);
+        $profile = auth()->check() ? VisaProfile::firstWhere('user_id', auth()->id()) : null;
+        $saved = $profile?->details['survey'][$slug]['answers'] ?? [];
+        // What the profile already knows is filled in, so nobody types it twice.
+        $known = $profile ? ['visa_code' => $profile->visa_code] + ($profile->details ?? []) : [];
+        $prefill = [];
+        foreach ($quiz->questions as $i => $q) {
+            $value = $saved[VisaSurvey::id($q)] ?? $known[$q['key'] ?? ''] ?? null;
+            if ($value !== null) {
+                $prefill[$i] = is_array($value) ? $value : (string) $value;
+            }
+        }
+
+        return view('visa.quiz', compact('quiz', 'prefill'));
+    }
+
+    public function answer(Request $request, string $slug, VisaSurvey $survey)
+    {
+        $quiz = self::findQuiz($slug);
+        $request->validate(['answers' => 'required|array|max:200', 'consent' => 'accepted'], ['consent.accepted' => 'सुरक्षित गर्न सहमति चाहिन्छ।', 'answers.required' => 'कम्तीमा एउटा प्रश्नको उत्तर दिनुहोस्।']);
+        $survey->save($request->user()->id, $quiz, $survey->clean($quiz, $request->input('answers')));
+
+        return redirect("/visa/test/{$slug}/result")->with('success', 'तपाईंको उत्तर सुरक्षित भयो।');
+    }
+
+    public function result(Request $request, string $slug, VisaSurvey $survey, VisaAdvisor $advisor)
+    {
+        $quiz = self::findQuiz($slug);
+        $saved = VisaProfile::firstWhere('user_id', $request->user()->id)?->details['survey'][$slug] ?? null;
+        if (!$saved) {
+            return redirect("/visa/test/{$slug}");
+        }
+
+        return view('visa.result', ['quiz' => $quiz, 'score' => $survey->score($quiz, $saved['answers']), 'savedAt' => $saved['at'], 'canExplain' => $advisor->available()]);
+    }
+
+    public function explain(Request $request, string $slug, VisaSurvey $survey, VisaAdvisor $advisor)
+    {
+        $quiz = self::findQuiz($slug);
+        $saved = VisaProfile::firstWhere('user_id', $request->user()->id)?->details['survey'][$slug] ?? null;
+        abort_unless($saved, 404);
+        try {
+            return response()->json(['text' => $advisor->explain($quiz->title, $survey->score($quiz, $saved['answers']))]);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 503);
+        }
+    }
+
+    /** An unfinished test can be tried by an admin before members see it. */
+    public static function findQuiz(string $slug): VisaQuiz
     {
         $quiz = VisaQuiz::where('slug', $slug)->firstOrFail();
-        // An unfinished test can be tried by an admin before members see it.
         abort_unless($quiz->is_active || auth()->user()?->isAdmin(), 404);
 
-        return view('visa.quiz', compact('quiz'));
+        return $quiz;
     }
 
     public function save(Request $request)

@@ -440,6 +440,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::post('/updates/{id}',  'decide')->whereNumber('id');
     });
     Route::controller(\App\Domains\Visa\Http\Controllers\VisaAdminController::class)->prefix('visa')->group(function () {
+        Route::get('/insights',      'insights');
         Route::get('/',                    'index');
         Route::post('/targets',            'saveTargets');
         Route::get('/types/create',        'editType');
@@ -806,6 +807,9 @@ Route::prefix('visa')->group(function () {
     $visa = \App\Domains\Visa\Http\Controllers\VisaController::class;
     Route::get('/',                 [$visa, 'index']);
     Route::get('/test/{slug}',      [$visa, 'quiz']);
+    Route::post('/test/{slug}',     [$visa, 'answer'])->middleware('auth', 'throttle:30,1,visa');
+    Route::get('/test/{slug}/result', [$visa, 'result'])->middleware('auth');
+    Route::post('/test/{slug}/explain', [$visa, 'explain'])->middleware('auth', 'throttle:6,1,visa-advice');
     Route::get('/path',             [$visa, 'path']);
     Route::post('/me',              [$visa, 'save'])->middleware('auth', 'throttle:30,1,visa');
     foreach (['dates', 'goal', 'readiness'] as $section) {

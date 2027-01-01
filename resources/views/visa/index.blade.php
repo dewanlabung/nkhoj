@@ -33,6 +33,11 @@
     @include('visa._dialogs')
     @endguest
 
+    <div class="{{ $card }} flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0"><h2 class="font-bold text-gray-900 dark:text-white">भिसा गाइड</h2><p class="text-sm text-gray-500">लेख, प्रश्न, पोल र जाँचिएका अपडेट एकै ठाउँमा।</p></div>
+        <a href="/topics/visa-guide" class="px-4 py-2 rounded-lg border border-brand-500 text-brand-600 text-sm font-semibold">गाइड खोल्ने</a>
+    </div>
+
     @if($quizzes->isNotEmpty())
     <section>
         <h2 class="font-bold text-gray-900 dark:text-white mb-2">भिसा अंक परीक्षण</h2>
