@@ -2,6 +2,9 @@
 
 namespace App\Domains\Visa\Http\Controllers;
 
+use App\Domains\Blog\Models\Category;
+use App\Domains\Blog\Models\Poll;
+use App\Domains\Blog\Models\Post;
 use App\Domains\Visa\Models\VisaProfile;
 use App\Domains\Visa\Models\VisaQuiz;
 use App\Domains\Visa\Models\VisaRule;
@@ -24,7 +27,23 @@ class VisaController extends Controller
     {
         $profile = auth()->check() ? VisaProfile::firstWhere('user_id', auth()->id()) : null;
 
-        return view('visa.index', $this->overview($profile, $progress, $finder, $planner));
+        return view('visa.index', $this->overview($profile, $progress, $finder, $planner) + ['guide' => $this->guide()]);
+    }
+
+    /** What the Visa Guide topic holds, limited to what this visitor may see. */
+    private function guide(): array
+    {
+        $topic = Category::where('slug', 'visa-guide')->first();
+        if (!$topic) {
+            return ['posts' => collect(), 'questions' => collect(), 'polls' => collect()];
+        }
+        $ids = $topic->children()->pluck('id')->push($topic->id);
+
+        return [
+            'posts'     => Post::published()->visibleTo(auth()->user())->whereIn('category_id', $ids)->latest('published_at')->limit(30)->get(['id', 'slug', 'title', 'thumbnail_url']),
+            'questions' => $topic->questions()->where('status', '!=', 'pending')->withCount('answers')->latest()->limit(6)->get(),
+            'polls'     => Poll::whereIn('category_id', $ids)->latest()->limit(20)->get()->filter(fn ($p) => $p->canBeSeenBy(auth()->user()))->take(6)->values(),
+        ];
     }
 
     /** Everything the charts and dialogs need, shared by the visa centre and a survey result. */

@@ -1,21 +1,15 @@
 @php
     $goal = $timeline['goal'];
-    $entry = $profile?->details['entry_date'] ?? null;
     $nextCode = $profile?->details['next_code'] ?? null;
     $nextDate = $profile?->details['next_date'] ?? null;
-    // A next step that is already planned for later is one step, not two.
-    $planned = $nextCode ? collect($timeline['stages'])->search(fn ($s) => $s['code'] === $nextCode && $s['done'] <= 0) : false;
-    $clash = $planned !== false && $nextDate && substr($nextDate, 0, 7) !== $timeline['stages'][$planned]['start'] ? $timeline['stages'][$planned]['start'] : null;
-    $nodes = collect($entry ? [['code' => '✈', 'when' => substr($entry, 0, 7), 'state' => 'done', 'note' => 'कोरिया प्रवेश']] : [])
-        ->concat(collect($timeline['stages'])->map(fn ($s, $i) => ['code' => $s['code'], 'when' => $s['start'], 'state' => $i === $planned ? 'next' : ($s['done'] >= 1 ? 'done' : ($s['done'] > 0 ? 'now' : 'plan')), 'note' => $i === $planned ? 'अर्को कदम' : $s['end'] . ' सम्म']))
-        ->when($nextCode && $planned === false, fn ($n) => $n->push(['code' => $nextCode, 'when' => $nextDate ?? '—', 'state' => 'next', 'note' => 'अर्को कदम']))
-        ->when($goal, fn ($n) => $n->push(['code' => $goal['code'], 'when' => $goal['date'], 'state' => 'goal', 'note' => $goal['months'] . ' महिना बाँकी']));
+    ['nodes' => $nodes, 'planned' => $planned, 'clash' => $clash] = app(\App\Domains\Visa\Services\VisaProgress::class)->road($profile, $timeline);
+    $nodes = collect($nodes);
     $look = ['done' => 'bg-brand-500 border-brand-500 text-white', 'now' => 'border-brand-500 text-brand-600 ring-4 ring-brand-500/20', 'plan' => 'border-gray-300 dark:border-gray-600 text-gray-500', 'goal' => 'border-amber-500 text-amber-600', 'next' => 'border-dashed border-brand-500 bg-brand-500/10 text-brand-600 ring-4 ring-brand-500/30'];
     $word = ['done' => 'पूरा', 'now' => 'अहिले', 'plan' => 'योजना', 'goal' => 'लक्ष्य', 'next' => 'सम्भावित'];
     // With a next step planned, the stretch up to the target is no longer a blank.
     $last = collect($timeline['stages'])->last();
     $gaps = collect($timeline['stages'])->pluck('gap');
-    if (!$nextCode || $planned !== false) {
+    if (!$nextCode || $planned) {
         $gaps->push($goal['gap'] ?? null);
     } elseif ($last && $nextDate && $nextDate > \Illuminate\Support\Carbon::parse($last['end'] . '-01')->addMonthNoOverflow()->format('Y-m')) {
         $gaps->push([$last['end'], $nextDate]);
