@@ -151,7 +151,7 @@ $cats = $widget->resolveCategoryGridTiles();
     <div class="grid grid-cols-3 gap-2 mb-3">
         @foreach($cats as $cat)
         <a href="{{ $cat['href'] }}"
-           x-show="!q || '{{ strtolower($cat['label']) }}'.includes(q.toLowerCase())"
+           x-show="!q || {{ \Illuminate\Support\Js::from(mb_strtolower($cat['label'])) }}.includes(q.toLowerCase())"
            class="flex flex-col items-center gap-1.5 p-2.5 rounded-xl transition-colors cursor-pointer {{ $cat['bg'] }}">
             <span class="text-2xl leading-none">{{ $cat['icon'] }}</span>
             <span class="text-[10px] font-semibold leading-tight text-center {{ $cat['text'] }}">{{ $cat['label'] }}</span>

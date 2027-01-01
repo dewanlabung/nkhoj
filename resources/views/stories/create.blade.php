@@ -113,8 +113,8 @@
                 <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
                     @foreach($myPosts as $post)
                     <label
-                        x-show="!query || '{{ strtolower($post->title) }}'.includes(query.toLowerCase())"
-                        @click="selected = {{ $post->id }}; preview = '{{ $post->thumbnail_url }}'; title = '{{ addslashes($post->title) }}';"
+                        x-show="!query || {{ \Illuminate\Support\Js::from(mb_strtolower($post->title)) }}.includes(query.toLowerCase())"
+                        @click="selected = {{ $post->id }}; preview = {{ \Illuminate\Support\Js::from((string) $post->thumbnail_url) }}; title = {{ \Illuminate\Support\Js::from($post->title) }};"
                         :class="selected == {{ $post->id }} ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20 ring-2 ring-brand-500' : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50'"
                         class="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all">
                         <div class="w-14 h-14 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-700 flex-shrink-0">

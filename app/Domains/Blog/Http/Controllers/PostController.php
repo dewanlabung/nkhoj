@@ -35,6 +35,7 @@ class PostController extends Controller
 
         $related = Post::with(['author'])
             ->published()
+            ->visibleTo(auth()->user())
             ->where('category_id', $post->category_id)
             ->where('id', '!=', $post->id)
             ->latest('published_at')
@@ -47,6 +48,7 @@ class PostController extends Controller
         if ($tagIds->isNotEmpty()) {
             $tagRecommended = Post::with(['author', 'category'])
                 ->published()
+                ->visibleTo(auth()->user())
                 ->where('id', '!=', $post->id)
                 ->whereNotIn('id', $related->pluck('id'))
                 ->whereHas('tags', fn($q) => $q->whereIn('tags.id', $tagIds))

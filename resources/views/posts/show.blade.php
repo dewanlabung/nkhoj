@@ -539,13 +539,13 @@
                             <span class="mx-1 text-gray-200">|</span>
                             @if($canComment)
                             <button
-                                @click="replyTo = {{ $comment->id }}; replyName = '{{ $comment->displayName() }}'; $nextTick(() => $el.closest('.comment-wrap').querySelector('textarea').focus())"
+                                @click="replyTo = {{ $comment->id }}; replyName = {{ \Illuminate\Support\Js::from($comment->displayName()) }}; $nextTick(() => $el.closest('.comment-wrap').querySelector('textarea').focus())"
                                 class="text-xs text-gray-400 hover:text-brand-600 font-medium transition-colors">
                                 ↩ जवाफ
                             </button>
                             @if(auth()->user()?->isAdmin() && $aiCommentReplyEnabled)
                             <button
-                                @click="replyTo = {{ $comment->id }}; replyName = '{{ $comment->displayName() }}'; suggestReply({{ $comment->id }}); $nextTick(() => $el.closest('.comment-wrap').querySelector('textarea').focus())"
+                                @click="replyTo = {{ $comment->id }}; replyName = {{ \Illuminate\Support\Js::from($comment->displayName()) }}; suggestReply({{ $comment->id }}); $nextTick(() => $el.closest('.comment-wrap').querySelector('textarea').focus())"
                                 :disabled="suggestingReply"
                                 class="text-xs text-purple-400 hover:text-purple-600 font-medium transition-colors disabled:opacity-50"
                                 title="Draft a suggested reply with AI — you review and post it yourself, never posted automatically">

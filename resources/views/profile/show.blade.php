@@ -414,7 +414,7 @@ $socialDefs = [
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     @foreach($posts as $post)
                     <div class="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden hover:shadow-md transition-shadow"
-                        x-show="!searchQ || '{{ strtolower($post->title) }}'.includes(searchQ.toLowerCase())">
+                        x-show="!searchQ || {{ \Illuminate\Support\Js::from(mb_strtolower($post->title)) }}.includes(searchQ.toLowerCase())">
                         <a href="/posts/{{ $post->slug }}" class="group block">
                             <div class="relative overflow-hidden bg-gradient-to-br from-brand-100 to-indigo-100 dark:from-gray-700 dark:to-gray-800" style="aspect-ratio:16/9;">
                                 @if($post->thumbnail_url)
