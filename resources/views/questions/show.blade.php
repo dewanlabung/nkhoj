@@ -96,7 +96,14 @@
                 {{-- Content --}}
                 <div class="flex-1 min-w-0">
                     <div class="flex items-start justify-between gap-2 mb-3">
-                        <h1 class="text-xl font-bold text-gray-900 dark:text-white leading-snug">{{ $question->title }}</h1>
+                        <div class="min-w-0">
+                            @if($question->ai_question_topic_id)
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 mb-1 rounded-full text-[10px] font-semibold bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-300" title="A suggested discussion topic, drafted with AI and reviewed by an admin — not a real member's question.">
+                                ✨ AI-suggested topic
+                            </span>
+                            @endif
+                            <h1 class="text-xl font-bold text-gray-900 dark:text-white leading-snug">{{ $question->title }}</h1>
+                        </div>
                         <x-post-menu :post="$question" type="question" :following="$isFollowing" :can-close="$canClose" class="flex-shrink-0" />
                     </div>
 

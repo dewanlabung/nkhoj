@@ -20,10 +20,10 @@ class AiArticleParser
         // Excerpt: from its key up to the body key (it used to run to the end of the answer).
         preg_match("/(?:{$excerptKey}):\s*(.+?)\s*(?:{$bodyKey}:|$)/su", $text, $excerptMatch);
 
-        // Body: everything between BODY/LEKH: and FAQ: (or TAGS: if there's no FAQ block)
-        preg_match("/{$bodyKey}:\s*(.+?)(?:{$faqKey}:|TAGS:|$)/su", $text, $bodyMatch);
+        // Body: everything between BODY/LEKH: and FAQ: (or POLL_QUESTION:/TAGS: if there's no FAQ block)
+        preg_match("/{$bodyKey}:\s*(.+?)(?:{$faqKey}:|POLL_QUESTION:|TAGS:|$)/su", $text, $bodyMatch);
         preg_match('/TAGS:\s*(.+)/u', $text, $tagsMatch);
-        preg_match("/{$faqKey}:\s*(.+?)(?:TAGS:|$)/su", $text, $faqMatch);
+        preg_match("/{$faqKey}:\s*(.+?)(?:POLL_QUESTION:|TAGS:|$)/su", $text, $faqMatch);
 
         return [
             'title'   => self::clean($titleMatch[1] ?? ''),
@@ -31,7 +31,39 @@ class AiArticleParser
             'body'    => self::cleanBody($bodyMatch[1] ?? $text),
             'tags'    => array_values(array_filter(array_map(fn ($t) => trim($t, " \t#[]"), explode(',', $tagsMatch[1] ?? '')))),
             'faq'     => self::parseFaq($faqMatch[1] ?? ''),
+            'poll'    => self::parsePoll($text),
         ];
+    }
+
+    /**
+     * Optional POLL_QUESTION:/POLL_OPTIONS: block, only present when the topic asked for
+     * one. Null unless there's a question and at least 2 usable options — a poll with one
+     * option (or none) would be meaningless to show.
+     */
+    private static function parsePoll(string $text): ?array
+    {
+        if (!preg_match('/POLL_QUESTION:\s*(.+?)(?:\nPOLL_OPTIONS:|$)/su', $text, $qMatch)) {
+            return null;
+        }
+        if (!preg_match('/POLL_OPTIONS:\s*(.+?)(?:\nTAGS:|$)/su', $text, $oMatch)) {
+            return null;
+        }
+
+        $question = self::clean($qMatch[1]);
+        $options = [];
+        foreach (preg_split('/\r?\n/', trim($oMatch[1])) as $line) {
+            $line = self::clean(trim($line, " \t-•"));
+            if ($line !== '') {
+                $options[] = $line;
+            }
+        }
+        $options = array_slice($options, 0, 6);
+
+        if ($question === '' || count($options) < 2) {
+            return null;
+        }
+
+        return ['question' => $question, 'options' => $options];
     }
 
     /**
@@ -78,8 +110,15 @@ class AiArticleParser
     /** Strips Markdown emphasis and any literal HTML tags Gemini's "plain text" sometimes includes. */
     public static function clean(string $text): string
     {
+        // Entities such as &lt;br&gt; or &nbsp; would otherwise show up as literal code.
+        $text = str_replace(['\\n', '\\r'], ' ', $text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = str_replace("\u{00A0}", ' ', $text);
+        $text = preg_replace('#<\s*(br|/p|/div|/li|/h[1-6])\b[^>]*>#i', ' ', $text);
         $text = strip_tags($text);
-        $text = str_replace(['**', '__', '##', '###'], '', $text);
+        $text = preg_replace('/[ \t]{2,}/u', ' ', $text);
+        $text = str_replace(['**', '__', '###', '##'], '', $text);
+        $text = preg_replace('/^\s*#+\s*/u', '', $text);
         return trim($text);
     }
 }

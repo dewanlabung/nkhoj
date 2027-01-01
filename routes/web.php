@@ -716,6 +716,15 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::delete('/ai-content/recipe-drafts/{recipe}',             [AdminAi::class, 'deleteAiRecipeDraft']);
     Route::post('/posts/{post}/ai-complete',            [AdminAi::class, 'completePost']);
     Route::post('/posts/ai-complete-all',               [AdminAi::class, 'completeAllFlagged']);
+    Route::post('/comments/{comment}/suggest-reply',    [AdminAi::class, 'suggestCommentReply']);
+
+    Route::post('/ai-content/question-topics',                      [AdminAi::class, 'storeAiQuestionTopic']);
+    Route::post('/ai-content/question-topics/run-all',              [AdminAi::class, 'runAllAiQuestionTopics']);
+    Route::post('/ai-content/question-topics/{topic}/toggle',       [AdminAi::class, 'toggleAiQuestionTopic']);
+    Route::post('/ai-content/question-topics/{topic}/run',          [AdminAi::class, 'runAiQuestionTopic']);
+    Route::delete('/ai-content/question-topics/{topic}',            [AdminAi::class, 'deleteAiQuestionTopic']);
+    Route::post('/ai-content/question-drafts/{question}/publish',   [AdminAi::class, 'publishAiQuestionDraft']);
+    Route::delete('/ai-content/question-drafts/{question}',         [AdminAi::class, 'deleteAiQuestionDraft']);
 
     // Social Pages (admin module)
     Route::get('/social-pages',                          [AdminSocialPage::class, 'adminSocialPages']);
