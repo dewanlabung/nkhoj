@@ -52,14 +52,14 @@ class VisaPathTest extends TestCase
     {
         $finder = app(PathFinder::class);
         $rules = VisaRule::all();
-        $this->assertSame(['E-7-4>F-2>F-5'], $this->codes($finder->find($rules, 'E-9', 'F-5', [])));
+        $this->assertSame(['E-7-4>F-5'], $this->codes($finder->find($rules, 'E-9', 'F-5', [])));
 
         $married = $finder->find($rules, 'E-9', 'F-5', ['married' => 1]);
-        $this->assertSame(['F-6>F-5', 'E-7-4>F-2>F-5'], $this->codes($married));
+        $this->assertSame(['F-6>F-5', 'E-7-4>F-5'], $this->codes($married));
 
         $route = $finder->find($rules, 'E-9', 'F-5', ['kiip' => 2, 'years_korea' => 5])['routes'][0];
         $this->assertSame(['met', 'unknown', 'unknown'], array_column($route['steps'][0]['conditions'], 'state'));
-        $this->assertSame(['short', 3], [$route['steps'][2]['conditions'][0]['state'], $route['steps'][2]['conditions'][0]['gap']]);
+        $this->assertSame(['short', 3], [$route['steps'][1]['conditions'][2]['state'], $route['steps'][1]['conditions'][2]['gap']]);
 
         VisaRule::create(['from_code' => 'E-9', 'to_code' => 'F-2', 'status' => 'forbidden']);
         $blocked = $finder->find(VisaRule::all(), 'E-9', 'F-2', []);
@@ -75,6 +75,22 @@ class VisaPathTest extends TestCase
         $this->getJson('/api/v1/visa/rules')->assertOk()->assertJsonCount(1, 'data');
         $this->get('/visa/path?from=E-9&to=E-7-4')->assertOk()->assertSee('रोजगारदाताको सिफारिस');
         $this->actingAs($this->user('admin'))->get('/visa/path?from=D-2&to=D-10')->assertOk()->assertSee('Admin preview')->assertSee('डिग्री पूरा');
+    }
+
+    public function test_every_visa_page_has_content_that_is_still_marked_unchecked(): void
+    {
+        foreach (VisaType::all() as $type) {
+            $this->assertNotEmpty($type->lines('requirements'), $type->code);
+            $this->assertNotEmpty($type->lines('documents'), $type->code);
+            $this->assertNull($type->checked_on, $type->code);
+        }
+        $this->get('/visa/F-5')->assertOk()->assertSee('५ वर्ष')->assertSee('जाँच भएको छैन');
+        $this->assertSame(0, VisaRule::visible()->count(), 'no rule reaches members before a person checks it');
+
+        // Running it again never overwrites an admin's text.
+        VisaType::where('code', 'E-9')->update(['requirements' => 'admin text']);
+        (require database_path('migrations/2027_01_24_000000_fill_visa_content.php'))->up();
+        $this->assertSame('admin text', VisaType::firstWhere('code', 'E-9')->requirements);
     }
 
     public function test_admin_edits_rules(): void
@@ -106,11 +122,12 @@ class VisaPathTest extends TestCase
         $form = ['visa_code' => 'E-9', 'source_label' => 'Manual', 'source_url' => 'https://www.hikorea.go.kr/x', 'text' => '필요 서류: 여권 및 사진. 점수표 참고.'];
         $this->actingAs($this->user())->post('/admin/visa/updates', $form)->assertForbidden();
         $this->actingAs($admin)->get('/admin/visa/updates')->assertOk();
+        $before = VisaType::firstWhere('code', 'E-9')->documents;
         $this->actingAs($admin)->post('/admin/visa/updates', $form)->assertSessionHasNoErrors();
         $proposal = VisaProposal::latest('id')->first();
         $this->assertSame(['field', 'rule', 'test'], array_column($proposal->items, 'kind'), 'unknown codes, fields and unquoted items are dropped');
         $this->assertSame([true, false, true], array_column($proposal->items, 'found'));
-        $this->assertNull(VisaType::firstWhere('code', 'E-9')->documents, 'nothing changes before approval');
+        $this->assertSame($before, VisaType::firstWhere('code', 'E-9')->documents, 'nothing changes before approval');
         $this->actingAs($admin)->get("/admin/visa/updates/{$proposal->id}")->assertOk()->assertSee('not found');
 
         // Tell members on this visa, apply the document list and the test, leave the doubtful rule.
