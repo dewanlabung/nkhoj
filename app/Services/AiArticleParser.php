@@ -116,8 +116,9 @@ class AiArticleParser
         $text = str_replace("\u{00A0}", ' ', $text);
         $text = preg_replace('#<\s*(br|/p|/div|/li|/h[1-6])\b[^>]*>#i', ' ', $text);
         $text = strip_tags($text);
-        $text = preg_replace('/[ \t]{2,}/u', ' ', $text);
         $text = str_replace(['**', '__', '###', '##'], '', $text);
+        // After the markers, so removing one cannot leave a double space behind.
+        $text = preg_replace('/[ \t]{2,}/u', ' ', $text);
         $text = preg_replace('/^\s*#+\s*/u', '', $text);
         return trim($text);
     }

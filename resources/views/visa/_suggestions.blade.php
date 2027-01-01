@@ -2,7 +2,7 @@
 <section>
     <h2 class="font-bold text-gray-900 dark:text-white mb-2">तपाईंका लागि सम्भावित बाटो</h2>
     @if($preview)<p class="text-xs font-semibold text-amber-600 mb-2">Admin preview: includes unchecked rules that members cannot see.</p>@endif
-    <div class="grid md:grid-cols-3 gap-3">
+    <div class="grid {{ ($stacked ?? false) ? '' : 'md:grid-cols-3' }} gap-3">
         @foreach($suggested as $n => $route)
         <div class="{{ $card }}">
             <p class="text-xs text-gray-500">{{ $n ? 'अर्को बाटो' : 'छोटो बाटो' }} · कम्तीमा करिब {{ $route['months'] }} महिना (अनुमान)</p>
