@@ -284,7 +284,7 @@ class AdminSettingsEnforcementTest extends TestCase
         $tag = \App\Models\Blog\Tag::create(['name_en' => 'limits', 'slug' => 'limits']);
         Post::all()->each(fn ($p) => $p->tags()->attach($tag->id));
         $this->settings(['posts_per_page' => 4]);
-        $this->assertSame(4, $this->actingAs($this->user())->get('/tag/limits')->assertOk()->viewData('posts')->perPage());
+        $this->assertSame(4, $this->withoutMiddleware(\App\Http\Middleware\GuestPageCache::class)->get('/tag/limits')->assertOk()->viewData('posts')->perPage());
     }
 
     public function test_image_size_limit_and_feed_limit(): void
