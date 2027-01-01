@@ -229,4 +229,93 @@ class AdminSettingsEnforcementTest extends TestCase
         $this->actingAs($this->user())->post('/posts', ['title' => 'g', 'status' => 'published', 'post_format' => 'gallery', 'category_id' => $category])
             ->assertSessionHasErrors('post_format');
     }
+
+    public function test_uploaded_logos_show_in_the_header(): void
+    {
+        $this->settings(['logo_light_url' => '/brand/light.png', 'logo_dark_url' => '/brand/dark.png',
+            'logo_compact_light_url' => '/brand/small-light.png', 'logo_compact_dark_url' => '/brand/small-dark.png']);
+
+        $page = $this->get('/login')->assertOk();
+        foreach (['light', 'dark', 'small-light', 'small-dark'] as $logo) {
+            $page->assertSee("/brand/{$logo}.png", false);
+        }
+    }
+
+    public function test_linkedin_shows_in_the_follow_widget(): void
+    {
+        $this->settings([]);
+        $widget = new \App\Models\Core\Widget(['type' => 'follow_us', 'title' => 'Follow', 'config' => []]);
+        $html = view('partials._widget', ['widget' => $widget, 'data' => ['settings' => ['social_linkedin' => 'https://linkedin.example/nkhoj']]])->render();
+
+        $this->assertStringContainsString('https://linkedin.example/nkhoj', $html);
+    }
+
+    public function test_homepage_sections_can_be_switched_off(): void
+    {
+        $this->article(['title' => 'Only story here']);
+        $this->settings(['show_featured_section' => false, 'show_latest_posts' => false,
+            'homepage_sections' => [['key' => 'hero_strip', 'enabled' => true], ['key' => 'posts_feed', 'enabled' => true]]]);
+
+        $this->get('/')->assertOk()->assertViewHas('heroStrip')->assertDontSee('id="home-feed"', false)
+            ->assertDontSee('Magazine top: one large story', false);
+        $main = \Illuminate\Support\Str::between($this->get('/')->getContent(), 'id="home-main"', 'id="home-sidebar"');
+        $this->assertStringNotContainsString('Only story here', $main);
+    }
+
+    public function test_author_and_date_can_be_hidden(): void
+    {
+        $post = $this->article();
+        $this->settings(['show_post_author' => false, 'show_post_date' => false]);
+
+        $this->get("/posts/{$post->slug}")->assertOk()
+            ->assertDontSee('class="text-sm font-semibold text-gray-800 hover:text-brand-600">' . $post->author->name, false)
+            ->assertDontSee('<p class="text-xs text-gray-400">' . $post->published_at->format('d M Y'), false);
+    }
+
+    public function test_post_limits(): void
+    {
+        $post = $this->article();
+        foreach (range(1, 6) as $n) {
+            $this->article();
+        }
+        $this->settings(['related_posts_limit' => 2]);
+        $this->assertCount(2, $this->get("/posts/{$post->slug}")->assertOk()->viewData('related'));
+
+        $tag = \App\Models\Blog\Tag::create(['name_en' => 'limits', 'slug' => 'limits']);
+        Post::all()->each(fn ($p) => $p->tags()->attach($tag->id));
+        $this->settings(['posts_per_page' => 4]);
+        $this->assertSame(4, $this->actingAs($this->user())->get('/tag/limits')->assertOk()->viewData('posts')->perPage());
+    }
+
+    public function test_image_size_limit_and_feed_limit(): void
+    {
+        $this->article();
+        $this->article();
+        $this->settings(['max_image_size' => 1, 'google_news_enabled' => true, 'google_news_feed_limit' => 1]);
+
+        $this->actingAs($this->user())->postJson('/user/media/upload', ['file' => \Illuminate\Http\UploadedFile::fake()->image('big.jpg')->size(2000)])
+            ->assertStatus(422);
+        $this->assertSame(1, substr_count($this->get('/feed.xml')->getContent(), '<item>'));
+    }
+
+    public function test_the_unused_cron_token_card_is_gone(): void
+    {
+        $this->settings([]);
+        $admin = $this->user();
+        $admin->forceFill(['role' => 'admin'])->save();
+
+        $this->actingAs($admin)->get('/admin/security')->assertOk()->assertDontSee('Cron Job Token')->assertSee('/admin/tools/cronjob', false);
+    }
+
+    public function test_contact_mail_falls_back_to_the_general_address(): void
+    {
+        config(['mail.default' => 'array']);
+        $this->settings(['contact_email' => 'hello@nkhoj.example', 'email' => ['contact_forward' => true]]);
+
+        $this->post('/contact', ['name' => 'A', 'email' => 'a@example.com', 'body' => 'Hi'])->assertSessionHasNoErrors();
+        $this->app->terminate();
+
+        $sent = app('mailer')->getSymfonyTransport()->messages();
+        $this->assertSame('hello@nkhoj.example', $sent[0]->getOriginalMessage()->getTo()[0]->getAddress());
+    }
 }
