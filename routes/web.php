@@ -838,7 +838,7 @@ Route::prefix('visa')->group(function () {
     Route::post('/test/{slug}/explain', [$visa, 'explain'])->middleware('auth', 'throttle:6,1,visa-advice');
     Route::get('/path',             [$visa, 'path']);
     Route::post('/me',              [$visa, 'save'])->middleware('auth', 'throttle:30,1,visa');
-    foreach (['dates', 'goal', 'readiness'] as $section) {
+    foreach (['dates', 'goal', 'readiness', 'progress'] as $section) {
         Route::put("/{$section}",    [$visa, 'saveSection'])->defaults('section', $section)->middleware('auth', 'throttle:30,1,visa');
     }
     Route::delete('/me',            [$visa, 'destroy'])->middleware('auth', 'throttle:30,1,visa');
