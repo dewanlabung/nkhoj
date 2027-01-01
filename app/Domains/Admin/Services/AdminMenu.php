@@ -39,7 +39,7 @@ class AdminMenu
             ],
             'Modules' => [
                 ['Posts', 'file', [['All posts', '/admin/posts'], ['Pending', '/admin/posts?status=draft'], ['Scheduled', '/admin/posts?status=scheduled'], ['Archived', '/admin/posts?status=archived']]],
-                ['Samaj', 'users', '/admin/samaj'],
+                ['Samaj', 'users', [['All Samaj', '/admin/samaj'], ['Advanced settings', '/admin/samaj/settings']]],
                 ['Events', 'calendar', [['All events', '/admin/events'], ['Categories', '/admin/event-categories']]],
                 ['Recipes', 'bowl', [['All recipes', '/admin/recipes'], ['Categories', '/admin/recipe-categories']]],
                 ['Questions', 'help', '/admin/questions'],

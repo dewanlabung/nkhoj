@@ -157,10 +157,10 @@ ownership, is what gates reading and posting.
 | `GET samaj/{slug}` | one Samaj (403 if private and you're not an approved member/admin) |
 | `GET samaj/{slug}/posts` | its posts (published only, plus your own pending ones) |
 | `GET me/samaj` (token) | Samaj you've joined |
-| `POST samaj` (`name`, `privacy`, `category_id?`, `description?`, `require_post_approval?`, `cover?`) | create — you become its first admin/owner |
+| `POST samaj` (`name`, `privacy`, `category_id?`, `description?`, `require_post_approval?`, `cover?`) | create — you become its first admin/owner; modules and the daily post limit start from the site's Advanced Samaj settings default, editable on the website afterward |
 | `POST samaj/{slug}/join` | join (pending if closed/secret) — limited to 20 a minute |
 | `POST samaj/{slug}/leave` | leave (the creator/owner can never leave; other admins can't if they're the only one left) |
-| `POST samaj/{slug}/posts` (`body`) | post into a Samaj you've joined — limited to 15 a minute; held for approval if the Samaj requires it |
+| `POST samaj/{slug}/posts` (`body`) | post into a Samaj you've joined — limited to 15 a minute; held for approval if the Samaj requires it; 429 once you've hit that Samaj's own daily member post limit (admins/mods are exempt; its admin sets the limit, 0 = unlimited) |
 | `POST samaj/{slug}/pin` | toggle pinning the Samaj on your own list |
 | `POST samaj/{slug}/notifications` (`level`: `all`\|`highlights`\|`off`) | set how much this Samaj notifies you |
 

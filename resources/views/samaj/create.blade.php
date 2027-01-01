@@ -83,13 +83,22 @@
                 <input type="checkbox" name="require_post_approval" value="1" {{ old('require_post_approval') ? 'checked' : '' }} class="rounded border-gray-300">
                 <span class="text-sm text-gray-700 dark:text-gray-300">Members' posts need admin approval before they're visible</span>
             </label>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Member post limit (per day)</label>
+                <input type="number" name="member_post_limit_per_day" min="0" max="1000"
+                       value="{{ old('member_post_limit_per_day', $defaults['default_member_post_limit_per_day']) }}"
+                       class="w-32 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                <p class="text-xs text-gray-400 mt-1">How many posts an ordinary member can make a day. Admins and moderators are never limited. 0 = unlimited.</p>
+                @error('member_post_limit_per_day')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
+            </div>
         </div>
 
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
             <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Modules</p>
             <p class="text-xs text-gray-400 mb-3">Turn on the features this Samaj uses. You can change these any time in Settings.</p>
             <div class="space-y-2">
-                @foreach(['module_qna' => ['Q&A', true], 'module_articles' => ['Articles', true], 'module_timeline' => ['Timeline', true], 'module_proposals' => ['Proposals', true], 'module_events' => ['Events', false]] as $field => [$label, $default])
+                @foreach(['module_qna' => ['Q&A', $defaults['default_module_qna']], 'module_articles' => ['Articles', $defaults['default_module_articles']], 'module_timeline' => ['Timeline', $defaults['default_module_timeline']], 'module_proposals' => ['Proposals', $defaults['default_module_proposals']], 'module_events' => ['Events', $defaults['default_module_events']]] as $field => [$label, $default])
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" name="{{ $field }}" value="1" {{ old($field, $default) ? 'checked' : '' }} class="rounded border-gray-300">
                     <span class="text-sm text-gray-700 dark:text-gray-300">{{ $label }}</span>

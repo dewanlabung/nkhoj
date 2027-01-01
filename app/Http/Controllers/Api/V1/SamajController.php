@@ -50,18 +50,26 @@ class SamajController extends ContentController
             'cover'                 => 'nullable|image|max:4096',
         ]);
 
-        $samaj = DB::transaction(function () use ($data, $request) {
+        $defaults = app(\App\Services\Samaj\SamajSettingsService::class)->defaults();
+
+        $samaj = DB::transaction(function () use ($data, $request, $defaults) {
             $samaj = Samaj::create([
-                'uuid'                  => Str::uuid(),
-                'name'                  => $data['name'],
-                'slug'                  => $this->slug('samajs', $data['name'], 'samaj'),
-                'description'           => $data['description'] ?? null,
-                'category_id'           => $data['category_id'] ?? null,
-                'created_by_id'         => $request->user()->id,
-                'privacy'               => $data['privacy'],
-                'require_post_approval' => (bool) ($data['require_post_approval'] ?? false),
-                'cover_url'             => $this->image('cover', 'samaj'),
-                'members_count'         => 1,
+                'uuid'                       => Str::uuid(),
+                'name'                       => $data['name'],
+                'slug'                       => $this->slug('samajs', $data['name'], 'samaj'),
+                'description'                => $data['description'] ?? null,
+                'category_id'                => $data['category_id'] ?? null,
+                'created_by_id'              => $request->user()->id,
+                'privacy'                    => $data['privacy'],
+                'require_post_approval'      => (bool) ($data['require_post_approval'] ?? false),
+                'member_post_limit_per_day'  => $defaults['default_member_post_limit_per_day'],
+                'cover_url'                  => $this->image('cover', 'samaj'),
+                'members_count'              => 1,
+                'module_qna'                 => $defaults['default_module_qna'],
+                'module_articles'            => $defaults['default_module_articles'],
+                'module_timeline'            => $defaults['default_module_timeline'],
+                'module_proposals'           => $defaults['default_module_proposals'],
+                'module_events'              => $defaults['default_module_events'],
             ]);
 
             SamajAdmin::create(['samaj_id' => $samaj->id, 'user_id' => $request->user()->id, 'role' => 'admin']);
@@ -154,6 +162,7 @@ class SamajController extends ContentController
     {
         $samaj = Samaj::where('slug', $slug)->firstOrFail();
         abort_unless($samaj->canPost($request->user()), 403, 'Join this Samaj to post.');
+        abort_if($samaj->memberHitDailyPostLimit($request->user()), 429, "You've reached this Samaj's limit of {$samaj->member_post_limit_per_day} posts a day. Try again tomorrow.");
 
         $data = $request->validate(['body' => 'required|string|max:5000']);
         $status = $samaj->require_post_approval && !$samaj->isAdminOrMod($request->user()) ? 'pending' : 'published';
