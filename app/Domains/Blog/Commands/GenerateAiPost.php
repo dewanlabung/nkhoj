@@ -3,6 +3,7 @@
 namespace App\Domains\Blog\Commands;
 
 use App\Domains\Blog\Concerns\SavesPostContent;
+use App\Domains\Blog\Models\Poll;
 use App\Models\QnA\AiPostTopic;
 use App\Models\Blog\Category;
 use App\Models\Blog\Post;
@@ -242,9 +243,15 @@ class GenerateAiPost extends Command
             $rules .= "\n\nThese titles were already written; choose a different sub-topic or angle:\n- " . $recent->implode("\n- ");
         }
 
+        $pollBlock = $topic->attach_poll
+            ? ($isNepali
+                ? "\nPOLL_QUESTION: [यो लेखसँग सम्बन्धित छोटो, एक-वाक्यको सर्वेक्षण प्रश्न]\nPOLL_OPTIONS:\n- [विकल्प १]\n- [विकल्प २]\n- [विकल्प ३ (ऐच्छिक)]"
+                : "\nPOLL_QUESTION: [a short, one-sentence poll question related to this article]\nPOLL_OPTIONS:\n- [option 1]\n- [option 2]\n- [option 3 (optional)]")
+            : '';
+
         $prompt = $isNepali
-            ? "तपाईं एक नेपाली पत्रकार हुनुहुन्छ। निम्न विषयमा नेपाली भाषामा (देवनागरी लिपिमा) एउटा जानकारीमूलक लेख लेख्नुहोस्:\n\nविषय: {$topic->keyword}\n\nसन्दर्भ जानकारी:\n{$context}\n\nकृपया यो ढाँचामा जवाफ दिनुहोस्:\nSHIRSHAK: [लेखको शीर्षक]\nSARAMSH: [2-3 वाक्यको सारांश]\nLEKH:\n[पूरा लेख, कम्तीमा 400 शब्द, अनुच्छेदमा विभाजित]\nPRASHNA_UTTAR:\nQ: [पाठकले सोध्ने प्रश्न १]\nA: [जवाफ]\nQ: [प्रश्न २]\nA: [जवाफ]\nTAGS: [3-5 ट्याग, अल्पविरामले छुट्याइएका]\n\n{$rules}"
-            : "You are a professional journalist. Write an informative article in English about the following topic:\n\nTopic: {$topic->keyword}\n\nContext from recent news:\n{$context}\n\nRespond in this exact format:\nTITLE: [Article title]\nEXCERPT: [2-3 sentence summary]\nBODY:\n[Full article, minimum 400 words, divided into paragraphs]\nFAQ:\nQ: [A question readers would ask]\nA: [Answer]\nQ: [Second question]\nA: [Answer]\nTAGS: [3-5 tags, comma separated]\n\n{$rules}";
+            ? "तपाईं एक नेपाली पत्रकार हुनुहुन्छ। निम्न विषयमा नेपाली भाषामा (देवनागरी लिपिमा) एउटा जानकारीमूलक लेख लेख्नुहोस्:\n\nविषय: {$topic->keyword}\n\nसन्दर्भ जानकारी:\n{$context}\n\nकृपया यो ढाँचामा जवाफ दिनुहोस्:\nSHIRSHAK: [लेखको शीर्षक]\nSARAMSH: [2-3 वाक्यको सारांश]\nLEKH:\n[पूरा लेख, कम्तीमा 400 शब्द, अनुच्छेदमा विभाजित]\nPRASHNA_UTTAR:\nQ: [पाठकले सोध्ने प्रश्न १]\nA: [जवाफ]\nQ: [प्रश्न २]\nA: [जवाफ]{$pollBlock}\nTAGS: [3-5 ट्याग, अल्पविरामले छुट्याइएका]\n\n{$rules}"
+            : "You are a professional journalist. Write an informative article in English about the following topic:\n\nTopic: {$topic->keyword}\n\nContext from recent news:\n{$context}\n\nRespond in this exact format:\nTITLE: [Article title]\nEXCERPT: [2-3 sentence summary]\nBODY:\n[Full article, minimum 400 words, divided into paragraphs]\nFAQ:\nQ: [A question readers would ask]\nA: [Answer]\nQ: [Second question]\nA: [Answer]{$pollBlock}\nTAGS: [3-5 tags, comma separated]\n\n{$rules}";
 
         $generated = $this->callGemini($prompt);
         if (!$generated) {
@@ -295,7 +302,34 @@ class GenerateAiPost extends Command
             $post->update(['category_id' => $this->sectionForTopic($topic)]);
         }
 
+        if ($topic->attach_poll && $parsed['poll']) {
+            $this->attachPoll($post, $parsed['poll'], $authorId);
+        }
+
         $this->info("  Created {$langLabel} draft: {$parsed['title']}");
+    }
+
+    /**
+     * Creates the Poll + options and appends the [poll:id] shortcode block to the draft's
+     * body — the same shortcode an admin would type by hand (Admin > Polls). Reviewed and
+     * published together with the post, since the shortcode only renders once the post does.
+     */
+    private function attachPoll(Post $post, array $pollData, int $authorId): void
+    {
+        $poll = Poll::create([
+            'post_id'     => $post->id,
+            'category_id' => $post->category_id,
+            'author_id'   => $authorId,
+            'question'    => $pollData['question'],
+        ]);
+
+        foreach ($pollData['options'] as $option) {
+            $poll->options()->create(['text' => $option, 'votes_count' => 0]);
+        }
+
+        $body = $post->body;
+        $body[] = ['type' => 'paragraph', 'content' => "[poll:{$poll->id}]"];
+        $post->update(['body' => $body]);
     }
 
     private function callGemini(string $prompt): ?string

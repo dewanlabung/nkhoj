@@ -63,6 +63,14 @@ Schedule::command('ai:generate-posts')->dailyAt('17:00')->name('ai-generate-post
 // default (ai_recipe_enabled) until an admin turns it on in Admin -> AI Content.
 Schedule::command('ai:generate-recipes')->dailyAt('07:00');
 
+// AI question drafts — once a day is enough since topics default to weekly; off by
+// default (ai_question_enabled) until an admin turns it on in Admin -> AI Content.
+Schedule::command('ai:generate-questions')->dailyAt('07:30');
+
+// AI SEO/FAQ/sources completion for flagged posts — after the morning post/recipe runs so
+// it also covers anything they just created; off by default (ai_complete_posts_enabled).
+Schedule::command('ai:complete-posts')->dailyAt('08:00');
+
 // Auto-publish posts whose scheduled_at has passed
 Schedule::command('posts:publish-scheduled')->everyFiveMinutes();
 
