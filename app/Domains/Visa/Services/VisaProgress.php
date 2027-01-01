@@ -238,6 +238,34 @@ class VisaProgress
     }
 
     /**
+     * The stops on a member's road: planned stages, the next step and the final goal.
+     * A next step that is already planned for later is one stop, not two.
+     *
+     * @return array{nodes: array, planned: bool, clash: ?string}
+     */
+    public function road(?VisaProfile $profile, array $timeline): array
+    {
+        $details = $profile?->details ?? [];
+        $stages = collect($timeline['stages']);
+        $goal = $timeline['goal'];
+        $nextCode = $details['next_code'] ?? null;
+        $nextDate = $details['next_date'] ?? null;
+        $at = $nextCode ? $stages->search(fn ($s) => $s['code'] === $nextCode && $s['done'] <= 0) : false;
+
+        $nodes = collect(empty($details['entry_date']) ? [] : [['code' => '✈', 'when' => substr($details['entry_date'], 0, 7), 'state' => 'done', 'note' => 'कोरिया प्रवेश']])
+            ->concat($stages->map(fn ($s, $i) => ['code' => $s['code'], 'when' => $s['start'], 'state' => $i === $at ? 'next' : ($s['done'] >= 1 ? 'done' : ($s['done'] > 0 ? 'now' : 'plan')), 'note' => $i === $at ? 'अर्को कदम' : $s['end'] . ' सम्म']));
+        if ($nextCode && $at === false) {
+            $nodes->push(['code' => $nextCode, 'when' => $nextDate ?? '—', 'state' => 'next', 'note' => 'अर्को कदम']);
+        }
+        if ($goal) {
+            $nodes->push(['code' => $goal['code'], 'when' => $goal['date'], 'state' => 'goal', 'note' => $goal['months'] . ' महिना बाँकी']);
+        }
+        $start = $at === false ? null : $stages[$at]['start'];
+
+        return ['nodes' => $nodes->all(), 'planned' => $at !== false, 'clash' => $start && $nextDate && substr($nextDate, 0, 7) !== $start ? $start : null];
+    }
+
+    /**
      * How far along each thing the member is tracking, and what to do next.
      *
      * @return array<int, array{label: string, percent: int, hint: ?string}>
