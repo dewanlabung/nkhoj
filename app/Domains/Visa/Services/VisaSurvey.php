@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 class VisaSurvey
 {
     /** Answers that also belong to the member's profile, with the range each may take. */
-    private const NUMBERS = ['age' => [15, 100], 'kiip' => [0, 5], 'topik' => [0, 6], 'degree' => [0, 4], 'income' => [0, 1000000], 'volunteer' => [0, 100000],
+    public const NUMBERS = ['age' => [15, 100], 'kiip' => [0, 5], 'topik' => [0, 6], 'degree' => [0, 4], 'income' => [0, 1000000], 'volunteer' => [0, 100000],
         'assets' => [0, 100000000], 'investment' => [0, 100000000], 'home_deposit' => [0, 100000000]];
     /** Things nobody can improve, so they are never suggested. */
     private const FIXED = ['age', 'entry_date', 'visa_code', 'goal_code'];
@@ -45,6 +45,10 @@ class VisaSurvey
             }
             $type = $q['type'] ?? 'choice';
             $value = null;
+            if (is_string($raw) && in_array($type, ['number', 'date'], true)) {
+                // Nepali digits, commas and spaces are fine to type.
+                $raw = preg_replace('/[,\s]/u', '', strtr($raw, array_combine(['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'], range(0, 9))));
+            }
             if ($type === 'multi') {
                 $allowed = array_column($q['options'], 'value');
                 $value = array_values(array_intersect($allowed ?: array_column($q['options'], 'label'), array_filter((array) $raw, 'is_string')));
@@ -53,7 +57,7 @@ class VisaSurvey
             } elseif ($type === 'choice') {
                 $value = in_array((string) $raw, array_map(fn ($o) => self::value($o), $q['options']), true) ? (string) $raw : null;
             } elseif ($type === 'number') {
-                $value = preg_match('/^\d{1,7}$/', (string) $raw) ? (int) $raw : null;
+                $value = preg_match('/^\d{1,9}$/', (string) $raw) ? (int) $raw : null;
             } elseif ($type === 'visa') {
                 $codes ??= VisaType::pluck('code')->all();
                 $value = in_array($raw, $codes, true) ? $raw : null;
@@ -67,7 +71,9 @@ class VisaSurvey
                 $value = null;
             }
             if ($value === null) {
-                $errors["answers.$i"] = "“{$q['text']}” को उत्तर मिलेन।";
+                $hint = $type === 'number' ? ($range ? "{$range[0]} देखि " . number_format($range[1]) . ' सम्मको पूरा संख्या लेख्नुहोस्।' : 'पूरा संख्या मात्र लेख्नुहोस्।')
+                    : ($type === 'date' ? 'मिति YYYY-MM-DD जस्तै लेख्नुहोस्।' : '');
+                $errors["answers.$i"] = trim("“{$q['text']}” को उत्तर मिलेन। $hint");
             } elseif ($value !== '' && $value !== []) {
                 $out[self::id($q)] = $value;
             }

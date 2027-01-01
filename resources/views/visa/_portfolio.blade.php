@@ -3,7 +3,7 @@
 <section class="{{ $card }}">
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0"><h2 class="font-bold text-gray-900 dark:text-white">मेरो पोर्टफोलियो</h2><p class="text-xs text-gray-500">यो तपाईंले मात्र देख्नुहुन्छ।</p></div>
-        <a href="/visa/test/profile" class="px-3 py-1.5 rounded-lg border border-brand-500 text-brand-600 text-sm font-semibold">✎ सर्वे सच्याउने</a>
+        <a href="/visa/test/profile" onclick="if (document.getElementById('dlg-survey')) { visaOpen('survey'); return false; }" class="px-3 py-1.5 rounded-lg border border-brand-500 text-brand-600 text-sm font-semibold">✎ सर्वे सच्याउने</a>
     </div>
     @if($portfolio['points'])
     <div class="grid sm:grid-cols-2 gap-2 mt-3">

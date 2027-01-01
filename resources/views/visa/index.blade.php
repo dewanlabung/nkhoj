@@ -9,7 +9,7 @@
         <div><h1 class="text-2xl font-bold text-gray-900 dark:text-white">भिसा सेन्टर</h1>
             <p class="text-sm text-gray-500">आफ्नो भिसा र करारको दिन गन्नुहोस्, लक्ष्यको तयारी हेर्नुहोस्।</p></div>
         <div class="flex flex-wrap gap-2">
-            <a href="/visa/test/profile" class="px-4 py-2 rounded-lg border border-brand-500 text-brand-600 text-sm font-semibold">{{ $surveyed ? '✎ सर्वे सच्याउने' : 'सर्वे भर्नुहोस्' }}</a>
+            <a href="/visa/test/profile" onclick="if (document.getElementById('dlg-survey')) { visaOpen('survey'); return false; }" class="px-4 py-2 rounded-lg border border-brand-500 text-brand-600 text-sm font-semibold">{{ $surveyed ? '✎ सर्वे सच्याउने' : 'सर्वे भर्नुहोस्' }}</a>
             <a href="/visa/path" class="px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-semibold">भिसा बाटो खोज्नुहोस्</a>
             <a href="#types" class="px-2 py-2 text-sm font-semibold text-brand-600">सबै भिसा हेर्नुहोस् →</a>
         </div>
@@ -33,6 +33,7 @@
     @include('visa._portfolio')
     @include('visa._notices')
     @include('visa._dialogs')
+    @include('visa._survey_dialog')
     @endguest
 
     <div class="{{ $card }} flex flex-wrap items-center justify-between gap-2">

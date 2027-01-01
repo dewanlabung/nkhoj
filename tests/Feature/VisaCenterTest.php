@@ -349,4 +349,23 @@ class VisaCenterTest extends TestCase
         // Nobody else sees it.
         $this->actingAs($this->user())->get('/visa')->assertDontSee('भाँडा पकाउने');
     }
+
+    public function test_a_wrong_answer_says_why_and_keeps_what_was_typed(): void
+    {
+        $quiz = VisaQuiz::where('slug', 'profile')->firstOrFail();
+        $at = array_flip(array_column($quiz->questions, 'key'));
+        $member = $this->user();
+        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('id="dlg-survey"', false);
+
+        $this->actingAs($member)->postJson('/visa/test/profile', ['consent' => 1, 'answers' => [$at['home_deposit'] => 'धेरै']])
+            ->assertStatus(422)->assertJsonFragment(["answers.{$at['home_deposit']}" => ["“{$quiz->questions[$at['home_deposit']]['text']}” को उत्तर मिलेन। 0 देखि 100,000,000 सम्मको पूरा संख्या लेख्नुहोस्।"]]);
+        // Commas, Nepali digits and large amounts are accepted.
+        $this->actingAs($member)->postJson('/visa/test/profile', ['consent' => 1, 'answers' => [$at['home_deposit'] => '१,०००', $at['assets'] => '50,000,000']])
+            ->assertOk()->assertJsonPath('redirect', '/visa/test/profile/result');
+        $d = VisaProfile::firstWhere('user_id', $member->id)->details;
+        $this->assertSame([1000, 50000000], [$d['home_deposit'], $d['assets']]);
+
+        // Without script, the page comes back filled in.
+        $this->actingAs($member)->from('/visa/test/profile')->post('/visa/test/profile', ['consent' => 1, 'answers' => [$at['assets'] => 'abc', $at['age'] => '29']])->assertRedirect('/visa/test/profile')->assertSessionHasInput('answers');
+    }
 }

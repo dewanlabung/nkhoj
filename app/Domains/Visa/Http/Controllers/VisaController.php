@@ -55,7 +55,16 @@ class VisaController extends Controller
             'quizzes'   => VisaQuiz::where('is_active', true)->orderBy('title')->get(),
             'portfolio' => app(VisaSurvey::class)->portfolio($profile),
             'surveyed'  => isset($profile?->details['survey']['profile']),
+            'form'      => $this->surveyForm($profile),
         ];
+    }
+
+    /** The profile survey, ready to open in a dialog. */
+    private function surveyForm(?VisaProfile $profile): ?array
+    {
+        $quiz = auth()->check() ? VisaQuiz::where('slug', 'profile')->where('is_active', true)->first() : null;
+
+        return $quiz ? ['quiz' => $quiz, 'prefill' => $this->prefill(app(VisaSurvey::class)->known($profile, $quiz), $quiz)] : null;
     }
 
     public function path(Request $request, PathFinder $finder)
@@ -87,7 +96,14 @@ class VisaController extends Controller
     {
         $quiz = self::findQuiz($slug);
         $profile = auth()->check() ? VisaProfile::firstWhere('user_id', auth()->id()) : null;
-        $known = $survey->known($profile, $quiz);
+        $prefill = $this->prefill($survey->known($profile, $quiz), $quiz);
+
+        return view('visa.quiz', compact('quiz', 'prefill'));
+    }
+
+    /** @return array<int, mixed> what to put in the form, by question position */
+    private function prefill(array $known, VisaQuiz $quiz): array
+    {
         $prefill = [];
         foreach ($quiz->questions as $i => $q) {
             $value = $known[VisaSurvey::id($q)] ?? null;
@@ -98,7 +114,7 @@ class VisaController extends Controller
             }
         }
 
-        return view('visa.quiz', compact('quiz', 'prefill'));
+        return $prefill;
     }
 
     public function answer(Request $request, string $slug, VisaSurvey $survey)
@@ -106,6 +122,13 @@ class VisaController extends Controller
         $quiz = self::findQuiz($slug);
         $request->validate(['answers' => 'required|array|max:200', 'consent' => 'accepted'], ['consent.accepted' => 'सुरक्षित गर्न सहमति चाहिन्छ।', 'answers.required' => 'कम्तीमा एउटा प्रश्नको उत्तर दिनुहोस्।']);
         $survey->save($request->user()->id, $quiz, $survey->clean($quiz, $request->input('answers')));
+
+        // The form saves without leaving the page, so a mistake never clears what was typed.
+        if ($request->expectsJson()) {
+            $request->session()->flash('success', 'तपाईंको उत्तर सुरक्षित भयो।');
+
+            return response()->json(['redirect' => "/visa/test/{$slug}/result"]);
+        }
 
         return redirect("/visa/test/{$slug}/result")->with('success', 'तपाईंको उत्तर सुरक्षित भयो।');
     }
