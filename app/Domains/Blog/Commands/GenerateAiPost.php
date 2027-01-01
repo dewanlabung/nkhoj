@@ -5,6 +5,7 @@ namespace App\Domains\Blog\Commands;
 use App\Domains\Blog\Concerns\SavesPostContent;
 use App\Domains\Blog\Models\Poll;
 use App\Models\QnA\AiPostTopic;
+use App\Models\Blog\Category;
 use App\Models\Blog\Post;
 use App\Models\UserEngagement\User;
 use App\Services\AiArticleParser;
@@ -107,22 +108,121 @@ class GenerateAiPost extends Command
 
     /**
      * Writer rules every AI-generated article must follow, regardless of language.
-     * Kept in one place so future prompt edits (daily cron runs included) stay in sync
-     * across both the English and Nepali prompts.
+     * This is the site's standing article prompt (see docs/AI_ARTICLE_STYLE.md): edit it
+     * here so the daily runs and every topic pick up the change together.
      */
     private function writerRules(bool $isNepali): string
     {
-        $noHtml = $isNepali
-            ? 'कच्चा HTML ट्याग (जस्तै <br>, <div>) वा Markdown चिन्ह (**, ##) कहिल्यै नलेख्नुहोस्; सादा अनुच्छेदमा मात्र लेख्नुहोस्।'
-            : 'Never write raw HTML tags (like <br>, <div>) or Markdown symbols (**, ##) — plain paragraphs only.';
-        $korean = $isNepali
-            ? 'कोरियाली आधिकारिक शब्द वा फारम नाम (जस्तै E-9, EPS, Gov24) ल्याटिन वर्णमा नै राख्नुहोस् र पहिलो पटक प्रयोग गर्दा छोटो नेपाली व्याख्या थप्नुहोस्।'
-            : 'Keep official Korean terms and form names (e.g. E-9, EPS, Gov24) in Latin script, with a short plain-English explanation on first use.';
-        $accuracy = $isNepali
-            ? 'संख्या, मिति, शुल्क वा कानुनी कुरा नबनाउनुहोस्। सन्दर्भमा नभएको तथ्यको लागि पाठकलाई आधिकारिक स्रोत जाँच्न भन्नुहोस्।'
-            : 'Do not invent numbers, dates, fees or laws. Use only facts from the context; where a fact is not in it, tell readers to check the official source.';
+        if ($isNepali) {
+            return implode("\n", [
+                'भाषा: पूरै लेख सरल, व्यावसायिक नेपाली (देवनागरी) मा लेख्नुहोस्। अंग्रेजी वाक्य नलेख्नुहोस्; आवश्यक अंग्रेजी शब्द मात्र कोष्ठकमा राख्नुहोस्।',
+                'कोरियाली शब्द: E-9, EPS, Gov24 जस्ता आधिकारिक कोड ल्याटिन अक्षरमै राख्नुहोस्। कोरियाली कार्यालय, फारम वा ठाउँको नाम हङ्गुलमा लेखेर कोष्ठकमा नेपाली अर्थ दिनुहोस्, जस्तै 외국인등록증 (विदेशी दर्ता कार्ड)।',
+                'LEKH को ढाँचा: (१) २–३ वाक्यको परिचय अनुच्छेद; (२) ३ देखि ५ खण्ड, प्रत्येक खण्ड छुट्टै लाइनमा "खण्ड: [उपशीर्षक]" बाट सुरु, त्यसपछि त्यस खण्डका अनुच्छेद वा क्रमबद्ध चरण; (३) "निष्कर्ष:" लाइन र त्यसपछि छोटो निष्कर्ष; (४) अन्तिम लाइन "थप जानकारी:" र त्यसपछि पाठकले जाँच्नुपर्ने आधिकारिक वेबसाइट वा हेल्पलाइन।',
+                'PRASHNA_UTTAR मा पाठकले साँच्चै सोध्ने ३–५ प्रश्न र छोटो स्पष्ट जवाफ दिनुहोस्।',
+                'TAGS: ३–५ छोटा ट्याग, साइटमा पहिले नै भएका ट्यागजस्तै सरल शब्द, र एउटा नेपालीइनकोरिया।',
+                'कच्चा HTML ट्याग (जस्तै <br>, <div>, <p>), HTML कोड (&nbsp;), वा Markdown चिन्ह (**, ##, -) कहिल्यै नलेख्नुहोस्; सादा पाठ मात्र।',
+                'संख्या, मिति, शुल्क वा कानुनी कुरा नबनाउनुहोस्। सन्दर्भमा नभएको तथ्यको लागि पाठकलाई आधिकारिक स्रोत जाँच्न भन्नुहोस्।',
+            ]);
+        }
 
-        return "{$accuracy} {$noHtml} {$korean}";
+        return implode("\n", [
+            'Write in clear, professional English.',
+            'Keep official codes (E-9, EPS, Gov24) in Latin script; write Korean office, form or place names in Hangul with a short English explanation, e.g. 외국인등록증 (residence card).',
+            'BODY structure: (1) a 2-3 sentence introduction; (2) 3 to 5 sections, each starting on its own line with "Section: [heading]", followed by its paragraphs or numbered steps; (3) a line "Conclusion:" and a short conclusion; (4) a last line "More information:" naming the official websites or helplines readers should check.',
+            'FAQ: 3-5 real reader questions with short, clear answers.',
+            'TAGS: 3-5 short, simple tags.',
+            'Never write raw HTML tags (like <br>, <div>, <p>), HTML entities (&nbsp;) or Markdown symbols (**, ##, -); plain text only.',
+            'Do not invent numbers, dates, fees or laws. Use only facts from the context; where a fact is not in it, tell readers to check the official source.',
+        ]);
+    }
+
+    /**
+     * Turns the writer rules' section markers into heading blocks, so an article reads
+     * as introduction, sections, conclusion and a closing "more information" part.
+     */
+    private function structureBlocks(array $blocks): array
+    {
+        $markers = [
+            '/^(?:खण्ड|Section)\s*[:：]\s*(.+)$/u'   => null,
+            '/^(निष्कर्ष|Conclusion)\s*[:：]\s*(.*)$/u'   => 'निष्कर्ष',
+            '/^(थप जानकारी|More information)\s*[:：]\s*(.*)$/u' => 'थप जानकारी',
+        ];
+
+        $out = [];
+        foreach ($blocks as $block) {
+            $text = is_string($block['content'] ?? null) ? trim($block['content']) : null;
+            if (($block['type'] ?? '') !== 'paragraph' || $text === null) {
+                $out[] = $block;
+                continue;
+            }
+
+            $matched = false;
+            foreach ($markers as $pattern => $fixedHeading) {
+                if (!preg_match($pattern, $text, $m)) {
+                    continue;
+                }
+                $matched = true;
+                if ($fixedHeading === null) {
+                    $out[] = ['type' => 'heading', 'content' => trim($m[1])];
+                } else {
+                    $out[] = ['type' => 'heading', 'content' => $m[1]];
+                    if (trim($m[2]) !== '') {
+                        $out[] = ['type' => 'paragraph', 'content' => trim($m[2])];
+                    }
+                }
+                break;
+            }
+
+            if (!$matched) {
+                $out[] = $block;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Official sites named in the article, added to its sources box (never invented links). */
+    private function officialSources(string $text): array
+    {
+        $sites = [
+            'hikorea'    => ['HiKorea (Korea Immigration Service)', 'https://www.hikorea.go.kr'],
+            'gov24'      => ['Gov24 (정부24)', 'https://www.gov.kr'],
+            'eps.go.kr'  => ['EPS (Employment Permit System)', 'https://www.eps.go.kr'],
+            'moel'       => ['Ministry of Employment and Labor', 'https://www.moel.go.kr'],
+            'immigration.go.kr' => ['Korea Immigration Service', 'https://www.immigration.go.kr'],
+            'easylaw'    => ['Easy Law (찾기쉬운 생활법령정보)', 'https://www.easylaw.go.kr'],
+            'korea-pass' => ['K-Pass', 'https://korea-pass.kr'],
+        ];
+
+        $haystack = mb_strtolower($text);
+        $found = [];
+        foreach ($sites as $needle => [$label, $url]) {
+            if (str_contains($haystack, $needle)) {
+                $found[] = ['label' => $label, 'url' => $url];
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * A topic with no section of its own, whose post the Topics rules did not file either,
+     * gets a section named after the topic: the existing one if there is one, else a new one.
+     */
+    private function sectionForTopic(AiPostTopic $topic): ?int
+    {
+        $slug = Str::slug($topic->keyword) ?: 'ai-topic-' . $topic->id;
+        $category = Category::where('slug', $slug)->orWhere('name_en', $topic->keyword)->first()
+            ?? Category::create([
+                'slug'       => $slug,
+                'name_en'    => Str::limit($topic->keyword, 80, ''),
+                'name_ne'    => Str::limit($topic->keyword, 80, ''),
+                'sort_order' => (int) Category::max('sort_order') + 1,
+                'is_active'  => true,
+                'who_can_post' => 'everyone',
+            ]);
+
+        $topic->update(['category_id' => $category->id]);
+        return $category->id;
     }
 
     private function generatePost(AiPostTopic $topic, string $context, array $sources, string $lang, int $authorId): void
@@ -176,12 +276,15 @@ class GenerateAiPost extends Command
             'slug'          => $slug,
             'title'         => $parsed['title'],
             'excerpt'       => $parsed['excerpt'],
-            'body'          => $this->textToBlocks($parsed['body'], true),
+            'body'          => $this->structureBlocks($this->textToBlocks($parsed['body'], true)),
             'status'        => 'draft',
             'post_format'   => 'article',
             'seo_title'     => Str::limit($parsed['title'], 157),
             'seo_desc'      => Str::limit($parsed['excerpt'] ?: $parsed['title'], 317),
-            'sources'       => $sources ?: [['label' => 'AI generated', 'url' => $topic->rss_source ?: '']],
+            'sources'       => array_values(array_merge(
+                $sources ?: [['label' => 'AI generated', 'url' => $topic->rss_source ?: '']],
+                $this->officialSources($parsed['body'])
+            )),
             'article_faq'   => $parsed['faq'] ?: null,
             'published_at'  => null,
             'thumbnail_url' => $this->makeImages ? $this->generateImage($parsed['title'], $topic->keyword) : null,
@@ -193,6 +296,10 @@ class GenerateAiPost extends Command
         // topic rules (not just word rules) have something to match against.
         if (!$post->category_id && app(Topics::class)->settings()['file_new_posts']) {
             app(Topics::class)->fileByRules($post);
+        }
+
+        if (!$post->fresh()->category_id) {
+            $post->update(['category_id' => $this->sectionForTopic($topic)]);
         }
 
         if ($topic->attach_poll && $parsed['poll']) {

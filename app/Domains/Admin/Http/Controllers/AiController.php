@@ -76,7 +76,7 @@ class AiController extends BaseAdminController
         AiPostTopic::create([
             'keyword'     => $request->keyword,
             'instructions' => $request->instructions ?: null,
-            'language'    => $request->language ?? 'both',
+            'language'    => $request->language ?? 'ne',
             'category_id' => $request->category_id ?: null,
             'rss_source'  => $request->rss_source ?: null,
             'frequency'   => in_array($request->frequency, ['twice_daily', 'daily', 'weekly', 'manual'], true) ? $request->frequency : 'daily',
