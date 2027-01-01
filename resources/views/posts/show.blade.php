@@ -189,7 +189,7 @@
                             @if(is_string($block['content'] ?? null) && preg_match('/^\s*\[poll:(\d+)\]\s*$/', $block['content'], $_m))
                                 @php $_poll = \App\Domains\Blog\Models\Poll::with('options')->find($_m[1]); @endphp
                                 @if($_poll && $_poll->canBeSeenBy(auth()->user()))<div class="not-prose my-4">@include('partials.poll-card', ['poll' => $_poll])</div>@endif
-                            @elseif(($block['type'] ?? '') === 'paragraph' && is_string($block['content'] ?? null) && preg_match('#</?(br|p|div|span|strong|em|b|i|u|ul|ol|li|h[1-6])\b[^>]*>|&nbsp;#i', $block['content']))
+                            @elseif(($block['type'] ?? '') === 'paragraph' && ($post->author?->isAdmin() || $post->author?->isEditor()) && is_string($block['content'] ?? null) && preg_match('#</?(br|p|div|span|strong|em|b|i|u|ul|ol|li|h[1-6])\b[^>]*>|&nbsp;#i', $block['content']))
                                 {{-- Older drafts saved tags like <br> or <div> inside a paragraph; render them instead of showing the code. --}}
                                 <div>{!! \App\Support\TrustedHtml::sanitize($block['content']) !!}</div>
                             @elseif(($block['type'] ?? '') === 'paragraph')
