@@ -53,6 +53,8 @@ class VisaController extends Controller
             'targets'   => VisaProgress::targets(),
             'types'     => VisaType::where('is_active', true)->orderBy('sort')->get(),
             'quizzes'   => VisaQuiz::where('is_active', true)->orderBy('title')->get(),
+            'portfolio' => app(VisaSurvey::class)->portfolio($profile),
+            'surveyed'  => isset($profile?->details['survey']['profile']),
         ];
     }
 
@@ -85,16 +87,10 @@ class VisaController extends Controller
     {
         $quiz = self::findQuiz($slug);
         $profile = auth()->check() ? VisaProfile::firstWhere('user_id', auth()->id()) : null;
-        $saved = $profile?->details['survey'][$slug]['answers'] ?? [];
-        // What the profile already knows is filled in, so nobody types it twice.
-        $known = $profile ? ['visa_code' => $profile->visa_code] + ($profile->details ?? []) : [];
-        foreach (['visa_start', 'visa_end', 'contract_start', 'contract_end'] as $column) {
-            $known[$column] = $profile?->{$column}?->format('Y-m-d');
-        }
+        $known = $survey->known($profile, $quiz);
         $prefill = [];
         foreach ($quiz->questions as $i => $q) {
-            // The profile is newer than an old answer when a date was changed in a dialog.
-            $value = $known[$q['key'] ?? ''] ?? $saved[VisaSurvey::id($q)] ?? null;
+            $value = $known[VisaSurvey::id($q)] ?? null;
             if ($value !== null) {
                 // Months are kept as YYYY-MM; a date box needs a day.
                 $value = ($q['type'] ?? '') === 'date' && strlen($value) === 7 ? "$value-01" : $value;

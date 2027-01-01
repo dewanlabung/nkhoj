@@ -15,7 +15,8 @@ use Illuminate\Validation\ValidationException;
 class VisaSurvey
 {
     /** Answers that also belong to the member's profile, with the range each may take. */
-    private const NUMBERS = ['age' => [15, 100], 'kiip' => [0, 5], 'topik' => [0, 6], 'degree' => [0, 4], 'income' => [0, 1000000], 'volunteer' => [0, 100000]];
+    private const NUMBERS = ['age' => [15, 100], 'kiip' => [0, 5], 'topik' => [0, 6], 'degree' => [0, 4], 'income' => [0, 1000000], 'volunteer' => [0, 100000],
+        'assets' => [0, 100000000], 'investment' => [0, 100000000], 'home_deposit' => [0, 100000000]];
     /** Things nobody can improve, so they are never suggested. */
     private const FIXED = ['age', 'entry_date', 'visa_code', 'goal_code'];
     public const MIN_GROUP = 10;
@@ -168,6 +169,65 @@ class VisaSurvey
         return [$got, max(0, (int) $best['points']), $best['label']];
     }
 
+    /**
+     * What is known now, by question. The profile is newer than an old answer when a value was changed in a dialog.
+     *
+     * @return array<string, mixed>
+     */
+    public function known(?VisaProfile $profile, VisaQuiz $quiz): array
+    {
+        if (!$profile) {
+            return [];
+        }
+        $saved = $profile->details['survey'][$quiz->slug]['answers'] ?? [];
+        $own = ['visa_code' => $profile->visa_code] + ($profile->details ?? []);
+        foreach (['visa_start', 'visa_end', 'contract_start', 'contract_end'] as $column) {
+            $own[$column] = $profile->{$column}?->format('Y-m-d');
+        }
+        $out = [];
+        foreach ($quiz->questions as $q) {
+            $value = $own[$q['key'] ?? ''] ?? $saved[self::id($q)] ?? null;
+            if ($value !== null && $value !== '' && $value !== []) {
+                $out[self::id($q)] = $value;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The member's own record: every profile survey answer, custom questions included, and their test points.
+     *
+     * @return array{groups: array, points: array, missing: int}|null
+     */
+    public function portfolio(?VisaProfile $profile): ?array
+    {
+        $tests = $profile?->details['survey'] ?? [];
+        $survey = VisaQuiz::where('slug', 'profile')->first();
+        if (!$profile || !$survey) {
+            return null;
+        }
+        $known = $this->known($profile, $survey);
+        $groups = [];
+        foreach ($survey->questions as $q) {
+            if (($value = $known[self::id($q)] ?? null) === null) {
+                continue;
+            }
+            if (in_array($q['type'] ?? 'choice', ['choice', 'multi'], true)) {
+                $labels = collect($q['options'])->mapWithKeys(fn ($o) => [self::value($o) => $o['label']]);
+                $value = collect((array) $value)->map(fn ($v) => $labels[(string) $v] ?? $v)->implode(', ');
+            }
+            $groups[$q['step'] ?? 'विवरण'][] = ['label' => $q['text'], 'value' => $value];
+        }
+        $points = [];
+        foreach (VisaQuiz::whereIn('slug', array_keys($tests))->where('slug', '!=', 'profile')->where('is_active', true)->orderBy('title')->get() as $quiz) {
+            $score = $this->score($quiz, $tests[$quiz->slug]['answers']);
+            $points[] = ['slug' => $quiz->slug, 'title' => $quiz->title] + array_intersect_key($score, array_flip(['total', 'max', 'pass', 'passed']));
+        }
+
+        return $groups || $points ? ['groups' => $groups, 'points' => $points, 'missing' => count($survey->questions) - count($known)] : null;
+    }
+
     /** Saves the answers with the profile and copies the known ones into its own fields. */
     public function save(int $userId, VisaQuiz $quiz, array $answers): VisaProfile
     {
@@ -182,12 +242,12 @@ class VisaSurvey
             foreach (array_keys(self::NUMBERS) as $key) {
                 if (isset($answers[$key]) && is_numeric($answers[$key])) {
                     $details[$key] = (int) $answers[$key];
-                    if (in_array($key, ['income', 'kiip', 'topik', 'degree'], true)) {
+                    if (in_array($key, ['income', 'kiip', 'topik', 'degree', 'assets'], true)) {
                         $measures[$key] = (int) $answers[$key];
                     }
                 }
             }
-            foreach (['goal_code', 'next_code', 'entry_date', 'faculty', 'certs'] as $key) {
+            foreach (['goal_code', 'next_code', 'entry_date', 'faculty', 'certs', 'cert_national', 'recommend_local'] as $key) {
                 if (isset($answers[$key])) {
                     $details[$key] = $answers[$key];
                 }

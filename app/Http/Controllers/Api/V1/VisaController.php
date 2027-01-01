@@ -72,6 +72,7 @@ class VisaController extends ContentController
             'readiness' => $progress->readiness($profile),
             'mismatch'  => $progress->mismatch($profile),
             'years'     => $progress->years($profile),
+            'portfolio' => app(\App\Domains\Visa\Services\VisaSurvey::class)->portfolio($profile),
         ] : ['profile' => null]);
     }
 }
