@@ -198,6 +198,30 @@ class SamajRedesignTest extends TestCase
         $this->assertSame($older->id, $relevant->first()->id);
     }
 
+    public function test_relevant_sort_decays_old_engagement_so_a_stale_post_does_not_rank_forever(): void
+    {
+        $owner = $this->member();
+        $samaj = $this->makeSamaj($owner);
+
+        // A month-old post with modest engagement should eventually lose to a same-day
+        // post with comparable engagement — EngagementRanking's time-decay, not a flat
+        // likes+comments count (which would keep the stale post on top forever).
+        $stale = SamajPost::create([
+            'uuid' => Str::uuid(), 'samaj_id' => $samaj->id, 'user_id' => $owner->id,
+            'body' => 'Old viral post', 'status' => 'published',
+        ]);
+        $stale->forceFill(['created_at' => now()->subDays(30), 'likes_count' => 10])->save();
+
+        $fresh = SamajPost::create([
+            'uuid' => Str::uuid(), 'samaj_id' => $samaj->id, 'user_id' => $owner->id,
+            'body' => 'Fresh and almost as popular', 'status' => 'published',
+        ]);
+        $fresh->forceFill(['created_at' => now()->subHours(2), 'likes_count' => 8])->save();
+
+        $relevant = $this->get("/samaj/{$samaj->slug}?sort=relevant")->viewData('posts');
+        $this->assertSame($fresh->id, $relevant->first()->id);
+    }
+
     // ── AI fact-check ─────────────────────────────────────────────────────
 
     public function test_fact_check_endpoint_returns_the_ai_verdict(): void

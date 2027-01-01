@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domains\Samaj\Models\Samaj;
 use App\Domains\Samaj\Models\SamajMember;
+use App\Domains\Samaj\Services\BuddyPairing;
 use App\Models\UserEngagement\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -89,6 +90,49 @@ class SamajBuddyWelcomeTest extends TestCase
         $this->post("/samaj/{$samaj->slug}/join")->assertRedirect();
 
         $this->assertDatabaseMissing('notifications', ['user_id' => $newcomer->id, 'type' => 'samaj_buddy_assigned']);
+    }
+
+    public function test_pairing_picks_the_never_assigned_buddy_over_one_assigned_before(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner, 'public');
+
+        $recentlyUsed = $this->user();
+        $neverUsed = $this->user();
+        $recentlyUsedMember = SamajMember::create(['samaj_id' => $samaj->id, 'user_id' => $recentlyUsed->id, 'status' => 'approved', 'is_buddy' => true, 'last_buddy_assigned_at' => now()->subDay()]);
+        SamajMember::create(['samaj_id' => $samaj->id, 'user_id' => $neverUsed->id, 'status' => 'approved', 'is_buddy' => true]);
+
+        $newcomer = $this->user();
+        BuddyPairing::assign($samaj, $newcomer);
+
+        $this->assertDatabaseHas('notifications', ['user_id' => $neverUsed->id, 'type' => 'samaj_buddy_assigned']);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $recentlyUsed->id, 'type' => 'samaj_buddy_assigned']);
+        $this->assertNotNull($recentlyUsedMember->refresh()->last_buddy_assigned_at);
+    }
+
+    public function test_pairing_rotates_between_two_opted_in_buddies_across_assignments(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner, 'public');
+
+        $buddyA = $this->user();
+        $buddyB = $this->user();
+        SamajMember::create(['samaj_id' => $samaj->id, 'user_id' => $buddyA->id, 'status' => 'approved', 'is_buddy' => true]);
+        SamajMember::create(['samaj_id' => $samaj->id, 'user_id' => $buddyB->id, 'status' => 'approved', 'is_buddy' => true]);
+
+        BuddyPairing::assign($samaj, $this->user());
+        $firstPickedId = SamajMember::where('samaj_id', $samaj->id)
+            ->whereIn('user_id', [$buddyA->id, $buddyB->id])
+            ->whereNotNull('last_buddy_assigned_at')
+            ->value('user_id');
+        $this->assertNotNull($firstPickedId);
+        $otherBuddyId = $firstPickedId === $buddyA->id ? $buddyB->id : $buddyA->id;
+
+        // Only one buddy still has a NULL last_buddy_assigned_at (the one not yet picked) —
+        // the ordering (NULL first) guarantees the second assignment must go to them,
+        // regardless of how close together the two calls' timestamps land.
+        BuddyPairing::assign($samaj, $this->user());
+        $this->assertNotNull(SamajMember::where('samaj_id', $samaj->id)->where('user_id', $otherBuddyId)->value('last_buddy_assigned_at'));
     }
 
     public function test_api_can_opt_in_as_a_buddy_and_join_triggers_pairing(): void

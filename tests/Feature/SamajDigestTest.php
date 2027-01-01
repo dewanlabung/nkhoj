@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Events\Models\Event;
 use App\Domains\Samaj\Models\Samaj;
+use App\Domains\Samaj\Models\SamajAidPost;
 use App\Domains\Samaj\Models\SamajMember;
 use App\Domains\Samaj\Models\SamajPost;
 use App\Domains\Samaj\Models\SamajProposal;
+use App\Domains\Samaj\Models\SamajResource;
 use App\Domains\Samaj\Models\SamajTimelineEntry;
 use App\Domains\Samaj\Services\SamajDigest;
 use App\Models\UserEngagement\User;
@@ -122,6 +125,99 @@ class SamajDigestTest extends TestCase
 
         $this->assertSame(0, $sent);
         $this->assertDatabaseMissing('notifications', ['user_id' => $member->id, 'type' => 'samaj_digest']);
+    }
+
+    public function test_upcoming_published_event_counts_as_a_highlight(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner);
+        $samaj->update(['module_events' => true]);
+        $member = $this->user();
+        $this->approveMember($samaj, $member, 'highlights');
+
+        Event::create([
+            'uuid' => Str::uuid(), 'user_id' => $owner->id, 'samaj_id' => $samaj->id,
+            'title' => 'Picnic', 'slug' => 'picnic-' . Str::random(6),
+            'starts_at' => now()->addDays(5), 'is_published' => true,
+        ]);
+
+        app(SamajDigest::class)->send();
+
+        $this->assertDatabaseHas('notifications', ['user_id' => $member->id, 'type' => 'samaj_digest']);
+    }
+
+    public function test_event_from_a_samaj_with_events_module_off_is_not_mentioned(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner);
+        $member = $this->user();
+        $this->approveMember($samaj, $member, 'highlights');
+
+        // module_events defaults to false — the samaj_id column still exists, but a
+        // Samaj that never turned the module on shouldn't surface it via the digest either.
+        Event::create([
+            'uuid' => Str::uuid(), 'user_id' => $owner->id, 'samaj_id' => $samaj->id,
+            'title' => 'Picnic', 'slug' => 'picnic-' . Str::random(6),
+            'starts_at' => now()->addDays(5), 'is_published' => true,
+        ]);
+
+        app(SamajDigest::class)->send();
+
+        $this->assertDatabaseMissing('notifications', ['user_id' => $member->id, 'type' => 'samaj_digest']);
+    }
+
+    public function test_open_aid_need_counts_as_a_highlight(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner);
+        $samaj->update(['module_aid' => true]);
+        $member = $this->user();
+        $this->approveMember($samaj, $member, 'highlights');
+
+        SamajAidPost::create([
+            'samaj_id' => $samaj->id, 'user_id' => $owner->id, 'type' => 'need',
+            'title' => 'Need a ride to Incheon', 'status' => 'open',
+        ]);
+
+        app(SamajDigest::class)->send();
+
+        $this->assertDatabaseHas('notifications', ['user_id' => $member->id, 'type' => 'samaj_digest']);
+    }
+
+    public function test_resolved_aid_need_does_not_count(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner);
+        $samaj->update(['module_aid' => true]);
+        $member = $this->user();
+        $this->approveMember($samaj, $member, 'highlights');
+
+        SamajAidPost::create([
+            'samaj_id' => $samaj->id, 'user_id' => $owner->id, 'type' => 'need',
+            'title' => 'Already sorted', 'status' => 'resolved', 'resolved_at' => now(),
+        ]);
+
+        $sent = app(SamajDigest::class)->send();
+
+        $this->assertSame(0, $sent);
+    }
+
+    public function test_newly_approved_resource_counts_as_a_highlight(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner);
+        $samaj->update(['module_resources' => true]);
+        $member = $this->user();
+        $this->approveMember($samaj, $member, 'highlights');
+
+        SamajResource::create([
+            'samaj_id' => $samaj->id, 'submitted_by_id' => $owner->id, 'category' => 'doctor',
+            'name' => 'Dr. Thapa Clinic', 'status' => 'approved', 'approved_by_id' => $owner->id,
+        ]);
+
+        app(SamajDigest::class)->send();
+
+        $this->assertDatabaseHas('notifications', ['user_id' => $member->id, 'type' => 'samaj_digest']);
     }
 
     public function test_old_posts_outside_the_week_are_not_counted(): void

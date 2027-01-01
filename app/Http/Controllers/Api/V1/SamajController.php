@@ -285,7 +285,8 @@ class SamajController extends ContentController
         abort_unless($samaj->module_resources, 404);
 
         return $this->paged(
-            $samaj->resources()->approved()->withCount('vouches')->orderByDesc('vouches_count')
+            $samaj->resources()->approved()->withCount('vouches')
+                ->orderByRaw(\App\Domains\Samaj\Services\EngagementRanking::decayedScoreSql('vouches_count') . ' DESC')
         );
     }
 

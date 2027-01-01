@@ -176,7 +176,9 @@ class SamajController extends Controller
         $isAdminOrMod = $samaj->isAdminOrMod($viewer);
         $canPost = $samaj->canPost($viewer);
 
-        // "Most relevant" ranks by engagement (likes+comments) like the FB Groups sort control;
+        // "Most relevant" ranks by time-decayed engagement (likes+comments) like the FB
+        // Groups sort control, but aging out like Hacker News's ranking so an old
+        // high-engagement post doesn't outrank everything forever — see EngagementRanking.
         // "newest" is the plain chronological feed. Default matches the pre-redesign behaviour.
         $sort = $request->query('sort') === 'relevant' ? 'relevant' : 'newest';
 
@@ -185,7 +187,7 @@ class SamajController extends Controller
             ->where('is_spam_hidden', false)
             ->with(['author', 'comments.user'])
             ->withCount('comments')
-            ->when($sort === 'relevant', fn ($q) => $q->orderByRaw('(likes_count + comments_count) DESC')->latest())
+            ->when($sort === 'relevant', fn ($q) => $q->orderByRaw(\App\Domains\Samaj\Services\EngagementRanking::decayedScoreSql('likes_count + comments_count') . ' DESC')->latest())
             ->when($sort === 'newest', fn ($q) => $q->latest())
             ->paginate(15)
             ->withQueryString();
@@ -289,7 +291,8 @@ class SamajController extends Controller
             : collect();
 
         $samajResources = $samaj->module_resources
-            ? $samaj->resources()->approved()->withCount('vouches')->with('vouches')->orderByDesc('vouches_count')->get()
+            ? $samaj->resources()->approved()->withCount('vouches')->with('vouches')
+                ->orderByRaw(\App\Domains\Samaj\Services\EngagementRanking::decayedScoreSql('vouches_count') . ' DESC')->get()
             : collect();
 
         $samajChapters = $samaj->module_chapters

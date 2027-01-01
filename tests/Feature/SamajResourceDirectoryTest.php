@@ -181,6 +181,37 @@ class SamajResourceDirectoryTest extends TestCase
         $this->getJson("/api/v1/samaj/{$samaj->slug}/resources")->assertStatus(404);
     }
 
+    public function test_resource_ranking_decays_so_an_old_heavily_vouched_entry_does_not_rank_forever(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner);
+        $samaj->update(['module_resources' => true]);
+        $vouchers = [$this->user(), $this->user(), $this->user(), $this->user()];
+        foreach ($vouchers as $v) {
+            SamajMember::create(['samaj_id' => $samaj->id, 'user_id' => $v->id, 'status' => 'approved']);
+        }
+
+        $old = SamajResource::create([
+            'samaj_id' => $samaj->id, 'submitted_by_id' => $owner->id, 'category' => 'doctor',
+            'name' => 'Old Popular Clinic', 'status' => 'approved',
+        ]);
+        $old->forceFill(['created_at' => now()->subDays(60)])->save();
+        foreach ($vouchers as $v) {
+            SamajResourceVouch::create(['resource_id' => $old->id, 'user_id' => $v->id]);
+        }
+
+        $new = SamajResource::create([
+            'samaj_id' => $samaj->id, 'submitted_by_id' => $owner->id, 'category' => 'doctor',
+            'name' => 'New Clinic', 'status' => 'approved',
+        ]);
+        $new->forceFill(['created_at' => now()->subHours(3)])->save();
+        SamajResourceVouch::create(['resource_id' => $new->id, 'user_id' => $vouchers[0]->id]);
+
+        $response = $this->getJson("/api/v1/samaj/{$samaj->slug}/resources")->assertOk();
+        $names = collect($response->json('data') ?? $response->json())->pluck('name')->all();
+        $this->assertSame('New Clinic', $names[0]);
+    }
+
     public function test_api_can_submit_and_vouch_a_resource(): void
     {
         $owner = $this->user();
