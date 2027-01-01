@@ -18,7 +18,7 @@ class Recipe extends Model
 
     protected $fillable = [
         'uuid', 'user_id', 'title', 'slug', 'description', 'body', 'notes', 'category_id',
-        'cuisine_type', 'meal_type', 'difficulty', 'prep_time', 'cook_time', 'servings',
+        'ai_recipe_topic_id', 'cuisine_type', 'meal_type', 'difficulty', 'prep_time', 'cook_time', 'servings',
         'ingredients', 'thumbnail_url', 'is_published', 'is_featured',
         'rating_avg', 'ratings_count',
     ];
@@ -43,6 +43,12 @@ class Recipe extends Model
     public function topic()
     {
         return $this->belongsTo(Category::class, 'category_id');
+    }
+
+    /** The AI recipe topic this draft was generated from, if any — null for human-authored recipes. */
+    public function aiRecipeTopic()
+    {
+        return $this->belongsTo(\App\Domains\Recipes\Models\AiRecipeTopic::class);
     }
 
     public function ratings()

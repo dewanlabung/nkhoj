@@ -36,9 +36,10 @@ class AiArticleParser
 
     /**
      * Cleans each paragraph line without losing the line breaks that split the body
-     * into paragraphs — unlike clean(), which is for single-line fields.
+     * into paragraphs — unlike clean(), which is for single-line fields. Also used by
+     * AiRecipeParser for the same reason.
      */
-    private static function cleanBody(string $text): string
+    public static function cleanBody(string $text): string
     {
         $lines = array_map(fn ($line) => self::clean($line), preg_split('/\r?\n/', trim($text)));
         return implode("\n", array_filter($lines, fn ($line) => $line !== ''));

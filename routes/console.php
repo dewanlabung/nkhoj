@@ -54,6 +54,10 @@ Schedule::command('schedule:health')->everyMinute();
 Schedule::command('ai:generate-posts')->dailyAt('06:00');
 Schedule::command('ai:generate-posts')->dailyAt('17:00')->name('ai-generate-posts-evening');
 
+// AI recipe drafts — once a day is enough since topics default to weekly; off by
+// default (ai_recipe_enabled) until an admin turns it on in Admin -> AI Content.
+Schedule::command('ai:generate-recipes')->dailyAt('07:00');
+
 // Auto-publish posts whose scheduled_at has passed
 Schedule::command('posts:publish-scheduled')->everyFiveMinutes();
 

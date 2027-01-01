@@ -703,6 +703,14 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/ai-content/settings',                 [AdminAi::class, 'updateGeminiSettings']);
     Route::post('/ai-content/drafts/{post}/publish',    [AdminAi::class, 'publishAiDraft']);
     Route::delete('/ai-content/drafts/{post}',          [AdminAi::class, 'deleteAiDraft']);
+
+    Route::post('/ai-content/recipe-topics',                        [AdminAi::class, 'storeAiRecipeTopic']);
+    Route::post('/ai-content/recipe-topics/run-all',                [AdminAi::class, 'runAllAiRecipeTopics']);
+    Route::post('/ai-content/recipe-topics/{topic}/toggle',         [AdminAi::class, 'toggleAiRecipeTopic']);
+    Route::post('/ai-content/recipe-topics/{topic}/run',            [AdminAi::class, 'runAiRecipeTopic']);
+    Route::delete('/ai-content/recipe-topics/{topic}',              [AdminAi::class, 'deleteAiRecipeTopic']);
+    Route::post('/ai-content/recipe-drafts/{recipe}/publish',       [AdminAi::class, 'publishAiRecipeDraft']);
+    Route::delete('/ai-content/recipe-drafts/{recipe}',             [AdminAi::class, 'deleteAiRecipeDraft']);
     Route::post('/posts/{post}/ai-complete',            [AdminAi::class, 'completePost']);
     Route::post('/posts/ai-complete-all',               [AdminAi::class, 'completeAllFlagged']);
 

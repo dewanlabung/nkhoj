@@ -197,7 +197,10 @@ class RecipeController extends Controller
 
     public function edit(Recipe $recipe)
     {
-        abort_unless(auth()->id() === $recipe->user_id, 403);
+        // Admins can also edit, so an AI-generated draft recipe can be reviewed and
+        // tweaked by whichever admin is checking Admin > AI Content, not only the
+        // system admin account ai:generate-recipes happened to save it under.
+        abort_unless(auth()->id() === $recipe->user_id || auth()->user()->isAdmin(), 403);
 
         $recipeCategories = RecipeCategory::active()->get();
         $topics = Topic::roots()->enabled()->orderBy('sort_order')->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get()
@@ -215,7 +218,7 @@ class RecipeController extends Controller
 
     public function update(Request $request, Recipe $recipe)
     {
-        abort_unless(auth()->id() === $recipe->user_id, 403);
+        abort_unless(auth()->id() === $recipe->user_id || auth()->user()->isAdmin(), 403);
 
         $data = $this->validated($request);
 
