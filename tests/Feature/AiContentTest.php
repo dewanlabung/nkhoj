@@ -65,7 +65,7 @@ class AiContentTest extends TestCase
 
         $this->actingAs($admin)
             ->post('/admin/ai-content/topics/switch-to-nepali')
-            ->assertRedirect('/admin/ai-content');
+            ->assertRedirect('/admin/ai-content?tab=posts');
 
         $this->assertSame('ne', $both->fresh()->language);
         $this->assertSame('ne', $en->fresh()->language);

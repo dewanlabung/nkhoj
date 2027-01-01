@@ -60,14 +60,14 @@ class AiController extends BaseAdminController
             'frequency'   => in_array($request->frequency, ['twice_daily', 'daily', 'weekly', 'manual'], true) ? $request->frequency : 'daily',
             'is_active'   => true,
         ]);
-        return redirect('/admin/ai-content')->with('success', 'Topic added.');
+        return $this->toTab('posts')->with('success', 'Topic added.');
     }
 
     public function toggleAiTopic(AiPostTopic $topic)
     {
         $this->requireAdmin();
         $topic->update(['is_active' => !$topic->is_active]);
-        return back();
+        return $this->toTab('posts');
     }
 
     public function updateAiTopicLanguage(Request $request, AiPostTopic $topic)
@@ -75,21 +75,21 @@ class AiController extends BaseAdminController
         $this->requireAdmin();
         $request->validate(['language' => 'required|in:both,en,ne']);
         $topic->update(['language' => $request->language]);
-        return back()->with('success', "Language for \"{$topic->keyword}\" updated.");
+        return $this->toTab('posts')->with('success', "Language for \"{$topic->keyword}\" updated.");
     }
 
     public function switchAllTopicsToNepali()
     {
         $this->requireAdmin();
         $count = AiPostTopic::where('language', '!=', 'ne')->update(['language' => 'ne']);
-        return redirect('/admin/ai-content')->with('success', "Switched {$count} topic(s) to Nepali only.");
+        return $this->toTab('posts')->with('success', "Switched {$count} topic(s) to Nepali only.");
     }
 
     public function deleteAiTopic(AiPostTopic $topic)
     {
         $this->requireAdmin();
         $topic->delete();
-        return redirect('/admin/ai-content')->with('success', 'Topic deleted.');
+        return $this->toTab('posts')->with('success', 'Topic deleted.');
     }
 
     public function runAiTopic(AiPostTopic $topic)
@@ -100,19 +100,19 @@ class AiController extends BaseAdminController
 
         if ($exitCode !== 0) {
             $error = $output ?: 'Generation failed. Check your Gemini API key in AI Content settings.';
-            return redirect('/admin/ai-content')->with('error', $error);
+            return $this->toTab('posts')->with('error', $error);
         }
 
         $topic->update(['last_run_at' => now()]);
         $msg = $output ?: 'Posts generated for: ' . $topic->keyword;
-        return redirect('/admin/ai-content')->with('success', $msg);
+        return $this->toTab('posts')->with('success', $msg);
     }
 
     public function runAllAiTopics()
     {
         $this->requireAdmin();
         Artisan::call('ai:generate-posts', ['--force' => true]);
-        return redirect('/admin/ai-content')->with('success', 'Generation triggered for all active topics.');
+        return $this->toTab('posts')->with('success', 'Generation triggered for all active topics.');
     }
 
     public function updateGeminiSettings(Request $request)
@@ -127,7 +127,7 @@ class AiController extends BaseAdminController
         $s['ai_recipe_enabled'] = $request->boolean('ai_recipe_enabled');
         $s['ai_recipe_daily_limit'] = max(0, min(50, (int) $request->input('ai_recipe_daily_limit', 5)));
         $this->settings->save($s);
-        return redirect('/admin/ai-content')->with('success', 'AI settings saved.');
+        return $this->toTab('settings')->with('success', 'AI settings saved.');
     }
 
     public function storeAiRecipeTopic(Request $request)
@@ -142,21 +142,21 @@ class AiController extends BaseAdminController
             'frequency'    => in_array($request->frequency, ['daily', 'weekly', 'manual'], true) ? $request->frequency : 'weekly',
             'is_active'    => true,
         ]);
-        return redirect('/admin/ai-content')->with('success', 'Recipe topic added.');
+        return $this->toTab('recipes')->with('success', 'Recipe topic added.');
     }
 
     public function toggleAiRecipeTopic(AiRecipeTopic $topic)
     {
         $this->requireAdmin();
         $topic->update(['is_active' => !$topic->is_active]);
-        return back();
+        return $this->toTab('recipes');
     }
 
     public function deleteAiRecipeTopic(AiRecipeTopic $topic)
     {
         $this->requireAdmin();
         $topic->delete();
-        return redirect('/admin/ai-content')->with('success', 'Recipe topic deleted.');
+        return $this->toTab('recipes')->with('success', 'Recipe topic deleted.');
     }
 
     public function runAiRecipeTopic(AiRecipeTopic $topic)
@@ -167,47 +167,53 @@ class AiController extends BaseAdminController
 
         if ($exitCode !== 0) {
             $error = $output ?: 'Generation failed. Check your Gemini API key in AI Content settings.';
-            return redirect('/admin/ai-content')->with('error', $error);
+            return $this->toTab('recipes')->with('error', $error);
         }
 
         $topic->update(['last_run_at' => now()]);
         $msg = $output ?: 'Recipes generated for: ' . $topic->keyword;
-        return redirect('/admin/ai-content')->with('success', $msg);
+        return $this->toTab('recipes')->with('success', $msg);
     }
 
     public function runAllAiRecipeTopics()
     {
         $this->requireAdmin();
         Artisan::call('ai:generate-recipes', ['--force' => true]);
-        return redirect('/admin/ai-content')->with('success', 'Recipe generation triggered for all active topics.');
+        return $this->toTab('recipes')->with('success', 'Recipe generation triggered for all active topics.');
     }
 
     public function publishAiRecipeDraft(Recipe $recipe)
     {
         $this->requireAdmin();
         $recipe->update(['is_published' => true]);
-        return back()->with('success', 'Recipe published.');
+        return $this->toTab('recipes')->with('success', 'Recipe published.');
     }
 
     public function deleteAiRecipeDraft(Recipe $recipe)
     {
         $this->requireAdmin();
         $recipe->delete();
-        return back()->with('success', 'Draft recipe deleted.');
+        return $this->toTab('recipes')->with('success', 'Draft recipe deleted.');
     }
 
     public function publishAiDraft(Post $post)
     {
         $this->requireAdmin();
         $post->update(['status' => 'published', 'published_at' => now()]);
-        return back()->with('success', 'Post published.');
+        return $this->toTab('posts')->with('success', 'Post published.');
     }
 
     public function deleteAiDraft(Post $post)
     {
         $this->requireAdmin();
         $post->delete();
-        return back()->with('success', 'Draft deleted.');
+        return $this->toTab('posts')->with('success', 'Draft deleted.');
+    }
+
+    /** Keeps the admin on the tab their action belongs to instead of bouncing back to the default. */
+    private function toTab(string $tab)
+    {
+        return redirect("/admin/ai-content?tab={$tab}");
     }
 
     /** Re-formats one post's own body into HTML and fills in missing SEO/FAQ/Sources — never invents new facts. */
