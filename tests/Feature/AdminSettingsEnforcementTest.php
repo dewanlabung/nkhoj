@@ -283,7 +283,8 @@ class AdminSettingsEnforcementTest extends TestCase
 
         $tag = \App\Models\Blog\Tag::create(['name_en' => 'limits', 'slug' => 'limits']);
         Post::all()->each(fn ($p) => $p->tags()->attach($tag->id));
-        $this->settings(['posts_per_page' => 4]);
+        // The classic tag page is only used when hashtag pages don't replace it.
+        $this->settings(['posts_per_page' => 4, 'hashtags' => ['replace_tag_page' => false]]);
         $this->assertSame(4, $this->withoutMiddleware(\App\Http\Middleware\GuestPageCache::class)->get('/tag/limits')->assertOk()->viewData('posts')->perPage());
     }
 
