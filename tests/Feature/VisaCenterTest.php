@@ -264,6 +264,7 @@ class VisaCenterTest extends TestCase
     public function test_k_point_e74_follows_the_score_table(): void
     {
         $quiz = VisaQuiz::where('slug', 'k-point-e74')->firstOrFail();
+        $this->assertStringNotContainsString('{', implode('', array_column($quiz->questions, 'text')), 'every {key} was read as a key');
         $this->assertSame($quiz->questions, VisaQuiz::parse($quiz->asText()));
         $survey = app(\App\Domains\Visa\Services\VisaSurvey::class);
         $yes = ['e74_stay' => 'yes', 'e74_contract' => 'yes', 'e74_company' => 'yes', 'e74_excluded' => 'no'];
