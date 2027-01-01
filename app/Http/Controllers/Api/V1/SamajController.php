@@ -126,6 +126,30 @@ class SamajController extends ContentController
         );
     }
 
+    public function togglePin(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to pin it.');
+
+        $member = $samaj->memberRowFor($user);
+        $member->update(['pinned_at' => $member->pinned_at ? null : now()]);
+
+        return $this->one(['pinned' => (bool) $member->pinned_at]);
+    }
+
+    public function setNotificationLevel(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to manage its notifications.');
+
+        $data = $request->validate(['level' => 'required|in:all,highlights,off']);
+        $samaj->memberRowFor($user)->update(['notification_level' => $data['level']]);
+
+        return $this->one(['notification_level' => $data['level']]);
+    }
+
     public function storePost(Request $request, string $slug)
     {
         $samaj = Samaj::where('slug', $slug)->firstOrFail();

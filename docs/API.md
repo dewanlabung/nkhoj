@@ -162,8 +162,11 @@ ownership, is what gates reading and posting.
 | `POST samaj/{slug}/join` | join (pending if closed/secret) — limited to 20 a minute |
 | `POST samaj/{slug}/leave` | leave (the creator/owner can never leave; other admins can't if they're the only one left) |
 | `POST samaj/{slug}/posts` (`body`) | post into a Samaj you've joined — limited to 15 a minute; held for approval if the Samaj requires it |
+| `POST samaj/{slug}/pin` | toggle pinning the Samaj on your own list |
+| `POST samaj/{slug}/notifications` (`level`: `all`\|`highlights`\|`off`) | set how much this Samaj notifies you |
 
-Moderation (approving members/posts, invites, settings, admin roles) plus the Timeline
+Moderation (approving members/posts, invites, settings, admin roles), reporting a Samaj
+or a post (website's generic `/report`), the AI fact-check banner, plus the Timeline
 and Proposals governance features are website-only for now.
 
 ## AI Spam Guard

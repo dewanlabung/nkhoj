@@ -125,6 +125,16 @@ class Samaj extends Model
         return $this->members->firstWhere('user_id', $user->id)?->status;
     }
 
+    /** The member row backing pin/notification-level state — admins get one too (same table, no admin-only gap). */
+    public function memberRowFor(?User $user): ?SamajMember
+    {
+        if (!$user) {
+            return null;
+        }
+
+        return $this->members->firstWhere('user_id', $user->id);
+    }
+
     /** Whether $user is allowed to read posts/members (public, or an approved member/admin). */
     public function isVisibleTo(?User $user): bool
     {

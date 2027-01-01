@@ -107,6 +107,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/samaj/{slug}/join', [V1\SamajController::class, 'join'])->middleware('throttle:20,1,samaj-join');
             Route::post('/samaj/{slug}/leave', [V1\SamajController::class, 'leave']);
             Route::post('/samaj/{slug}/posts', [V1\SamajController::class, 'storePost'])->middleware('throttle:15,1,samaj-post');
+            Route::post('/samaj/{slug}/pin', [V1\SamajController::class, 'togglePin']);
+            Route::post('/samaj/{slug}/notifications', [V1\SamajController::class, 'setNotificationLevel']);
             Route::get('/me/questions', [V1\QuestionController::class, 'mine'])->withoutMiddleware($writer);
             Route::get('/me/questions/{id}', [V1\QuestionController::class, 'mineShow'])->withoutMiddleware($writer)->whereNumber('id');
             Route::post('/questions', [V1\QuestionController::class, 'store']);

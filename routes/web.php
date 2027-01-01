@@ -1022,6 +1022,9 @@ Route::post('/samaj/{slug}/timeline/{entryId}/reject',  [\App\Domains\Samaj\Http
 Route::post('/samaj/{slug}/proposals',                    [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'storeProposal'])->middleware('auth', 'throttle:10,1', 'readonly.forbid');
 Route::post('/samaj/{slug}/proposals/{proposalId}/vote',  [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'voteProposal'])->whereNumber('proposalId')->middleware('auth', 'throttle:20,1', 'readonly.forbid');
 Route::post('/samaj/{slug}/proposals/{proposalId}/close', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'closeProposal'])->whereNumber('proposalId')->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/pin',             [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'togglePin'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/notifications',   [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'setNotificationLevel'])->middleware('auth', 'readonly.forbid');
+Route::post('/samaj/{slug}/posts/{postId}/fact-check', [\App\Domains\Samaj\Http\Controllers\SamajController::class, 'factCheckPost'])->whereNumber('postId')->middleware('auth', 'throttle:20,1');
 
 // Old "Communities" URLs — kept as permanent redirects so existing links/bookmarks still resolve.
 Route::redirect('/communities', '/samaj', 301);
