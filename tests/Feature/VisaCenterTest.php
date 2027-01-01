@@ -109,7 +109,10 @@ class VisaCenterTest extends TestCase
         $this->assertSame([2025, 2026], array_column($rows, 'year'));
         $this->assertSame(['income' => 75, 'korean' => 80, 'assets' => null, 'degree' => 50], $rows[1]['values']);
         $this->assertSame(3900, VisaProfile::firstWhere('user_id', $member->id)->details['income'], 'this year drives the bars');
-        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('तालिकामा हेर्नुहोस्')->assertSee('2,600 만원');
+        // The chart compares visas: without any visa on the road it asks for one first.
+        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('पहिले “लक्ष्य सेट” मा')->assertDontSee('तालिकामा हेर्नुहोस्');
+        VisaProfile::firstWhere('user_id', $member->id)->update(['visa_code' => 'E-9']);
+        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('तालिकामा हेर्नुहोस्')->assertSee('3,900 만원');
 
         // The one-form save older apps use keeps the yearly records.
         $this->actingAs($member)->post('/visa/me', $this->journey())->assertSessionHasNoErrors();
@@ -414,5 +417,35 @@ class VisaCenterTest extends TestCase
         $this->assertStringContainsString('href="/visa/test/k-point-e74"', $tests);
         $this->assertStringContainsString('अंक परीक्षण होइन', $tests);
         $this->assertSame(0, preg_match('~href="/visa/test/profile(/result)?" class="[^"]*min-h-\[10rem\]~', $tests));
+    }
+
+    public function test_progress_is_compared_visa_by_visa(): void
+    {
+        $member = $this->user();
+        $this->actingAs($member)->post('/visa/me', $this->journey())->assertSessionHasNoErrors();
+        $progress = app(VisaProgress::class);
+        $profile = fn () => VisaProfile::firstWhere('user_id', $member->id);
+        $visas = fn () => collect($progress->byVisa($profile()))->keyBy('code');
+        // One entry per visa on the road, not one per year.
+        $this->assertSame(['E-9', 'E-7-4', 'F-2-R', 'F-5'], $visas()->keys()->all());
+        $this->assertSame([3, 'now', 3600], [$visas()['E-9']['spent'], $visas()['E-7-4']['state'], $visas()['E-7-4']['income']]);
+
+        $this->actingAs($member)->put('/visa/progress', ['rows' => ['E-9' => ['income' => 2400, 'kiip' => 1], 'E-7-4' => ['income' => 3700, 'kiip' => 3], 'F-5' => ['income' => 5200], 'X-1' => ['income' => 1]]])
+            ->assertSessionHasNoErrors();
+        $details = $profile()->details;
+        $this->assertSame(['E-9', 'E-7-4', 'F-5'], array_keys($details['visas']));
+        $this->assertSame(3700, $details['income'], "the current visa's figure drives the bars, the plan does not");
+        $this->assertSame([2400, true], [$visas()['E-9']['income'], $visas()['F-5']['future']]);
+        $this->actingAs($member)->get('/visa')->assertOk()->assertSee('भिसा अनुसार प्रगति')->assertSee('name="rows[F-2-R][income]"', false)->assertSee('2,400 만원')->assertSee('E-9 देखि अहिलेसम्म +1,300');
+
+        // An emptied box removes the figure; other visas stay.
+        $this->actingAs($member)->put('/visa/progress', ['rows' => ['E-9' => ['income' => '', 'kiip' => '']]])->assertSessionHasNoErrors();
+        $this->assertSame(['E-7-4', 'F-5'], array_keys($profile()->details['visas']));
+        $this->actingAs($member)->put('/visa/progress', ['rows' => ['E-9' => ['kiip' => 9]]])->assertSessionHasErrorsIn('progress');
+
+        $write = $member->createToken('app', ['read', 'write'])->plainTextToken;
+        $this->app['auth']->forgetGuards();
+        $this->withToken($write)->putJson('/api/v1/me/visa/progress', ['rows' => ['F-2-R' => ['income' => 4400]]])->assertOk();
+        $this->assertSame(4400, $profile()->details['visas']['F-2-R']['income']);
     }
 }
