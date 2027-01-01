@@ -60,6 +60,7 @@ class VisaController extends Controller
             'chart'     => $profile ? $progress->years($profile) : ['rows' => [], 'incomeLabel' => ''],
             'suggested' => $routes,
             'plans'     => $plans,
+            'byVisa'    => $profile ? $progress->byVisa($profile, $plans) : [],
             'prep'      => $profile ? $planner->preparation($profile, $plans) : ['bars' => [], 'age' => null],
             'possible'  => $profile?->visa_code ? $rules->where('from_code', $profile->visa_code)->where('status', '!=', 'forbidden')->pluck('to_code')->values()->all() : [],
             'notices'   => VisaNoticeWatch::approved(),
@@ -271,10 +272,43 @@ class VisaController extends Controller
             'goal' => ['entry_date' => $date, 'next_code' => ['nullable', Rule::in(VisaType::pluck('code'))], 'next_date' => ['nullable', 'date_format:Y-m', 'after:1989-12', 'before:2100-01'],
                     'need' => 'nullable|array', 'need.*.income' => 'nullable|integer|min:0|max:1000000', 'need.*.kiip' => 'nullable|integer|min:0|max:5',
                     'need.*.topik' => 'nullable|integer|min:0|max:6', 'need.*.years_korea' => 'nullable|integer|min:0|max:60'] + $pick(['visa_code', 'goal_code', 'goal_date', 'stages', 'stages.*.code', 'stages.*.start', 'stages.*.end']),
+            'progress' => ['rows' => 'required|array|max:20', 'rows.*' => 'array',
+                'rows.*.income' => 'nullable|integer|min:0|max:1000000', 'rows.*.kiip' => 'nullable|integer|min:0|max:5',
+                'rows.*.topik' => 'nullable|integer|min:0|max:6', 'rows.*.assets' => 'nullable|integer|min:0|max:100000000'],
             'readiness' => ['year' => 'required|integer|min:2000|max:' . (VisaProgress::today()->year + 1),
                 'assets' => 'nullable|integer|min:0|max:100000000', 'assets_target' => 'nullable|integer|min:0|max:100000000']
                 + $pick(['income', 'income_target', 'volunteer', 'volunteer_target', 'kiip', 'topik', 'age', 'degree', 'married', 'checks', 'checks.*']),
         };
+    }
+
+    /** The table by visa. Only the visas and columns sent are written; an emptied box is removed. */
+    private static function patchVisas(VisaProfile $profile, array $details, array $rows): array
+    {
+        $progress = app(VisaProgress::class);
+        $profile->details = $details;
+        foreach ($progress->byVisa($profile) as $visa) {
+            if (!array_key_exists($visa['code'], $rows)) {
+                continue;
+            }
+            $sent = array_intersect_key($rows[$visa['code']], array_flip(VisaProgress::GROWTH));
+            $kept = array_filter(array_merge($details['visas'][$visa['code']] ?? [], $sent), fn ($v) => $v !== null && $v !== '');
+            $details['visas'][$visa['code']] = array_map('intval', $kept);
+            // The current visa's figures are also today's, which the readiness bars use.
+            if ($visa['state'] === 'now') {
+                $year = VisaProgress::today()->year;
+                foreach ($sent as $key => $value) {
+                    if ($value === null || $value === '') {
+                        unset($details[$key], $details['years'][$year][$key]);
+                    } else {
+                        $details[$key] = $details['years'][$year][$key] = (int) $value;
+                    }
+                }
+                $details['years'][$year]['visa'] ??= $visa['code'];
+            }
+        }
+        $details['visas'] = array_filter($details['visas'] ?? []);
+
+        return $details;
     }
 
     public static function patch(int $userId, string $section, array $data): VisaProfile
@@ -306,6 +340,8 @@ class VisaController extends Controller
             if (array_key_exists('need', $data)) {
                 $details['need'] = collect(['next', 'goal'])->mapWithKeys(fn ($k) => [$k => array_map('intval', array_filter($data['need'][$k] ?? [], fn ($x) => $x !== null && $x !== ''))])->all();
             }
+        } elseif ($section === 'progress') {
+            $details = self::patchVisas($profile, $details, $data['rows']);
         } else {
             $year = (int) $data['year'];
             unset($data['year']);

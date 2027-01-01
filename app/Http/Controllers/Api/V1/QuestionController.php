@@ -152,7 +152,7 @@ class QuestionController extends ContentController
 
     private function visible()
     {
-        return Question::where('status', '!=', 'pending')->where('is_private', false);
+        return Question::where('status', '!=', 'pending')->where('is_private', false)->visibleTo(auth()->user());
     }
 
     private function shape(Question $q): array

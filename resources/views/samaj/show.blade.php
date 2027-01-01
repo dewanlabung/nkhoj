@@ -13,8 +13,55 @@
 
 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm overflow-hidden mb-6">
     <div class="h-40 relative" style="background:{{ $samaj->cover_url ? "url('{$samaj->cover_url}') center/cover" : 'linear-gradient(135deg,#059669,#0d9488)' }}"></div>
-    <div class="p-5">
-        <div class="flex items-start justify-between flex-wrap gap-3">
+    <div class="p-5 relative">
+        @auth
+        @if($membershipStatus === 'approved')
+        <div class="absolute top-5 right-5 z-20">
+            <button @click="groupMenu = !groupMenu" type="button" aria-label="More options"
+                    class="w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 100-4 2 2 0 000 4zm0 6a2 2 0 100-4 2 2 0 000 4zm0 6a2 2 0 100-4 2 2 0 000 4z"/></svg>
+            </button>
+            <div x-show="groupMenu" x-cloak @click.outside="groupMenu = false" @click="groupMenu = false"
+                 class="absolute right-0 mt-2 w-60 max-w-[calc(100vw-2rem)] bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700 py-1.5 z-20 text-sm">
+                @if($isAdminOrMod)
+                <a href="/samaj/{{ $samaj->slug }}/settings" class="block px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">⚙️ Manage your content</a>
+                @if($pendingPosts->isNotEmpty() || $pendingMembers->isNotEmpty())
+                <button type="button" @click="tab = 'pending'" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">🕓 View pending posts</button>
+                @endif
+                @endif
+                <form method="POST" action="/samaj/{{ $samaj->slug }}/pin">
+                    @csrf
+                    <button type="submit" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">{{ $isPinned ? '📌 Unpin Samaj' : '📌 Pin Samaj' }}</button>
+                </form>
+                <form method="POST" action="/samaj/{{ $samaj->slug }}/buddy">
+                    @csrf
+                    <button type="submit" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">{{ $isBuddy ? '🤝 Stop being a welcome buddy' : '🤝 Become a welcome buddy' }}</button>
+                </form>
+                <div class="px-4 py-2">
+                    <p class="text-xs font-semibold text-gray-400 mb-1">🔔 Notifications</p>
+                    <form method="POST" action="/samaj/{{ $samaj->slug }}/notifications" class="space-y-1">
+                        @csrf
+                        @foreach(\App\Domains\Samaj\Models\SamajMember::notificationLevels() as $val => $label)
+                        <button type="submit" name="level" value="{{ $val }}" class="w-full text-left text-xs px-2 py-1 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 {{ $notificationLevel === $val ? 'font-semibold text-emerald-600' : 'text-gray-600 dark:text-gray-300' }}">
+                            {{ $notificationLevel === $val ? '✓ ' : '' }}{{ $label }}
+                        </button>
+                        @endforeach
+                    </form>
+                </div>
+                <button type="button" onclick="submitSamajReport('samaj', {{ $samaj->id }})" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">🚩 Report Samaj</button>
+                <button type="button" onclick="navigator.clipboard.writeText('{{ url('/samaj/'.$samaj->slug) }}')" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">🔗 Share</button>
+                @if(!$samaj->isOwner(auth()->user()))
+                <form method="POST" action="/samaj/{{ $samaj->slug }}/leave" onsubmit="return confirm('Leave this Samaj?')">
+                    @csrf
+                    <button class="w-full text-left px-4 py-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20">🚪 Leave Samaj</button>
+                </form>
+                @endif
+            </div>
+        </div>
+        @endif
+        @endauth
+
+        <div class="flex items-start justify-between flex-wrap gap-3 pr-10">
             <div class="min-w-0">
                 <h1 class="text-xl font-black text-gray-900 dark:text-white">{{ $samaj->name }}</h1>
                 <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
@@ -22,41 +69,48 @@
                     @if($samaj->topic) · {{ $samaj->topic->name_en }} @endif
                 </p>
 
-                @if($memberAvatars->isNotEmpty())
-                <div class="flex items-center mt-2">
-                    <div class="flex -space-x-2">
-                        @foreach($memberAvatars as $m)
-                        @if($m->avatar_url)
-                        <img src="{{ $m->avatar_url }}" title="{{ $m->name }}" class="w-7 h-7 rounded-full object-cover ring-2 ring-white dark:ring-gray-800">
-                        @else
-                        <div title="{{ $m->name }}" class="w-7 h-7 rounded-full bg-gray-300 dark:bg-gray-600 ring-2 ring-white dark:ring-gray-800 flex items-center justify-center text-[10px] font-bold text-white">{{ strtoupper(substr($m->name ?? '?', 0, 1)) }}</div>
+                @if($memberAvatars->isNotEmpty() || ($isAdminOrMod && auth()->check()))
+                <div class="relative flex items-center gap-3 mt-2 flex-wrap">
+                    @if($memberAvatars->isNotEmpty())
+                    <div class="flex items-center">
+                        <div class="flex -space-x-2">
+                            @foreach($memberAvatars as $m)
+                            @if($m->avatar_url)
+                            <img src="{{ $m->avatar_url }}" title="{{ $m->name }}" class="w-7 h-7 rounded-full object-cover ring-2 ring-white dark:ring-gray-800">
+                            @else
+                            <div title="{{ $m->name }}" class="w-7 h-7 rounded-full bg-gray-300 dark:bg-gray-600 ring-2 ring-white dark:ring-gray-800 flex items-center justify-center text-[10px] font-bold text-white">{{ strtoupper(substr($m->name ?? '?', 0, 1)) }}</div>
+                            @endif
+                            @endforeach
+                        </div>
+                        @if($samaj->members_count > $memberAvatars->count())
+                        <span class="ml-2 text-xs text-gray-400">+{{ $samaj->members_count - $memberAvatars->count() }} more</span>
                         @endif
-                        @endforeach
                     </div>
-                    @if($samaj->members_count > $memberAvatars->count())
-                    <span class="ml-2 text-xs text-gray-400">+{{ $samaj->members_count - $memberAvatars->count() }} more</span>
                     @endif
+
+                    @auth
+                    @if($isAdminOrMod)
+                    <button @click="inviting = !inviting" type="button" class="px-4 py-1.5 rounded-xl text-xs font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">+ Invite</button>
+                    {{-- Anchored to the row (which spans the card's full width), not the button itself —
+                         the button's own x-position shifts with the avatar count, but the row's right
+                         edge is always the card's right edge, so right-0 here never overflows. --}}
+                    <div x-show="inviting" x-cloak @click.outside="inviting = false"
+                         class="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700 p-3 z-20">
+                        <form method="POST" action="/samaj/{{ $samaj->slug }}/invite" class="flex gap-2">
+                            @csrf
+                            <input type="text" name="username" required placeholder="username"
+                                   class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+                            <button class="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Invite</button>
+                        </form>
+                    </div>
+                    @endif
+                    @endauth
                 </div>
                 @endif
             </div>
 
             <div class="flex items-center gap-2 relative">
                 @auth
-                    @if($isAdminOrMod)
-                    <div class="relative">
-                        <button @click="inviting = !inviting" type="button" class="px-4 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Invite</button>
-                        <div x-show="inviting" x-cloak @click.outside="inviting = false"
-                             class="absolute right-0 mt-2 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700 p-3 z-20">
-                            <form method="POST" action="/samaj/{{ $samaj->slug }}/invite" class="flex gap-2">
-                                @csrf
-                                <input type="text" name="username" required placeholder="username"
-                                       class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
-                                <button class="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Invite</button>
-                            </form>
-                        </div>
-                    </div>
-                    @endif
-
                     @if($membershipStatus === 'approved')
                         @if($isAdminOrMod)
                         <a href="/samaj/{{ $samaj->slug }}/settings" class="px-4 py-2 rounded-xl text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200">Settings</a>
@@ -79,51 +133,6 @@
                                 {{ $samaj->privacy === 'public' ? 'Join' : 'Request to Join' }}
                             </button>
                         </form>
-                    @endif
-
-                    @if($membershipStatus === 'approved')
-                    <div class="relative">
-                        <button @click="groupMenu = !groupMenu" type="button" aria-label="More options"
-                                class="w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600">
-                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 100-4 2 2 0 000 4zm0 6a2 2 0 100-4 2 2 0 000 4zm0 6a2 2 0 100-4 2 2 0 000 4z"/></svg>
-                        </button>
-                        <div x-show="groupMenu" x-cloak @click.outside="groupMenu = false" @click="groupMenu = false"
-                             class="absolute right-0 mt-2 w-60 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700 py-1.5 z-20 text-sm">
-                            @if($isAdminOrMod)
-                            <a href="/samaj/{{ $samaj->slug }}/settings" class="block px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">⚙️ Manage your content</a>
-                            @if($pendingPosts->isNotEmpty() || $pendingMembers->isNotEmpty())
-                            <button type="button" @click="tab = 'pending'" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">🕓 View pending posts</button>
-                            @endif
-                            @endif
-                            <form method="POST" action="/samaj/{{ $samaj->slug }}/pin">
-                                @csrf
-                                <button type="submit" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">{{ $isPinned ? '📌 Unpin Samaj' : '📌 Pin Samaj' }}</button>
-                            </form>
-                            <form method="POST" action="/samaj/{{ $samaj->slug }}/buddy">
-                                @csrf
-                                <button type="submit" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">{{ $isBuddy ? '🤝 Stop being a welcome buddy' : '🤝 Become a welcome buddy' }}</button>
-                            </form>
-                            <div class="px-4 py-2">
-                                <p class="text-xs font-semibold text-gray-400 mb-1">🔔 Notifications</p>
-                                <form method="POST" action="/samaj/{{ $samaj->slug }}/notifications" class="space-y-1">
-                                    @csrf
-                                    @foreach(\App\Domains\Samaj\Models\SamajMember::notificationLevels() as $val => $label)
-                                    <button type="submit" name="level" value="{{ $val }}" class="w-full text-left text-xs px-2 py-1 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 {{ $notificationLevel === $val ? 'font-semibold text-emerald-600' : 'text-gray-600 dark:text-gray-300' }}">
-                                        {{ $notificationLevel === $val ? '✓ ' : '' }}{{ $label }}
-                                    </button>
-                                    @endforeach
-                                </form>
-                            </div>
-                            <button type="button" onclick="submitSamajReport('samaj', {{ $samaj->id }})" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">🚩 Report Samaj</button>
-                            <button type="button" onclick="navigator.clipboard.writeText('{{ url('/samaj/'.$samaj->slug) }}')" class="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">🔗 Share</button>
-                            @if(!$samaj->isOwner(auth()->user()))
-                            <form method="POST" action="/samaj/{{ $samaj->slug }}/leave" onsubmit="return confirm('Leave this Samaj?')">
-                                @csrf
-                                <button class="w-full text-left px-4 py-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20">🚪 Leave Samaj</button>
-                            </form>
-                            @endif
-                        </div>
-                    </div>
                     @endif
                 @else
                     <a href="/login" class="px-5 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Sign in to join</a>
@@ -282,55 +291,122 @@
 
 @auth
 @if($canPost)
-<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 mb-5" x-data="{ composing: false }">
-    <form method="POST" action="/samaj/{{ $samaj->slug }}/posts" @submit="composing = false">
-        @csrf
-        <template x-if="!composing">
-            <button type="button" @click="composing = true; $nextTick(() => $refs.samajComposerBody.focus())"
-                    class="w-full text-left px-4 py-2.5 rounded-full bg-gray-100 dark:bg-gray-700 text-sm text-gray-400">
-                Write something to {{ $samaj->name }}…
-            </button>
-        </template>
-        <div x-show="composing" x-cloak>
-            <textarea x-ref="samajComposerBody" name="body" rows="3" maxlength="5000" required placeholder="Share something with {{ $samaj->name }}…"
-                      class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none">{{ old('body') }}</textarea>
-            @error('body')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
-            <div class="flex justify-end gap-2 mt-2">
-                <button type="button" @click="composing = false" class="px-4 py-2 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">Cancel</button>
-                <button class="px-5 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Post</button>
+@php
+    $_privacyBadge = ['public' => '🌐 Public Samaj', 'closed' => '🔒 Closed Samaj', 'secret' => '🔐 Secret Samaj'][$samaj->privacy] ?? ucfirst($samaj->privacy);
+@endphp
+<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 mb-5" x-data="{ composing: false, postType: 'post' }">
+    <button type="button" @click="composing = true; postType = 'post'; $nextTick(() => $refs.samajComposerBody && $refs.samajComposerBody.focus())"
+            class="w-full text-left px-4 py-2.5 rounded-full bg-gray-100 dark:bg-gray-700 text-sm text-gray-400">
+        Write something to {{ $samaj->name }}…
+    </button>
+
+    {{-- A pop-up rather than an inline expand, so the post-type picker and privacy
+         badge have room — mirrors Facebook's composer screen, adapted: one Samaj's
+         privacy only (no cross-posting to multiple groups, since a post here always
+         belongs to exactly one Samaj), and no "post anonymously" toggle (Samaj posts
+         have no anonymous option today — a real schema question, not decided here). --}}
+    <div x-show="composing" x-cloak
+         class="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/40 p-0 sm:p-4"
+         @keydown.escape.window="composing = false">
+        <div @click.outside="composing = false" class="bg-white dark:bg-gray-800 w-full sm:max-w-lg sm:rounded-2xl shadow-xl h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-700">
+                <h2 class="font-bold text-gray-900 dark:text-white">Write something</h2>
+                <button type="button" @click="composing = false" aria-label="Close" class="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">✕</button>
+            </div>
+
+            <div class="p-5">
+                <p class="text-xs font-semibold text-gray-400 mb-2">To</p>
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">{{ $_privacyBadge }} · {{ $samaj->name }}</span>
+
+                <p class="text-xs font-semibold text-gray-400 mt-4 mb-2">Post type</p>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" @click="postType = 'post'" :class="postType === 'post' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'" class="px-3 py-1.5 rounded-full text-xs font-semibold">📝 Post</button>
+                    @if($samaj->module_qna)
+                    <button type="button" @click="postType = 'question'" :class="postType === 'question' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'" class="px-3 py-1.5 rounded-full text-xs font-semibold">❓ Question</button>
+                    @endif
+                    @if($samaj->module_articles)
+                    <button type="button" @click="postType = 'article'" :class="postType === 'article' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'" class="px-3 py-1.5 rounded-full text-xs font-semibold">📰 Article</button>
+                    @endif
+                    @if($samaj->module_events)
+                    <button type="button" @click="postType = 'event'" :class="postType === 'event' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'" class="px-3 py-1.5 rounded-full text-xs font-semibold">📅 Event</button>
+                    @endif
+                    @if($samaj->module_aid)
+                    <button type="button" @click="postType = 'aid'" :class="postType === 'aid' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'" class="px-3 py-1.5 rounded-full text-xs font-semibold">🤝 Offer/ask for help</button>
+                    @endif
+                    @if($samaj->module_resources)
+                    <button type="button" @click="postType = 'resource'" :class="postType === 'resource' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'" class="px-3 py-1.5 rounded-full text-xs font-semibold">📇 Resource</button>
+                    @endif
+                    @if($samaj->module_chapters)
+                    <button type="button" @click="postType = 'chapter'" :class="postType === 'chapter' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'" class="px-3 py-1.5 rounded-full text-xs font-semibold">📍 Local chapter</button>
+                    @endif
+                    @if($samaj->module_proposals)
+                    <button type="button" @click="postType = 'proposal'" :class="postType === 'proposal' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'" class="px-3 py-1.5 rounded-full text-xs font-semibold">🗳️ Proposal</button>
+                    @endif
+                    @if($isAdminOrMod && $samaj->module_timeline)
+                    <button type="button" @click="postType = 'timeline'" :class="postType === 'timeline' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'" class="px-3 py-1.5 rounded-full text-xs font-semibold">🕓 Timeline</button>
+                    @endif
+                </div>
+
+                {{-- Post: composed right here. Every other type reuses its own existing
+                     create flow (page or tab) rather than a second backend path. --}}
+                <form x-show="postType === 'post'" method="POST" action="/samaj/{{ $samaj->slug }}/posts" @submit="composing = false" class="mt-4">
+                    @csrf
+                    <textarea x-ref="samajComposerBody" name="body" rows="5" maxlength="5000" required placeholder="Share something with {{ $samaj->name }}…"
+                              class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none">{{ old('body') }}</textarea>
+                    @error('body')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
+                    <div class="flex justify-end gap-2 mt-3">
+                        <button type="button" @click="composing = false" class="px-4 py-2 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">Cancel</button>
+                        <button class="px-5 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Post</button>
+                    </div>
+                </form>
+
+                @if($samaj->module_qna)
+                <div x-show="postType === 'question'" class="mt-4 text-center py-4">
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">Questions get their own page, with answers and voting.</p>
+                    <a href="/ask-question?samaj={{ $samaj->slug }}" class="inline-block px-5 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Continue to Ask a question →</a>
+                </div>
+                @endif
+                @if($samaj->module_articles)
+                <div x-show="postType === 'article'" class="mt-4 text-center py-4">
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">Articles get a title, cover image, and a full editor.</p>
+                    <a href="/posts/create?samaj={{ $samaj->slug }}" class="inline-block px-5 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Continue to Write an article →</a>
+                </div>
+                @endif
+                @if($samaj->module_events)
+                <div x-show="postType === 'event'" class="mt-4 text-center py-4">
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">Events get a date, location, and RSVPs.</p>
+                    <a href="/events/create?samaj={{ $samaj->slug }}" class="inline-block px-5 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Continue to Host an event →</a>
+                </div>
+                @endif
+                @if($samaj->module_aid)
+                <div x-show="postType === 'aid'" class="mt-4 text-center py-4">
+                    <button type="button" @click="tab = 'aid'; composing = false" class="inline-block px-5 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Go to the Help tab →</button>
+                </div>
+                @endif
+                @if($samaj->module_resources)
+                <div x-show="postType === 'resource'" class="mt-4 text-center py-4">
+                    <button type="button" @click="tab = 'resources'; composing = false" class="inline-block px-5 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Go to the Resources tab →</button>
+                </div>
+                @endif
+                @if($samaj->module_chapters)
+                <div x-show="postType === 'chapter'" class="mt-4 text-center py-4">
+                    <button type="button" @click="tab = 'chapters'; composing = false" class="inline-block px-5 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Go to the Chapters tab →</button>
+                </div>
+                @endif
+                @if($samaj->module_proposals)
+                <div x-show="postType === 'proposal'" class="mt-4 text-center py-4">
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">Propose something for members to vote on.</p>
+                    <button type="button" @click="tab = 'proposals'; composing = false" class="inline-block px-5 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Go to the Proposals tab →</button>
+                </div>
+                @endif
+                @if($isAdminOrMod && $samaj->module_timeline)
+                <div x-show="postType === 'timeline'" class="mt-4 text-center py-4">
+                    <button type="button" @click="tab = 'timeline'; composing = false" class="inline-block px-5 py-2 rounded-xl text-sm font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Go to the Timeline tab →</button>
+                </div>
+                @endif
             </div>
         </div>
-    </form>
-
-    {{-- Quick actions for this Samaj's own enabled modules only — not FB's generic list. --}}
-    @if($samaj->module_qna || $samaj->module_articles || $samaj->module_proposals || $samaj->module_events || $samaj->module_aid || $samaj->module_resources || $samaj->module_chapters || ($isAdminOrMod && $samaj->module_timeline))
-    <div x-show="!composing" class="flex flex-wrap gap-2 mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
-        @if($samaj->module_qna)
-        <a href="/ask-question?samaj={{ $samaj->slug }}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">❓ Ask a question</a>
-        @endif
-        @if($samaj->module_articles)
-        <a href="/posts/create?samaj={{ $samaj->slug }}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">📝 Write an article</a>
-        @endif
-        @if($samaj->module_events)
-        <a href="/events/create?samaj={{ $samaj->slug }}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">📅 Host an event</a>
-        @endif
-        @if($samaj->module_aid)
-        <button type="button" @click="tab = 'aid'" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">🤝 Offer or ask for help</button>
-        @endif
-        @if($samaj->module_resources)
-        <button type="button" @click="tab = 'resources'" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">📇 Recommend a resource</button>
-        @endif
-        @if($samaj->module_chapters)
-        <button type="button" @click="tab = 'chapters'" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">📍 Find a local chapter</button>
-        @endif
-        @if($samaj->module_proposals)
-        <button type="button" @click="tab = 'proposals'" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">🗳️ Propose something</button>
-        @endif
-        @if($isAdminOrMod && $samaj->module_timeline)
-        <button type="button" @click="tab = 'timeline'" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600">🕓 Add to timeline</button>
-        @endif
     </div>
-    @endif
 </div>
 @endif
 @endauth
@@ -362,7 +438,7 @@
                 <button @click="open = !open" type="button" class="w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" aria-label="Post options">
                     <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 100-4 2 2 0 000 4zm0 6a2 2 0 100-4 2 2 0 000 4zm0 6a2 2 0 100-4 2 2 0 000 4z"/></svg>
                 </button>
-                <div x-show="open" x-cloak @click.outside="open = false" class="absolute right-0 mt-1 w-44 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700 py-1.5 z-10 text-sm">
+                <div x-show="open" x-cloak @click.outside="open = false" class="absolute right-0 mt-1 w-44 max-w-[calc(100vw-2rem)] bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700 py-1.5 z-10 text-sm">
                     <button type="button" onclick="runSamajFactCheck({{ $post->id }})" class="w-full text-left px-3 py-1.5 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">🔎 Check with AI</button>
                     @if($post->user_id !== auth()->id())
                     <button type="button" onclick="submitSamajReport('samaj_post', {{ $post->id }})" class="w-full text-left px-3 py-1.5 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">🚩 Report post</button>

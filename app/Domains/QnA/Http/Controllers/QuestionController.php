@@ -131,7 +131,8 @@ class QuestionController extends Controller
         $query = Question::with(['user', 'category', 'tags'])
             ->withCount('answers')
             ->select('questions.*')
-            ->where('status', '!=', 'pending');
+            ->where('status', '!=', 'pending')
+            ->visibleTo(auth()->user());
 
         if ($request->category) {
             $cat = Category::where('slug', $request->category)->first();
@@ -220,6 +221,8 @@ class QuestionController extends Controller
             ->where('status', '!=', 'pending')
             ->firstOrFail();
 
+        abort_unless($question->isVisibleTo(auth()->user()), 404);
+
         if (\App\Services\ContentViews::record('question', $question->id, $request)) {
             $question->increment('views_count');
         }
@@ -230,6 +233,7 @@ class QuestionController extends Controller
             $relatedQuestions = Question::whereHas('tags', fn($q) => $q->whereIn('tags.id', $tagIds))
                 ->where('id', '!=', $question->id)
                 ->where('status', 'open')
+                ->visibleTo(auth()->user())
                 ->withCount('answers')
                 ->orderByDesc('votes')
                 ->limit(5)
@@ -238,6 +242,7 @@ class QuestionController extends Controller
             $relatedQuestions = Question::where('category_id', $question->category_id)
                 ->where('id', '!=', $question->id)
                 ->where('status', 'open')
+                ->visibleTo(auth()->user())
                 ->withCount('answers')
                 ->latest()
                 ->limit(5)
