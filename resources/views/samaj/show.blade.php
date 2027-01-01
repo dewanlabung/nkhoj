@@ -2,7 +2,7 @@
 @section('title', $samaj->name . ' – Nkhoj Samaj')
 
 @section('content')
-<div x-data="{ tab: 'wall', inviting: false, groupMenu: false }" x-cloak>
+<div x-data="{ tab: '{{ $searchQuery !== '' ? 'search' : 'wall' }}', inviting: false, groupMenu: false }" x-cloak>
 
 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm overflow-hidden mb-6">
     <div class="h-40 relative" style="background:{{ $samaj->cover_url ? "url('{$samaj->cover_url}') center/cover" : 'linear-gradient(135deg,#059669,#0d9488)' }}"></div>
@@ -146,16 +146,24 @@
         @endif
     </div>
 
+    {{-- Search this Samaj's own Wall/Q&A/Articles --}}
+    <form method="GET" action="/samaj/{{ $samaj->slug }}" class="px-3 pb-3">
+        <input type="search" name="q" value="{{ $searchQuery }}" placeholder="🔎 Search this Samaj…"
+               class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+    </form>
+
     {{-- Quick-nav tabs, FB-Groups style (Videos/Photos/Announcements/Events there → our own modules here) --}}
     <div class="flex items-center gap-1 px-3 border-t border-gray-100 dark:border-gray-700 overflow-x-auto">
         @php
             $_tabs = collect([
                 ['key' => 'wall', 'label' => 'Wall', 'show' => true, 'count' => null],
+                ['key' => 'members', 'label' => 'Members', 'show' => true, 'count' => $memberDirectory->count()],
                 ['key' => 'qna', 'label' => 'Q&A', 'show' => $samaj->module_qna, 'count' => $samajQuestions->count()],
                 ['key' => 'articles', 'label' => 'Articles', 'show' => $samaj->module_articles, 'count' => $samajArticles->count()],
                 ['key' => 'timeline', 'label' => 'Timeline', 'show' => $samaj->module_timeline, 'count' => $timelineEntries->count()],
                 ['key' => 'proposals', 'label' => 'Proposals', 'show' => $samaj->module_proposals, 'count' => $proposals->where('status', 'open')->count()],
                 ['key' => 'pending', 'label' => 'Pending', 'show' => ($isAdminOrMod && ($pendingPosts->isNotEmpty() || $pendingMembers->isNotEmpty())) || (!$isAdminOrMod && $pendingPosts->isNotEmpty()), 'count' => $pendingPosts->count() + $pendingMembers->count()],
+                ['key' => 'search', 'label' => 'Search results', 'show' => $searchQuery !== '', 'count' => $searchResults->count()],
             ])->filter(fn ($t) => $t['show']);
         @endphp
         @foreach($_tabs as $t)
@@ -180,6 +188,33 @@
 
 {{-- ───────────────────────── Wall ───────────────────────── --}}
 <div x-show="tab === 'wall'">
+
+@php
+    // A Mission/Goals under this length reads as a placeholder ("Connecting", "To come
+    // along") rather than something a prospective member or visitor can act on.
+    $_thin = fn (?string $v) => trim((string) $v) === '' || mb_strlen(trim($v)) < 20;
+@endphp
+
+@if($isAdminOrMod && ($_thin($samaj->mission) || $_thin($samaj->goals)))
+<div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 text-amber-700 dark:text-amber-400 rounded-xl px-4 py-3 text-sm mb-5 flex items-center justify-between gap-3">
+    <span>📝 Your Mission or Goals looks thin — it's often the first thing someone checks before joining or asking to join.</span>
+    <a href="/samaj/{{ $samaj->slug }}/settings" class="font-semibold whitespace-nowrap hover:underline">Fill it in →</a>
+</div>
+@endif
+
+@if($samaj->mission || $samaj->goals || $samaj->rules)
+<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 mb-5">
+    <p class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">About {{ $samaj->name }}</p>
+    @if($samaj->mission)<p class="text-sm text-gray-700 dark:text-gray-300"><strong>Mission:</strong> {{ $samaj->mission }}</p>@endif
+    @if($samaj->goals)<p class="text-sm text-gray-700 dark:text-gray-300 mt-1"><strong>Goals:</strong> {{ $samaj->goals }}</p>@endif
+    @if($samaj->rules)
+    <details class="mt-2">
+        <summary class="text-xs font-semibold text-gray-500 cursor-pointer">Rules</summary>
+        <p class="text-sm text-gray-600 dark:text-gray-300 mt-1 whitespace-pre-line">{{ $samaj->rules }}</p>
+    </details>
+    @endif
+</div>
+@endif
 
 @auth
 @if($canPost)
@@ -417,10 +452,17 @@
     @if($canPost)
     <form method="POST" action="/samaj/{{ $samaj->slug }}/proposals" class="space-y-2 mb-4">
         @csrf
-        <input type="text" name="title" required maxlength="160" placeholder="Proposal title" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
-        <textarea name="body" required maxlength="5000" rows="2" placeholder="What are we deciding?" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs resize-none"></textarea>
+        <input x-ref="proposalTitle" type="text" name="title" required maxlength="160" placeholder="Proposal title" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+        <textarea x-ref="proposalBody" name="body" required maxlength="5000" rows="2" placeholder="What are we deciding?" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs resize-none"></textarea>
         <div class="flex gap-2">
             <input type="datetime-local" name="voting_deadline" required class="flex-1 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+            @if($isAdminOrMod)
+            <select x-ref="proposalRecurs" name="recurs" title="Remind me to make a successor to this proposal" class="px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+                <option value="">Doesn't recur</option>
+                <option value="weekly">Recurs weekly</option>
+                <option value="monthly">Recurs monthly</option>
+            </select>
+            @endif
             <button class="px-4 py-2 rounded-lg text-xs font-bold text-white" style="background:linear-gradient(135deg,#059669,#0d9488)">Open for voting</button>
         </div>
     </form>
@@ -440,7 +482,14 @@
             <p class="text-xs text-gray-400 mt-2">
                 👍 {{ $p->yes_count }} · 👎 {{ $p->no_count }} · 🤷 {{ $p->abstain_count }}
                 @if($p->status === 'open') · voting closes {{ $p->voting_deadline->diffForHumans() }} @endif
+                @if($p->recurs) · 🔁 recurs {{ $p->recurs }} @endif
             </p>
+
+            @if($isAdminOrMod && $canPost)
+            <button type="button" data-title="{{ $p->title }}" data-body="{{ $p->body }}" data-recurs="{{ $p->recurs }}"
+                    @click="$refs.proposalTitle.value = $el.dataset.title; $refs.proposalBody.value = $el.dataset.body; if ($refs.proposalRecurs) $refs.proposalRecurs.value = $el.dataset.recurs; $refs.proposalTitle.scrollIntoView({behavior:'smooth'}); $refs.proposalTitle.focus()"
+                    class="text-xs font-semibold text-gray-400 hover:text-emerald-600 mt-1">⧉ Duplicate as a new proposal</button>
+            @endif
 
             @if($p->status === 'open' && $canPost)
                 @php($myVote = $p->voteBy(auth()->user()))
@@ -524,6 +573,48 @@
         </div>
     </div>
 </div>
+
+{{-- ───────────────────────── Members ───────────────────────── --}}
+<div x-show="tab === 'members'" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+    <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-3">Members ({{ $memberDirectory->count() }})</h2>
+    <div class="space-y-2">
+        @foreach($memberDirectory as $m)
+        <div class="flex items-center justify-between py-1.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+                @if($m->user->avatar_url)
+                <img src="{{ $m->user->avatar_url }}" class="w-8 h-8 rounded-full object-cover flex-shrink-0">
+                @else
+                <div class="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">{{ strtoupper(substr($m->user->name ?? '?', 0, 1)) }}</div>
+                @endif
+                <span class="text-sm text-gray-700 dark:text-gray-300 truncate">{{ $m->user->name ?? 'Unknown' }}</span>
+            </div>
+            @if($m->role !== 'member')
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0 {{ $m->role === 'owner' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600' : 'bg-gray-100 dark:bg-gray-700 text-gray-500' }}">{{ ucfirst($m->role) }}</span>
+            @endif
+        </div>
+        @endforeach
+    </div>
+</div>
+
+{{-- ───────────────────────── Search results ───────────────────────── --}}
+@if($searchQuery !== '')
+<div x-show="tab === 'search'" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+    <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-3">Search results for "{{ $searchQuery }}" ({{ $searchResults->count() }})</h2>
+    <div class="space-y-3">
+        @forelse($searchResults as $r)
+        <a href="{{ $r['url'] }}" class="block border border-gray-100 dark:border-gray-700 rounded-xl p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50">
+            <div class="flex items-center gap-2 text-xs text-gray-400 mb-1">
+                <span class="font-semibold px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700">{{ ['post' => '💬 Wall post', 'question' => '❓ Q&A', 'article' => '📝 Article'][$r['kind']] }}</span>
+                @if($r['author']) · {{ $r['author'] }} @endif
+            </div>
+            <p class="text-sm text-gray-800 dark:text-gray-200">{{ $r['title'] }}</p>
+        </a>
+        @empty
+        <p class="text-sm text-gray-400">No matches in this Samaj's Wall, Q&A or Articles.</p>
+        @endforelse
+    </div>
+</div>
+@endif
 
 </div>{{-- /x-data --}}
 

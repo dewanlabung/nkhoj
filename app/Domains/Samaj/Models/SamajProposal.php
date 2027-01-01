@@ -18,13 +18,15 @@ class SamajProposal extends Model
     protected $fillable = [
         'samaj_id', 'created_by_id', 'title', 'body', 'voting_deadline',
         'status', 'yes_count', 'no_count', 'abstain_count', 'decided_at',
+        'recurs', 'recurrence_reminded_at',
     ];
 
     protected function casts(): array
     {
         return [
-            'voting_deadline' => 'datetime',
-            'decided_at'      => 'datetime',
+            'voting_deadline'         => 'datetime',
+            'decided_at'              => 'datetime',
+            'recurrence_reminded_at'  => 'datetime',
         ];
     }
 
