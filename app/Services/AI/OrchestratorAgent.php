@@ -26,7 +26,7 @@ class OrchestratorAgent
      * Dispatch a task to the appropriate agent.
      *
      * @param string $task  One of: author_assist, survey_insight, moderation,
-     *                               search_enhance, newsletter
+     *                               search_enhance, newsletter, fact_check
      * @param array  $context  Task-specific payload (see each agent's run() signature)
      */
     public function handle(string $task, array $context): mixed
@@ -37,6 +37,7 @@ class OrchestratorAgent
             'moderation'     => $this->makeAgent(ModerationGuard::class, $this->fastModel)->run($context),
             'search_enhance' => $this->makeAgent(SearchEnhancer::class, $this->fastModel)->run($context),
             'newsletter'     => $this->makeAgent(NewsletterGenerator::class, $this->primaryModel)->run($context),
+            'fact_check'     => $this->makeAgent(FactCheckAgent::class, $this->fastModel)->run($context),
             default          => throw new InvalidArgumentException("Unknown AI task: {$task}"),
         };
     }

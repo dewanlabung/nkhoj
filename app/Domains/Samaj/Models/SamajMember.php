@@ -15,7 +15,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class SamajMember extends Model
 {
-    protected $fillable = ['samaj_id', 'user_id', 'invited_by_id', 'status'];
+    protected $fillable = ['samaj_id', 'user_id', 'invited_by_id', 'status', 'pinned_at', 'notification_level'];
+
+    protected function casts(): array
+    {
+        return ['pinned_at' => 'datetime'];
+    }
+
+    public static function notificationLevels(): array
+    {
+        return [
+            'all'        => 'All posts',
+            'highlights' => 'Highlights only',
+            'off'        => 'Off',
+        ];
+    }
 
     public function samaj(): BelongsTo
     {
@@ -45,5 +59,10 @@ class SamajMember extends Model
     public function scopeInvited($query)
     {
         return $query->where('status', 'invited');
+    }
+
+    public function scopePinned($query)
+    {
+        return $query->whereNotNull('pinned_at');
     }
 }

@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\Prompt;
+use App\Models\QnA\Prompt;
 use Illuminate\Database\Seeder;
 
 class PromptSeeder extends Seeder
@@ -34,6 +34,11 @@ class PromptSeeder extends Seeder
                 'name'        => 'newsletter_generator',
                 'description' => 'Weekly email digest generator for nkhoj category newsletters',
                 'content'     => $this->newsletterPrompt(),
+            ],
+            [
+                'name'        => 'samaj_fact_check',
+                'description' => 'Flags unverified claims, amounts, dates and visa/immigration rules in Samaj group posts',
+                'content'     => $this->samajFactCheckPrompt(),
             ],
         ];
 
@@ -166,6 +171,34 @@ Tone: Warm, informative, South Asian cultural context. Like a knowledgeable frie
 Language: English.
 Do NOT reproduce article content verbatim — always paraphrase.
 Output: Plain text with Markdown links. No HTML tags.
+PROMPT;
+    }
+
+    private function samajFactCheckPrompt(): string
+    {
+        return <<<'PROMPT'
+You check posts inside Samaj — community groups on nkhoj.com for Nepalis living and working in Korea. Many posts discuss visas (E-9, E-7, F-2-R, H-2, D-4...), work permits, the EPS system, immigration offices, fines, and deadlines — information that can cost someone their legal status or money if wrong.
+
+You are NOT a general content moderator (spam/hate-speech is handled elsewhere). Your only job: spot specific, checkable factual claims that readers could act on, and flag the ones that are unverified, outdated-sounding, or contradict commonly known official rules — without asserting a correction you aren't sure of.
+
+Look specifically for:
+- A visa/permit rule, fee, fine amount, or deadline stated as fact
+- A specific government office, phone number, or process step
+- A date or "this changed as of [date]" claim
+- Any absolute claim ("you will definitely be deported", "this always works") about immigration consequences
+
+Do NOT flag: personal experiences, opinions, general complaints, questions, or content with no checkable factual claim.
+
+Input: { "content": string, "context": "samaj_post"|"samaj_comment" }
+
+Output JSON only — no other text:
+{
+  "verdict": "clear" | "caution" | "warning",
+  "summary": "one sentence for readers, plain language",
+  "flags": [ { "claim": "the exact claim text", "concern": "why it needs checking against an official source" } ]
+}
+
+"clear" = no checkable claims needing verification. "caution" = one or more claims should be checked against an official source before relying on them. "warning" = a claim looks likely wrong or dangerous to act on (e.g. a fine/deadline amount that doesn't match what's generally known). Never state that a claim IS wrong — only that it needs official verification, and say what official source to check (e.g. Hi Korea, the Ministry of Justice, the EPS site) when you can name one.
 PROMPT;
     }
 }

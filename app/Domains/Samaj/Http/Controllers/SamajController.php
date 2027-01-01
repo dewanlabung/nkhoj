@@ -157,22 +157,37 @@ class SamajController extends Controller
         $isAdminOrMod = $samaj->isAdminOrMod($viewer);
         $canPost = $samaj->canPost($viewer);
 
+        // "Most relevant" ranks by engagement (likes+comments) like the FB Groups sort control;
+        // "newest" is the plain chronological feed. Default matches the pre-redesign behaviour.
+        $sort = $request->query('sort') === 'relevant' ? 'relevant' : 'newest';
+
         $posts = SamajPost::where('samaj_id', $samaj->id)
-            ->when(!$isAdminOrMod, fn ($q) => $q->where(function ($qq) use ($viewer) {
-                $qq->where('status', 'published');
-                if ($viewer) {
-                    $qq->orWhere('user_id', $viewer->id);
-                }
-            }))
+            ->where('status', 'published')
             ->where('is_spam_hidden', false)
             ->with(['author', 'comments.user'])
             ->withCount('comments')
-            ->latest()
-            ->paginate(15);
+            ->when($sort === 'relevant', fn ($q) => $q->orderByRaw('(likes_count + comments_count) DESC')->latest())
+            ->when($sort === 'newest', fn ($q) => $q->latest())
+            ->paginate(15)
+            ->withQueryString();
 
         $pendingMembers = $isAdminOrMod
             ? SamajMember::where('samaj_id', $samaj->id)->where('status', 'pending')->with('user')->latest()->get()
             : collect();
+
+        // A dedicated queue (FB's "View pending posts"), separate from the main wall so admins
+        // aren't hunting for "Awaiting approval" badges mixed into the regular feed. A non-admin
+        // author still sees their own pending post here (same as before the redesign), just not
+        // mixed into everyone else's wall.
+        $pendingPosts = SamajPost::where('samaj_id', $samaj->id)->where('status', 'pending')
+            ->when(!$isAdminOrMod, fn ($q) => $viewer ? $q->where('user_id', $viewer->id) : $q->whereRaw('1=0'))
+            ->with('author')->latest()->get();
+
+        $memberRow = $samaj->memberRowFor($viewer);
+        $isPinned = (bool) $memberRow?->pinned_at;
+        $notificationLevel = $memberRow?->notification_level ?? 'all';
+
+        $memberAvatars = $samaj->approvedUsers()->limit(6)->get(['users.id', 'users.name', 'users.avatar_url']);
 
         $timelineEntries = $samaj->module_timeline
             ? ($isAdminOrMod
@@ -197,8 +212,9 @@ class SamajController extends Controller
             : collect();
 
         return view('samaj.show', compact(
-            'samaj', 'posts', 'membershipStatus', 'isAdminOrMod', 'canPost', 'pendingMembers',
-            'timelineEntries', 'proposals', 'samajQuestions', 'samajArticles'
+            'samaj', 'posts', 'membershipStatus', 'isAdminOrMod', 'canPost', 'pendingMembers', 'pendingPosts',
+            'timelineEntries', 'proposals', 'samajQuestions', 'samajArticles',
+            'sort', 'isPinned', 'notificationLevel', 'memberAvatars'
         ));
     }
 
@@ -655,5 +671,61 @@ class SamajController extends Controller
         \App\Domains\Samaj\Services\ProposalVoting::decide($proposal);
 
         return back()->with('success', 'Proposal closed: ' . $proposal->fresh()->status . '.');
+    }
+
+    /** Pin/unpin this Samaj on the current member's own list — a personal bookmark, not a moderation action. */
+    public function togglePin(string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to pin it.');
+
+        $member = $samaj->memberRowFor($user);
+        $member->update(['pinned_at' => $member->pinned_at ? null : now()]);
+
+        return back()->with('success', $member->pinned_at ? 'Pinned ' . $samaj->name . '.' : 'Unpinned ' . $samaj->name . '.');
+    }
+
+    public function setNotificationLevel(Request $request, string $slug)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        $user = auth()->user();
+        abort_unless($samaj->canPost($user), 403, 'Join this Samaj to manage its notifications.');
+
+        $data = $request->validate(['level' => 'required|in:all,highlights,off']);
+
+        $samaj->memberRowFor($user)->update(['notification_level' => $data['level']]);
+
+        return back()->with('success', 'Notification setting updated.');
+    }
+
+    /**
+     * On-demand AI check of a wall post for unverified visa/immigration claims — run when a
+     * reader clicks "Check with AI", not automatically on every post. Keeps the AI gateway call
+     * (network latency, external dependency) off the post-creation write path, the same way
+     * AIController's endpoints are triggered interactively rather than fired on every save; see
+     * App\Services\AI\FactCheckAgent and the samaj_fact_check prompt for what it actually checks.
+     */
+    public function factCheckPost(string $slug, int $postId)
+    {
+        $samaj = Samaj::where('slug', $slug)->firstOrFail();
+        abort_unless($samaj->isVisibleTo(auth()->user()), 403);
+
+        $post = SamajPost::where('samaj_id', $samaj->id)->where('id', $postId)->firstOrFail();
+
+        try {
+            $result = app(\App\Services\AI\OrchestratorAgent::class)->handle('fact_check', [
+                'content' => $post->body,
+                'context' => 'samaj_post',
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'verdict' => 'caution',
+                'summary' => 'Could not reach the AI checker right now — try again shortly.',
+                'flags'   => [],
+            ], 200);
+        }
+
+        return response()->json($result);
     }
 }
