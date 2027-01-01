@@ -18,8 +18,25 @@ class VisaProgress
             'income' => 0,
             'volunteer' => 0,
             'kiip' => 5,
+            'routes' => [
+                'रोजगार भिसा: E-9 > E-7-4 > F-2-R > F-5',
+                'रोजगार भिसा (क्षेत्रीय): E-9 > E-7-4R > F-2-R > F-5',
+                'विद्यार्थी भिसा: D-4 > D-2 > F-2-R > F-5',
+                'विद्यार्थी भिसा (अर्को बाटो): D-4 > D-2 > E-7-2 > F-2-7 > F-5',
+            ],
             'checklist' => ['कर बाँकी नभएको प्रमाण', 'स्वास्थ्य बीमा शुल्क नियमित', 'आपराधिक रेकर्ड प्रमाणपत्र', 'सम्पत्ति वा निक्षेपको कागजात'],
         ];
+    }
+
+    /** @return array<int, array{label: string, codes: string[]}> lines like "name: A > B > C" */
+    public static function routes(): array
+    {
+        return collect(self::targets()['routes'])->map(function (string $line) {
+            [$label, $path] = array_pad(explode(':', $line, 2), 2, null);
+            [$label, $path] = $path === null ? ['', $label] : [trim($label), $path];
+
+            return ['label' => $label, 'codes' => array_values(array_filter(array_map('trim', explode('>', $path))))];
+        })->filter(fn ($route) => count($route['codes']) > 1)->values()->all();
     }
 
     public static function today(): Carbon

@@ -52,10 +52,10 @@ class VisaPathTest extends TestCase
     {
         $finder = app(PathFinder::class);
         $rules = VisaRule::all();
-        $this->assertSame(['E-7-4>F-5'], $this->codes($finder->find($rules, 'E-9', 'F-5', [])));
+        $this->assertSame(['E-7-4>F-5', 'E-7-4R>F-2-R>F-5'], $this->codes($finder->find($rules, 'E-9', 'F-5', [])));
 
         $married = $finder->find($rules, 'E-9', 'F-5', ['married' => 1]);
-        $this->assertSame(['F-6>F-5', 'E-7-4>F-5'], $this->codes($married));
+        $this->assertSame(['F-6>F-5', 'E-7-4>F-5', 'E-7-4R>F-2-R>F-5'], $this->codes($married));
 
         $route = $finder->find($rules, 'E-9', 'F-5', ['kiip' => 2, 'years_korea' => 5])['routes'][0];
         $this->assertSame(['met', 'unknown', 'unknown'], array_column($route['steps'][0]['conditions'], 'state'));
@@ -91,6 +91,18 @@ class VisaPathTest extends TestCase
         VisaType::where('code', 'E-9')->update(['requirements' => 'admin text']);
         (require database_path('migrations/2027_01_24_000000_fill_visa_content.php'))->up();
         $this->assertSame('admin text', VisaType::firstWhere('code', 'E-9')->requirements);
+    }
+
+    public function test_the_owners_work_and_student_routes(): void
+    {
+        $finder = app(PathFinder::class);
+        $this->assertEqualsCanonicalizing(['F-2-R>F-5', 'E-7-2>F-2-7>F-5'], array_values(array_intersect($this->codes($finder->find(VisaRule::all(), 'D-2', 'F-5', [])), ['F-2-R>F-5', 'E-7-2>F-2-7>F-5'])));
+        $this->get('/visa')->assertOk()->assertSee('मुख्य बाटोहरू')->assertSee('विद्यार्थी भिसा (अर्को बाटो)')->assertSee('href="/visa/E-7-4R"', false);
+        $this->get('/visa/E-7-4R')->assertOk();
+        $this->get('/visa/path')->assertOk()->assertSee('F-2-7');
+
+        $this->actingAs($this->user('admin'))->post('/admin/visa/targets', ['income' => 0, 'volunteer' => 0, 'kiip' => 5, 'routes' => "New: D-2 > F-5\nnot a route"])->assertSessionHasNoErrors();
+        $this->assertSame([['label' => 'New', 'codes' => ['D-2', 'F-5']]], \App\Domains\Visa\Services\VisaProgress::routes());
     }
 
     public function test_admin_edits_rules(): void

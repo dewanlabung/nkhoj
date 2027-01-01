@@ -155,6 +155,8 @@
     </section>
     @endif
 
+    @include('visa._routes')
+
     <section id="types" x-data="{ group: '' }">
         <h2 class="font-bold text-gray-900 dark:text-white mb-2">कोरियाका भिसा</h2>
         <div class="flex flex-wrap gap-2 mb-3">

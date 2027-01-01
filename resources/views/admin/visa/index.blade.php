@@ -42,7 +42,8 @@
             <label class="text-xs font-semibold text-gray-500">KIIP level<input type="number" min="0" max="5" name="kiip" value="{{ $targets['kiip'] }}" class="{{ $field }}"></label>
         </div>
         <label class="block text-xs font-semibold text-gray-500">Checklist, one per line<textarea name="checklist" rows="5" class="{{ $field }}">{{ implode("\n", $targets['checklist']) }}</textarea></label>
-        <button class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Save targets</button>
+        <label class="block text-xs font-semibold text-gray-500">Main routes shown to everyone, one per line as <code>name: E-9 &gt; E-7-4 &gt; F-5</code><textarea name="routes" rows="5" class="{{ $field }}">{{ implode("\n", $targets['routes']) }}</textarea></label>
+        <button class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Save targets and routes</button>
     </form>
 </div>
 @endsection

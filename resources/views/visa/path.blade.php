@@ -14,6 +14,7 @@
         <label class="text-xs font-semibold text-gray-500">लक्ष्य भिसा<select name="to" class="{{ $field }}"><option value="">—</option>@foreach($types as $t)<option value="{{ $t->code }}" @selected($to === $t->code)>{{ $t->code }} · {{ $t->name_ne }}</option>@endforeach</select></label>
         <button class="px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-semibold">बाटो हेर्नुहोस्</button>
     </form>
+    @include('visa._routes')
     @if($preview)<p class="text-xs font-semibold text-amber-600">Admin preview: includes unchecked rules that members cannot see.</p>@endif
     @if($from && $to)
         @if($from === $to)<p class="{{ $card }} text-sm text-gray-700 dark:text-gray-200">तपाईं यही भिसामा हुनुहुन्छ।</p>

@@ -109,10 +109,12 @@ class VisaAdminController extends BaseAdminController
         $this->requireAdmin();
         $data = $request->validate([
             'income' => 'required|integer|min:0|max:1000000', 'volunteer' => 'required|integer|min:0|max:100000',
-            'kiip' => 'required|integer|min:0|max:5', 'checklist' => 'nullable|string|max:3000',
+            'kiip' => 'required|integer|min:0|max:5', 'checklist' => 'nullable|string|max:3000', 'routes' => 'nullable|string|max:3000',
         ]);
         $data['checklist'] = array_slice(array_values(array_unique(array_filter(array_map('trim', preg_split('/\R/u', (string) ($data['checklist'] ?? '')))))), 0, 30);
-        $settings->merge(['visa' => ['income' => (int) $data['income'], 'volunteer' => (int) $data['volunteer'], 'kiip' => (int) $data['kiip'], 'checklist' => $data['checklist']]]);
+        $routes = isset($data['routes']) ? array_slice(array_values(array_filter(array_map('trim', preg_split('/\R/u', $data['routes'])))), 0, 20) : null;
+        $settings->merge(['visa' => ['income' => (int) $data['income'], 'volunteer' => (int) $data['volunteer'], 'kiip' => (int) $data['kiip'], 'checklist' => $data['checklist']]
+            + ($request->has('routes') ? ['routes' => $routes ?? []] : [])]);
 
         return redirect('/admin/visa')->with('success', 'Goal targets saved.');
     }
