@@ -24,11 +24,18 @@
         </div>
     </div>
 
+    @if($samaj ?? null)
+    <div class="mb-5 px-4 py-3 bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 rounded-xl text-brand-700 dark:text-brand-400 text-sm">
+        Writing inside <a href="/samaj/{{ $samaj->slug }}" class="font-semibold underline">{{ $samaj->name }}</a> — this article will show on its page.
+    </div>
+    @endif
+
     <form method="POST" action="/posts" enctype="multipart/form-data" id="article-form" class="composer-form"
         @submit="$refs.tagsHidden.value = tags.join(', ')">
         @csrf
         <input type="hidden" name="post_format" value="article">
         <input type="hidden" name="tags" x-ref="tagsHidden" :value="tags.join(', ')">
+        @if($samaj ?? null)<input type="hidden" name="samaj_id" value="{{ $samaj->id }}">@endif
 
         {{-- Two-column WordPress layout --}}
         <div class="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-6 items-start">

@@ -353,25 +353,27 @@ class ContentController extends BaseAdminController
         return back()->with('success', 'Recipe deleted.');
     }
 
-    // ── Communities ────────────────────────────────────────────
+    // ── Samaj ──────────────────────────────────────────────────
 
-    public function communities(Request $request)
+    public function samaj(Request $request)
     {
         $this->requireAdmin();
-        $query = \App\Domains\Community\Models\Community::with('creator');
+        $query = \App\Domains\Samaj\Models\Samaj::with('creator');
         if ($request->filled('q')) $query->where('name', 'like', '%' . $request->q . '%');
         $perPage = max(10, min(100, (int) $request->input('per_page', 20)));
-        return view('admin.communities', [
-            'communities' => $query->latest()->paginate($perPage)->withQueryString(),
+        return view('admin.samaj', [
+            'samajs' => $query->latest()->paginate($perPage)->withQueryString(),
             'stats' => [
-                'total'   => \App\Domains\Community\Models\Community::count(),
-                'public'  => \App\Domains\Community\Models\Community::where('privacy', 'public')->count(),
-                'pending_posts' => \App\Domains\Community\Models\CommunityPost::where('status', 'pending')->count(),
+                'total'   => \App\Domains\Samaj\Models\Samaj::count(),
+                'public'  => \App\Domains\Samaj\Models\Samaj::where('privacy', 'public')->count(),
+                'pending_posts' => \App\Domains\Samaj\Models\SamajPost::where('status', 'pending')->count(),
+                'pending_timeline' => \App\Domains\Samaj\Models\SamajTimelineEntry::where('status', 'pending')->count(),
+                'open_proposals' => \App\Domains\Samaj\Models\SamajProposal::where('status', 'open')->count(),
             ],
         ]);
     }
 
-    public function bulkCommunityAction(Request $request)
+    public function bulkSamajAction(Request $request)
     {
         $this->requireAdmin();
         $data = $request->validate([
@@ -381,27 +383,27 @@ class ContentController extends BaseAdminController
         ]);
 
         match ($data['action']) {
-            'feature'   => \App\Domains\Community\Models\Community::whereIn('id', $data['ids'])->update(['is_featured' => true]),
-            'unfeature' => \App\Domains\Community\Models\Community::whereIn('id', $data['ids'])->update(['is_featured' => false]),
-            'delete'    => \App\Domains\Community\Models\Community::whereIn('id', $data['ids'])->delete(),
+            'feature'   => \App\Domains\Samaj\Models\Samaj::whereIn('id', $data['ids'])->update(['is_featured' => true]),
+            'unfeature' => \App\Domains\Samaj\Models\Samaj::whereIn('id', $data['ids'])->update(['is_featured' => false]),
+            'delete'    => \App\Domains\Samaj\Models\Samaj::whereIn('id', $data['ids'])->delete(),
         };
 
         return back()->with('success', 'Bulk action applied.');
     }
 
-    public function toggleCommunityFeatured(int $id)
+    public function toggleSamajFeatured(int $id)
     {
         $this->requireAdmin();
-        $community = \App\Domains\Community\Models\Community::findOrFail($id);
-        $community->update(['is_featured' => !$community->is_featured]);
-        return back()->with('success', $community->is_featured ? 'Community featured.' : 'Community unfeatured.');
+        $samaj = \App\Domains\Samaj\Models\Samaj::findOrFail($id);
+        $samaj->update(['is_featured' => !$samaj->is_featured]);
+        return back()->with('success', $samaj->is_featured ? 'Samaj featured.' : 'Samaj unfeatured.');
     }
 
-    public function deleteCommunity(int $id)
+    public function deleteSamaj(int $id)
     {
         $this->requireAdmin();
-        \App\Domains\Community\Models\Community::findOrFail($id)->delete();
-        return back()->with('success', 'Community deleted.');
+        \App\Domains\Samaj\Models\Samaj::findOrFail($id)->delete();
+        return back()->with('success', 'Samaj deleted.');
     }
 
     // ── Event Categories ─────────────────────────────────────────

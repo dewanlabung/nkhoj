@@ -138,6 +138,12 @@ class QuestionController extends Controller
             if ($cat) $query->where('category_id', $cat->id);
         }
 
+        $samaj = null;
+        if ($request->filled('samaj')) {
+            $samaj = \App\Domains\Samaj\Models\Samaj::where('slug', $request->samaj)->first();
+            if ($samaj) $query->where('samaj_id', $samaj->id);
+        }
+
         // Quora-style personalized feed: only questions filed under a Topic this user follows.
         if ($tab === 'following') {
             $followedTopicIds = auth()->id()
@@ -201,7 +207,7 @@ class QuestionController extends Controller
             default      => $query->latest()->paginate($perPage),
         };
 
-        return view('questions.index', array_merge(compact('questions', 'tab', 'search', 'window', 'tabs'), $this->sidebarData()));
+        return view('questions.index', array_merge(compact('questions', 'tab', 'search', 'window', 'tabs', 'samaj'), $this->sidebarData()));
     }
 
     public function show(\Illuminate\Http\Request $request, string $slug)
@@ -269,12 +275,21 @@ class QuestionController extends Controller
         ));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $categories = Category::where('is_active', true)->orderBy('sort_order')->get();
         $tags       = Tag::orderBy('name_en')->get();
         $customFields = CustomField::activeFor('question')->where('show_in_registration', true)->values();
-        return view('questions.ask', array_merge(compact('categories', 'tags', 'customFields'), $this->sidebarData()));
+
+        $samaj = null;
+        if ($request->filled('samaj')) {
+            $samaj = \App\Domains\Samaj\Models\Samaj::where('slug', $request->samaj)->first();
+            if ($samaj && (!$samaj->module_qna || !$samaj->canPost(auth()->user()))) {
+                $samaj = null;
+            }
+        }
+
+        return view('questions.ask', array_merge(compact('categories', 'tags', 'customFields', 'samaj'), $this->sidebarData()));
     }
 
     public function store(Request $request)
@@ -284,11 +299,20 @@ class QuestionController extends Controller
             'content'     => 'nullable|string',
             'category_id' => 'nullable|exists:categories,id',
             'tags'        => 'nullable|string',
+            'samaj_id'    => 'nullable|exists:samajs,id',
             'agree'       => 'accepted',
         ]);
 
         if (!auth()->check()) {
             return redirect()->route('login')->with('error', 'Please login to ask a question.');
+        }
+
+        // A samaj_id is only honored when the Samaj actually allows Q&A and the asker is an
+        // approved member — never trust the hidden field alone.
+        $samaj = null;
+        if ($request->filled('samaj_id')) {
+            $samaj = \App\Domains\Samaj\Models\Samaj::find($request->samaj_id);
+            abort_if($samaj && (!$samaj->module_qna || !$samaj->canPost(auth()->user())), 403, 'You must be an approved member to ask a question in this Samaj.');
         }
 
         // Custom fields are checked before the question is created, so a bad value never
@@ -310,9 +334,10 @@ class QuestionController extends Controller
             $imagePath = $this->saveOptimizedThumbnail($request->file('featured_image'), 'questions');
         }
 
-        $question = DB::transaction(function () use ($request, $slug, $imagePath, $customFieldInput) {
+        $question = DB::transaction(function () use ($request, $slug, $imagePath, $customFieldInput, $samaj) {
             $question = Question::create([
                 'user_id'        => auth()->id(),
+                'samaj_id'       => $samaj?->id,
                 'title'          => $request->title,
                 'slug'           => $slug,
                 'content'        => $request->content,

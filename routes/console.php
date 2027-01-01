@@ -66,6 +66,11 @@ Schedule::command('messages:purge-expired')->hourly();
 // Purge expired 24-hour stories
 Schedule::command('stories:purge-expired')->hourly();
 
+Artisan::command('samaj:close-expired-proposals', function () {
+    $this->info('Closed ' . \App\Domains\Samaj\Services\ProposalVoting::closeExpired() . ' proposal(s).');
+})->purpose('Tally and decide Samaj proposals whose voting deadline has passed');
+Schedule::command('samaj:close-expired-proposals')->everyFiveMinutes()->withoutOverlapping();
+
 // Clean old log table entries
 Schedule::command('logs:clean')->daily();
 

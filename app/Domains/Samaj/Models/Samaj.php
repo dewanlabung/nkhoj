@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Domains\Community\Models;
+namespace App\Domains\Samaj\Models;
 
 use App\Domains\Blog\Models\Category;
 use App\Models\UserEngagement\User;
@@ -10,20 +10,26 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-class Community extends Model
+class Samaj extends Model
 {
     use SoftDeletes;
 
     protected $fillable = [
-        'uuid', 'name', 'slug', 'description', 'category_id', 'created_by_id',
-        'privacy', 'require_post_approval', 'cover_url', 'icon_url',
-        'members_count', 'posts_count', 'is_featured',
+        'uuid', 'name', 'slug', 'description', 'rules', 'mission', 'goals', 'category_id', 'created_by_id',
+        'privacy', 'require_post_approval',
+        'module_qna', 'module_articles', 'module_timeline', 'module_proposals', 'module_events',
+        'cover_url', 'icon_url', 'members_count', 'posts_count', 'is_featured',
     ];
 
     protected function casts(): array
     {
         return [
             'require_post_approval' => 'boolean',
+            'module_qna'            => 'boolean',
+            'module_articles'       => 'boolean',
+            'module_timeline'       => 'boolean',
+            'module_proposals'      => 'boolean',
+            'module_events'         => 'boolean',
             'is_featured'           => 'boolean',
         ];
     }
@@ -40,25 +46,35 @@ class Community extends Model
 
     public function admins(): HasMany
     {
-        return $this->hasMany(CommunityAdmin::class);
+        return $this->hasMany(SamajAdmin::class);
     }
 
     public function members(): HasMany
     {
-        return $this->hasMany(CommunityMember::class);
+        return $this->hasMany(SamajMember::class);
     }
 
     /** Approved members only, as actual User models (for member lists / mention pickers). */
     public function approvedUsers(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'community_members')
+        return $this->belongsToMany(User::class, 'samaj_members')
             ->wherePivot('status', 'approved')
             ->withTimestamps();
     }
 
     public function posts(): HasMany
     {
-        return $this->hasMany(CommunityPost::class);
+        return $this->hasMany(SamajPost::class);
+    }
+
+    public function timelineEntries(): HasMany
+    {
+        return $this->hasMany(SamajTimelineEntry::class);
+    }
+
+    public function proposals(): HasMany
+    {
+        return $this->hasMany(SamajProposal::class);
     }
 
     public function scopeVisibleTo($query, ?User $viewer)
@@ -90,6 +106,12 @@ class Community extends Model
         return $this->adminRoleFor($user) !== null;
     }
 
+    /** The creator/owner can never be removed or demoted from admins — enforced here, not just in the UI. */
+    public function isOwner(?User $user): bool
+    {
+        return $user !== null && $user->id === $this->created_by_id;
+    }
+
     public function membershipStatusFor(?User $user): ?string
     {
         if (!$user) {
@@ -116,5 +138,11 @@ class Community extends Model
     public function canPost(?User $user): bool
     {
         return $this->membershipStatusFor($user) === 'approved';
+    }
+
+    /** Admins able to approve another admin's timeline entry (everyone but its author — see SamajTimelineEntry). */
+    public function adminCount(): int
+    {
+        return $this->admins->count();
     }
 }

@@ -100,10 +100,18 @@ class DashboardController extends Controller
         $validFormats = ['article','sorted_list','table_of_contents','trivia_quiz','personality_quiz','poll'];
         if (!in_array($postFormat, $validFormats)) $postFormat = 'article';
 
+        $samaj = null;
+        if (request()->filled('samaj')) {
+            $samaj = \App\Domains\Samaj\Models\Samaj::where('slug', request('samaj'))->first();
+            if ($samaj && (!$samaj->module_articles || !$samaj->canPost(auth()->user()))) {
+                $samaj = null;
+            }
+        }
+
         if ($postFormat === 'poll') {
             return view('dashboard.create-poll', compact('categories', 'allTags'));
         }
-        return view('dashboard.create', compact('categories', 'allTags', 'postFormat', 'topicRequirement'));
+        return view('dashboard.create', compact('categories', 'allTags', 'postFormat', 'topicRequirement', 'samaj'));
     }
 
     public function store(Request $request)
@@ -127,12 +135,21 @@ class DashboardController extends Controller
             'sources.*.url'    => 'nullable|string|max:500',
             'article_faq_q'   => 'nullable|array',
             'article_faq_a'   => 'nullable|array',
+            'samaj_id'         => 'nullable|exists:samajs,id',
         ];
 
         $data = $request->validate($rules);
 
         if (!empty($data['category_id'])) {
             $this->guardTopicChoice((int) $data['category_id'], $data['post_format'] ?? null);
+        }
+
+        // A samaj_id is only honored when the Samaj actually allows Articles and the author is
+        // an approved member — never trust the hidden field alone.
+        $samaj = null;
+        if (!empty($data['samaj_id'])) {
+            $samaj = \App\Domains\Samaj\Models\Samaj::find($data['samaj_id']);
+            abort_if($samaj && (!$samaj->module_articles || !$samaj->canPost(auth()->user())), 403, 'You must be an approved member to write an article in this Samaj.');
         }
 
         $thumbnailUrl = $this->savedImageAddress($data['thumbnail_url'] ?? null);
@@ -161,6 +178,7 @@ class DashboardController extends Controller
         $postData = [
             'uuid'          => Str::uuid(),
             'author_id'     => auth()->id(),
+            'samaj_id'      => $samaj?->id,
             'category_id'   => $data['category_id'],
             'slug'          => $slug,
             'title'         => $data['title'],
@@ -201,6 +219,10 @@ class DashboardController extends Controller
                 'caption'    => $post->title,
                 'expires_at' => now()->addHours(24),
             ]);
+        }
+
+        if ($samaj) {
+            return redirect("/samaj/{$samaj->slug}")->with('success', 'Article saved!');
         }
 
         return redirect('/posts/mine')->with('success', 'Article saved!');

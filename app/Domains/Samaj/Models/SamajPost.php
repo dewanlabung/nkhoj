@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Domains\Community\Models;
+namespace App\Domains\Samaj\Models;
 
 use App\Models\UserEngagement\User;
 use Illuminate\Database\Eloquent\Model;
@@ -8,20 +8,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-class CommunityPost extends Model
+class SamajPost extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['uuid', 'community_id', 'user_id', 'body', 'status'];
+    protected $fillable = ['uuid', 'samaj_id', 'user_id', 'body', 'status'];
 
     protected function casts(): array
     {
         return ['is_spam_hidden' => 'boolean'];
     }
 
-    public function community(): BelongsTo
+    public function samaj(): BelongsTo
     {
-        return $this->belongsTo(Community::class);
+        return $this->belongsTo(Samaj::class);
     }
 
     public function author(): BelongsTo
@@ -31,12 +31,12 @@ class CommunityPost extends Model
 
     public function comments(): HasMany
     {
-        return $this->hasMany(CommunityPostComment::class);
+        return $this->hasMany(SamajPostComment::class);
     }
 
     public function likes(): HasMany
     {
-        return $this->hasMany(CommunityPostLike::class);
+        return $this->hasMany(SamajPostLike::class);
     }
 
     public function isLikedBy(?User $user): bool
