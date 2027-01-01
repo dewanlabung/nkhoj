@@ -70,7 +70,7 @@ class AiArticleParserTest extends TestCase
         $this->assertStringNotContainsString('**', $parsed['body']);
         $lines = explode("\n", $parsed['body']);
         $this->assertCount(2, $lines);
-        $this->assertSame('First line  with a tag.', $lines[0]);
+        $this->assertSame('First line with a tag.', $lines[0]);
         $this->assertSame('Bold second line.', $lines[1]);
     }
 
@@ -92,7 +92,7 @@ class AiArticleParserTest extends TestCase
         $parsed = AiArticleParser::parse($text, false);
 
         $this->assertSame('Bold Title tag', $parsed['title']);
-        $this->assertSame('An  excerpt with  markdown', $parsed['excerpt']);
+        $this->assertSame('An excerpt with markdown', $parsed['excerpt']);
     }
 
     public function test_clean_strips_html_tags_and_markdown_markers(): void
