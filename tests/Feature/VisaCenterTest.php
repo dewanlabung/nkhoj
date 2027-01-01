@@ -368,4 +368,27 @@ class VisaCenterTest extends TestCase
         // Without script, the page comes back filled in.
         $this->actingAs($member)->from('/visa/test/profile')->post('/visa/test/profile', ['consent' => 1, 'answers' => [$at['assets'] => 'abc', $at['age'] => '29']])->assertRedirect('/visa/test/profile')->assertSessionHasInput('answers');
     }
+
+    public function test_the_next_step_is_shown_once_and_time_passing_is_not_readiness(): void
+    {
+        $member = $this->user();
+        $this->actingAs($member)->post('/visa/me', $this->journey())->assertSessionHasNoErrors();
+        $profile = VisaProfile::firstWhere('user_id', $member->id);
+        $profile->update(['details' => ['next_code' => 'F-2-R', 'next_date' => '2027-07', 'entry_date' => '2022-07-01'] + $profile->details]);
+        $ready = function () use ($member) {
+            $html = $this->actingAs($member)->get('/visa')->assertOk()->getContent();
+            $this->assertSame(1, preg_match('/>तयारी<\/span>\s*<span[^>]*>(\d+%)</u', $html, $m));
+
+            return [$m[1], $html];
+        };
+
+        [$before, $html] = $ready();
+        // The journey is drawn on the summary and on its own tab: one node in each.
+        $this->assertSame(2, substr_count($html, 'font-bold text-sm text-gray-900 dark:text-white">F-2-R</p>'));
+        $this->assertStringContainsString('अर्को कदममा 2027-07, योजनामा 2028-08', $html);
+
+        // A nearer target year moves only the time bar, not the readiness figure.
+        $profile->update(['details' => ['goal_date' => '2028-12'] + $profile->details]);
+        $this->assertSame($before, $ready()[0]);
+    }
 }

@@ -2,7 +2,9 @@
 @php
     $d = $profile?->details ?? [];
     $soon = collect([['भिसा', $visa], ['श्रम करार', $contract]])->filter(fn ($x) => $x[1] && ($x[1]['expired'] || $x[1]['left'] <= 180))->sortBy(fn ($x) => $x[1]['expired'] ? -1 : $x[1]['left'])->first();
-    $short = collect($prep['bars'])->first(fn ($b) => $b['percent'] < 100);
+    // Time passing is not progress, so it counts neither as readiness nor as the thing to do.
+    $work = collect($prep['bars'])->where('measure', '!=', 'time')->values()->all();
+    $short = collect($work)->first(fn ($b) => $b['percent'] < 100);
     $hint = collect($readiness)->pluck('hint')->filter()->first();
     [$text, $button, $action] = match (true) {
         !$visa && !$contract => ['भिसा र श्रम करार सकिने मिति राख्नुहोस्, अनि बाँकी दिन देखिन्छ।', 'मिति राख्ने', "visaOpen('dates')"],
@@ -12,7 +14,7 @@
         (bool) $short => [$short['label'] . ' अझै पुगेको छैन।', 'तयारी हेर्ने →', "go('readiness')"],
         default => ['अहिले राखिएका लक्ष्य पूरा देखिन्छन्। विवरण बदलिँदा अद्यावधिक गर्नुहोस्।', 'यात्रा हेर्ने →', "go('journey')"],
     };
-    $percents = collect($prep['bars'] ?: $readiness)->pluck('percent');
+    $percents = collect($work ?: $readiness)->pluck('percent');
     $nextCode = $d['next_code'] ?? ($suggested[0]['steps'][0]['rule']->to_code ?? null);
     $tiles = [
         ['अर्को कदम', $nextCode ?? '—', $d['next_date'] ?? (($d['next_code'] ?? null) ? '' : ($nextCode ? 'सम्भावित' : '')), 'journey'],
