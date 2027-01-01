@@ -187,6 +187,24 @@ class Samaj extends Model
         return $postsToday >= $this->member_post_limit_per_day;
     }
 
+    /**
+     * Chapters have no admin-moderation gate at creation (unlike the Aid board and Resource
+     * directory — see SamajChapter's docblock), so this is the only thing stopping a member
+     * from spamming new chapter names: at most one new chapter per member per week. Admins
+     * and mods are exempt, same as the daily post limit above.
+     */
+    public function memberHitChapterCreationLimit(?User $user): bool
+    {
+        if ($this->isAdminOrMod($user) || !$user) {
+            return false;
+        }
+
+        return SamajChapter::where('samaj_id', $this->id)
+            ->where('created_by_id', $user->id)
+            ->where('created_at', '>=', now()->subWeek())
+            ->exists();
+    }
+
     /** Admins able to approve another admin's timeline entry (everyone but its author — see SamajTimelineEntry). */
     public function adminCount(): int
     {

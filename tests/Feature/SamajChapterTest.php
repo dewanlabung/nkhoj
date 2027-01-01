@@ -65,6 +65,77 @@ class SamajChapterTest extends TestCase
         $this->post("/samaj/{$samaj->slug}/chapters", ['name' => 'Incheon'])->assertStatus(422);
     }
 
+    public function test_non_admin_member_is_rate_limited_to_one_new_chapter_a_week(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner);
+        $member = $this->user();
+        SamajMember::create(['samaj_id' => $samaj->id, 'user_id' => $member->id, 'status' => 'approved']);
+
+        $this->actingAs($member);
+        $this->post("/samaj/{$samaj->slug}/chapters", ['name' => 'Ansan'])->assertRedirect();
+        $this->post("/samaj/{$samaj->slug}/chapters", ['name' => 'Incheon'])->assertStatus(429);
+
+        $this->assertDatabaseMissing('samaj_chapters', ['samaj_id' => $samaj->id, 'name' => 'Incheon']);
+    }
+
+    public function test_admin_is_exempt_from_the_weekly_chapter_limit(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner);
+
+        $this->post("/samaj/{$samaj->slug}/chapters", ['name' => 'Ansan'])->assertRedirect();
+        $this->post("/samaj/{$samaj->slug}/chapters", ['name' => 'Incheon'])->assertRedirect();
+
+        $this->assertDatabaseHas('samaj_chapters', ['samaj_id' => $samaj->id, 'name' => 'Incheon']);
+    }
+
+    public function test_an_older_chapter_no_longer_counts_against_the_weekly_limit(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner);
+        $member = $this->user();
+        SamajMember::create(['samaj_id' => $samaj->id, 'user_id' => $member->id, 'status' => 'approved']);
+
+        $old = SamajChapter::create(['samaj_id' => $samaj->id, 'created_by_id' => $member->id, 'name' => 'Old One']);
+        $old->forceFill(['created_at' => now()->subDays(8)])->save();
+
+        $this->actingAs($member);
+        $this->post("/samaj/{$samaj->slug}/chapters", ['name' => 'Ansan'])->assertRedirect();
+
+        $this->assertDatabaseHas('samaj_chapters', ['samaj_id' => $samaj->id, 'name' => 'Ansan']);
+    }
+
+    public function test_similar_chapter_name_is_flagged_and_can_be_created_anyway(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner);
+        $this->post("/samaj/{$samaj->slug}/chapters", ['name' => 'Ansan']);
+
+        // Close variant (Korean "-si" suffix) of an existing chapter — not an exact
+        // duplicate, so it should warn rather than hard-reject.
+        $this->post("/samaj/{$samaj->slug}/chapters", ['name' => 'Ansan-si'])
+            ->assertRedirect("/samaj/{$samaj->slug}?tab=chapters");
+        $this->assertDatabaseMissing('samaj_chapters', ['samaj_id' => $samaj->id, 'name' => 'Ansan-si']);
+
+        $this->post("/samaj/{$samaj->slug}/chapters", ['name' => 'Ansan-si', 'confirm' => '1'])->assertRedirect();
+        $this->assertDatabaseHas('samaj_chapters', ['samaj_id' => $samaj->id, 'name' => 'Ansan-si']);
+    }
+
+    public function test_api_flags_a_similar_chapter_name_with_409(): void
+    {
+        $owner = $this->user();
+        $samaj = $this->makeSamaj($owner);
+
+        Sanctum::actingAs($owner, ['read', 'write']);
+        $this->postJson("/api/v1/samaj/{$samaj->slug}/chapters", ['name' => 'Ansan'])->assertStatus(201);
+        $this->postJson("/api/v1/samaj/{$samaj->slug}/chapters", ['name' => 'Ansan-si'])
+            ->assertStatus(409)
+            ->assertJsonFragment(['needs_confirmation' => true]);
+
+        $this->postJson("/api/v1/samaj/{$samaj->slug}/chapters", ['name' => 'Ansan-si', 'confirm' => true])->assertStatus(201);
+    }
+
     public function test_joining_a_new_chapter_leaves_the_old_one(): void
     {
         $owner = $this->user();

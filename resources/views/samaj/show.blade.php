@@ -2,7 +2,14 @@
 @section('title', $samaj->name . ' – Nkhoj Samaj')
 
 @section('content')
-<div x-data="{ tab: '{{ $searchQuery !== '' ? 'search' : 'wall' }}', inviting: false, groupMenu: false }" x-cloak>
+@php
+    // A form that redirects back() with a ?tab= hint (e.g. the "similar chapter name"
+    // warning) should land on that tab instead of always resetting to Wall — whitelisted
+    // against the real tab keys below, since this feeds straight into a JS string.
+    $_validTabKeys = ['wall', 'members', 'qna', 'articles', 'events', 'aid', 'resources', 'chapters', 'timeline', 'proposals', 'pending', 'search'];
+    $_initialTab = $searchQuery !== '' ? 'search' : (in_array(request()->query('tab'), $_validTabKeys, true) ? request()->query('tab') : 'wall');
+@endphp
+<div x-data="{ tab: '{{ $_initialTab }}', inviting: false, groupMenu: false }" x-cloak>
 
 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm overflow-hidden mb-6">
     <div class="h-40 relative" style="background:{{ $samaj->cover_url ? "url('{$samaj->cover_url}') center/cover" : 'linear-gradient(135deg,#059669,#0d9488)' }}"></div>
@@ -587,9 +594,20 @@
     <p class="text-xs text-gray-400 mb-3">Find members near you for local meetups — you can be in one chapter at a time.</p>
 
     @if($canPost)
+    @if(session('similar_chapter_name'))
+    <div class="flex items-center justify-between gap-2 mb-3 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-xs text-amber-700 dark:text-amber-300">
+        <span>A chapter close to "{{ old('name') }}" already exists: <strong>{{ session('similar_chapter_name') }}</strong>. Join that one, or:</span>
+        <form method="POST" action="/samaj/{{ $samaj->slug }}/chapters" class="shrink-0">
+            @csrf
+            <input type="hidden" name="name" value="{{ old('name') }}">
+            <input type="hidden" name="confirm" value="1">
+            <button class="font-bold underline whitespace-nowrap">Create anyway</button>
+        </form>
+    </div>
+    @endif
     <form method="POST" action="/samaj/{{ $samaj->slug }}/chapters" class="flex gap-2 mb-4">
         @csrf
-        <input type="text" name="name" required maxlength="80" placeholder="New chapter name, e.g. Ansan" class="flex-1 min-w-0 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
+        <input type="text" name="name" value="{{ old('name') }}" required maxlength="80" placeholder="New chapter name, e.g. Ansan" class="flex-1 min-w-0 px-2 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-xs">
         <button class="px-4 py-2 rounded-lg text-xs font-bold text-white whitespace-nowrap" style="background:linear-gradient(135deg,#059669,#0d9488)">+ Start chapter</button>
     </form>
     @endif

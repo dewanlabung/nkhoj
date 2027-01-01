@@ -173,7 +173,7 @@ ownership, is what gates reading and posting.
 | `POST samaj/{slug}/resources` (`category`: `doctor`\|`lawyer`\|`mechanic`\|`restaurant`\|`grocery`\|`other`, `name`, `phone?`, `address?`, `languages?`, `notes?`) | submit a resource — starts `pending`, admin-moderated before it's listed; limited to 10 a minute |
 | `POST samaj/{slug}/resources/{resource}/vouch` | toggle your vouch ("I've used this too") on an approved resource — limited to 20 a minute |
 | `GET samaj/{slug}/chapters` | this Samaj's regional chapters, most members first (404 if not turned on) |
-| `POST samaj/{slug}/chapters` (`name`) | start a chapter (any approved member can) — you join it automatically; limited to 10 a minute |
+| `POST samaj/{slug}/chapters` (`name`, `confirm?`) | start a chapter (any approved member can) — you join it automatically; limited to 10 a minute, and to one new chapter a week per member (admins/mods exempt, 429 past that). A name close to an existing chapter gets a `409` with `needs_confirmation: true` and `similar_chapter` — resend with `confirm: true` to create it anyway |
 | `POST samaj/{slug}/chapters/{chapter}/join` | join a chapter — leaves whatever chapter you were in first, since you can only be in one per Samaj; limited to 20 a minute |
 | `POST samaj/{slug}/chapters/{chapter}/leave` | leave a chapter |
 

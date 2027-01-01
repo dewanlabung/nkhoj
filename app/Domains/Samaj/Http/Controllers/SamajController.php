@@ -935,10 +935,16 @@ class SamajController extends Controller
         $user = auth()->user();
         abort_unless($samaj->canPost($user), 403, 'Join this Samaj to start a chapter.');
         abort_unless($samaj->module_chapters, 404);
+        abort_if($samaj->memberHitChapterCreationLimit($user), 429, 'You can start one new chapter a week — try again later.');
 
         $data = $request->validate(['name' => 'required|string|max:80']);
 
         abort_if($samaj->chapters()->where('name', $data['name'])->exists(), 422, 'A chapter with that name already exists.');
+
+        $similar = \App\Domains\Samaj\Services\ChapterNameSimilarity::closestMatch($samaj, $data['name']);
+        if ($similar && !$request->boolean('confirm')) {
+            return redirect("/samaj/{$samaj->slug}?tab=chapters")->withInput()->with('similar_chapter_name', $similar->name);
+        }
 
         $chapter = $samaj->chapters()->create(['created_by_id' => $user->id, 'name' => $data['name']]);
         SamajChapterMember::create(['chapter_id' => $chapter->id, 'user_id' => $user->id]);
