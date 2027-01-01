@@ -16,13 +16,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class SamajAidPost extends Model
 {
     protected $fillable = [
-        'samaj_id', 'user_id', 'type', 'title', 'body', 'status', 'resolved_at',
+        'samaj_id', 'user_id', 'type', 'title', 'body', 'status', 'resolved_at', 'escalated_at',
     ];
 
     protected function casts(): array
     {
         return [
-            'resolved_at' => 'datetime',
+            'resolved_at'  => 'datetime',
+            'escalated_at' => 'datetime',
         ];
     }
 
