@@ -47,6 +47,11 @@ Artisan::command('visa:watch', function (\App\Domains\Visa\Services\VisaNoticeWa
 Schedule::command('visa:watch')->dailyAt('08:23')->timezone('Asia/Seoul')->withoutOverlapping(30);
 Schedule::command('visa:remind')->dailyAt('09:00')->timezone('Asia/Seoul');
 
+Artisan::command('samaj:digest', function (\App\Domains\Samaj\Services\SamajDigest $digest) {
+    $this->info('Sent ' . $digest->send() . ' digest notification(s).');
+})->purpose('Send each Samaj member their weekly new-posts/proposals/upcoming-events digest');
+Schedule::command('samaj:digest')->weeklyOn(1, '08:00')->timezone('Asia/Seoul')->withoutOverlapping(30);
+
 Schedule::command('schedule:health')->everyMinute();
 
 // AI auto-post generation — 6:00 AM and 5:00 PM server time. Daily and weekly topics
