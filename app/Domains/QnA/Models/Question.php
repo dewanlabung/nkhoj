@@ -35,6 +35,24 @@ class Question extends Model
     /** Null unless this question was asked inside a Samaj (group), scoped by samaj_id. */
     public function samaj()      { return $this->belongsTo(\App\Domains\Samaj\Models\Samaj::class); }
     public function aiQuestionTopic() { return $this->belongsTo(AiQuestionTopic::class); }
+
+    /**
+     * A site-wide question (samaj_id null) is visible to everyone; one asked inside a Samaj
+     * is only as visible as its parent Samaj — same rule and same bug class as Event::isVisibleTo,
+     * and Post::isVisibleTo before it: a closed/secret Samaj's question must not leak through
+     * the public /questions routes, search, or the sitemap.
+     */
+    public function isVisibleTo(?User $viewer): bool
+    {
+        return $this->samaj_id === null || ($this->samaj && $this->samaj->isVisibleTo($viewer));
+    }
+
+    public function scopeVisibleTo($query, ?User $viewer)
+    {
+        return $query->where(function ($q) use ($viewer) {
+            $q->whereNull('samaj_id')->orWhereHas('samaj', fn ($s) => $s->visibleTo($viewer));
+        });
+    }
     /** Accepted answer first, then highest-voted, then newest — not just reverse-chronological. */
     public function answers()    { return $this->hasMany(\App\Models\QnA\Answer::class)->orderByDesc('is_best')->orderByDesc('votes')->latest(); }
     public function bestAnswer() { return $this->belongsTo(\App\Models\QnA\Answer::class, 'best_answer_id'); }
