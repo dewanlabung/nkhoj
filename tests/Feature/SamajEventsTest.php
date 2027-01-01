@@ -111,4 +111,61 @@ class SamajEventsTest extends TestCase
 
         $this->get("/samaj/{$samaj->slug}")->assertOk()->assertDontSee('Host an event');
     }
+
+    private function secretSamajEvent(): Event
+    {
+        $owner = $this->user();
+        $this->actingAs($owner);
+        $this->post('/samaj', ['name' => 'Secret Group ' . Str::random(4), 'privacy' => 'secret']);
+        $samaj = Samaj::where('created_by_id', $owner->id)->latest('id')->firstOrFail();
+        $samaj->update(['module_events' => true]);
+
+        return Event::create([
+            'uuid' => Str::uuid(), 'user_id' => $owner->id, 'samaj_id' => $samaj->id,
+            'title' => 'Undocumented Workers Meetup', 'slug' => 'secret-meetup-' . Str::random(6),
+            'event_type' => 'in-person', 'starts_at' => now()->addWeek(), 'venue' => 'Ansan Community Hall',
+        ]);
+    }
+
+    public function test_a_secret_samajs_event_does_not_appear_on_the_public_events_hub(): void
+    {
+        $event = $this->secretSamajEvent();
+        $this->app['auth']->guard()->logout();
+
+        $this->get('/events')->assertOk()->assertDontSee('Undocumented Workers Meetup');
+    }
+
+    public function test_a_secret_samajs_event_page_404s_for_a_non_member(): void
+    {
+        $event = $this->secretSamajEvent();
+        $outsider = $this->user();
+
+        $this->actingAs($outsider)->get("/events/{$event->slug}")->assertStatus(404);
+    }
+
+    public function test_a_secret_samajs_event_page_404s_for_a_guest(): void
+    {
+        $event = $this->secretSamajEvent();
+        $this->app['auth']->guard()->logout();
+
+        $this->get("/events/{$event->slug}")->assertStatus(404);
+    }
+
+    public function test_a_secret_samajs_event_is_visible_to_an_approved_member(): void
+    {
+        $event = $this->secretSamajEvent();
+        $samaj = $event->samaj;
+        $member = $this->user();
+        $samaj->members()->create(['user_id' => $member->id, 'status' => 'approved']);
+
+        $this->actingAs($member)->get("/events/{$event->slug}")->assertOk()->assertSee('Undocumented Workers Meetup');
+    }
+
+    public function test_a_secret_samajs_event_does_not_appear_in_the_api_events_index(): void
+    {
+        $event = $this->secretSamajEvent();
+        $this->app['auth']->guard()->logout();
+
+        $this->getJson('/api/v1/events')->assertOk()->assertJsonMissing(['title' => 'Undocumented Workers Meetup']);
+    }
 }

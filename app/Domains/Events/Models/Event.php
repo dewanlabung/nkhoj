@@ -40,6 +40,23 @@ class Event extends Model
         return $this->belongsTo(\App\Domains\Samaj\Models\Samaj::class);
     }
 
+    /**
+     * Site-wide (samaj_id null) events are visible to everyone; a Samaj-hosted event
+     * is only as visible as its parent Samaj — a closed/secret Samaj's event must not
+     * leak through the public /events routes, same rule as Post::isVisibleTo for articles.
+     */
+    public function isVisibleTo(?User $viewer): bool
+    {
+        return $this->samaj_id === null || ($this->samaj && $this->samaj->isVisibleTo($viewer));
+    }
+
+    public function scopeVisibleTo($query, ?User $viewer)
+    {
+        return $query->where(function ($q) use ($viewer) {
+            $q->whereNull('samaj_id')->orWhereHas('samaj', fn ($s) => $s->visibleTo($viewer));
+        });
+    }
+
     public function attendees()
     {
         return $this->hasMany(EventAttendee::class);

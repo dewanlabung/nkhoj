@@ -29,7 +29,7 @@ class EventController extends Controller
         $type     = $request->query('type');
         $search   = $request->query('q');
 
-        $query = Event::where('is_published', true)->with('organizer');
+        $query = Event::where('is_published', true)->visibleTo(auth()->user())->with('organizer');
 
         if ($search) {
             $query->where('title', 'like', "%{$search}%");
@@ -48,13 +48,13 @@ class EventController extends Controller
         };
 
         $events   = $query->paginate(12)->withQueryString();
-        $featured = Event::where('is_published', true)->where('is_featured', true)
+        $featured = Event::where('is_published', true)->where('is_featured', true)->visibleTo(auth()->user())
                          ->where('starts_at', '>=', now())->orderBy('starts_at')->limit(3)->get();
 
         $categories = EventCategory::active()->pluck('name')->all();
         $types      = ['in-person', 'online', 'hybrid'];
 
-        $trendingEvents = Event::where('is_published', true)
+        $trendingEvents = Event::where('is_published', true)->visibleTo(auth()->user())
             ->where('starts_at', '>=', now())
             ->orderByRaw('(going_count + interested_count) desc')
             ->limit(5)
@@ -68,9 +68,10 @@ class EventController extends Controller
     public function show(string $slug)
     {
         $event     = Event::where('slug', $slug)->where('is_published', true)->with(['organizer', 'topic'])->firstOrFail();
+        abort_unless($event->isVisibleTo(auth()->user()), 404);
         $isGoing   = auth()->check() && $event->isAttendingBy(auth()->user(), 'going');
         $interested = auth()->check() && $event->isAttendingBy(auth()->user(), 'interested');
-        $related   = Event::where('is_published', true)
+        $related   = Event::where('is_published', true)->visibleTo(auth()->user())
             ->where('id', '!=', $event->id)
             ->where(fn($q) => $q->where('category', $event->category)->orWhere('event_type', $event->event_type))
             ->where('starts_at', '>=', now())
