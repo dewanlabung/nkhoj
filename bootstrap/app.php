@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'guest.cache'   => \App\Http\Middleware\GuestPageCache::class,
             'readonly.forbid' => \App\Http\Middleware\ForbidReadOnlyUser::class,
         ]);
+        $middleware->api(append: ['throttle:settings-api']);
         $middleware->web(append: [
             \App\Http\Middleware\TrackLastSeen::class,
             \App\Http\Middleware\CheckIpBan::class,

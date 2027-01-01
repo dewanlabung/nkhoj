@@ -41,6 +41,7 @@
                     class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none @error('body') border-red-400 @enderror">{{ old('body') }}</textarea>
                 @error('body')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
             </div>
+            @include('partials.captcha')
             <button type="submit"
                 class="w-full py-3 bg-brand-500 hover:bg-brand-600 text-white font-semibold rounded-xl transition-colors text-sm">
                 Send Message

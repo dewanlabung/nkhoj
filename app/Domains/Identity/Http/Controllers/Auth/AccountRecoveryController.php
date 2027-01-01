@@ -2,6 +2,8 @@
 
 namespace App\Domains\Identity\Http\Controllers\Auth;
 
+use App\Services\Captcha;
+use App\Services\SecurityRules;
 use App\Domains\Identity\Services\AccountRecoveryService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -23,6 +25,8 @@ class AccountRecoveryController extends Controller
     /** Step 1: find account */
     public function findAccount(Request $request)
     {
+        Captcha::check($request);
+
         $request->validate(['login' => 'required|string|max:200']);
 
         $user = $this->recovery->findByLogin($request->login);
@@ -153,7 +157,7 @@ class AccountRecoveryController extends Controller
         $request->validate([
             'token'    => 'required|string',
             'email'    => 'required|email',
-            'password' => 'required|string|min:8|confirmed',
+            'password' => ['required', 'string', 'confirmed', SecurityRules::password()],
         ]);
 
         $ok = $this->recovery->resetPassword($request->email, $request->token, $request->password);
@@ -176,6 +180,7 @@ class AccountRecoveryController extends Controller
 
     public function sendUsername(Request $request)
     {
+        Captcha::check($request);
         $request->validate(['email' => 'required|email']);
         $this->recovery->sendUsernameReminder($request->email);
         return back()->with('success', "If that email is registered, we've sent your username to it.");
