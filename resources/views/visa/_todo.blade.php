@@ -20,7 +20,7 @@
         ['तयारी', $percents->isEmpty() ? '—' : (int) round($percents->avg()) . '%', 'लक्ष्यतर्फ', 'readiness'],
     ];
 @endphp
-<div class="space-y-4">
+<div class="space-y-4 lg:space-y-0 lg:contents">
     <section class="rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 p-4">
         <h2 class="font-bold text-gray-900 dark:text-white">अब गर्ने एउटा काम</h2>
         <p class="mt-1 text-sm text-gray-700 dark:text-gray-200">{{ $text }}</p>
@@ -30,9 +30,9 @@
         <button type="button" @click="{{ $action }}" class="mt-3 px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-semibold">{{ $button }}</button>
         @endif
     </section>
-    <div class="grid grid-cols-3 gap-2">
+    <div class="grid grid-cols-3 lg:grid-cols-1 gap-2">
         @foreach($tiles as [$name, $value, $note, $tab])
-        <button type="button" @click="go('{{ $tab }}')" class="{{ $card }} !px-1 text-center min-w-0">
+        <button type="button" @click="go('{{ $tab }}')" class="{{ $card }} !px-1 lg:!py-2 text-center min-w-0">
             <span class="block text-xs text-gray-500">{{ $name }}</span>
             <span class="block text-xl font-bold text-gray-900 dark:text-white break-words">{{ $value }}</span>
             <span class="block text-xs text-gray-400 min-h-[1rem]">{{ $note }}</span>
