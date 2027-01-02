@@ -34,7 +34,7 @@ class AiController extends BaseAdminController
                         ->latest()
                         ->paginate(20);
         $s           = $this->settings->get();
-        $geminiKey   = $s['gemini_api_key'] ?? '';
+        $geminiKey   = \App\Services\AiKeys::has('gemini');
         $geminiModel = GenerateAiPost::resolveModel($s['gemini_model'] ?? null);
         $geminiModels = GenerateAiPost::MODELS;
         $aiImages    = !empty($s['ai_generate_images']);
@@ -122,7 +122,7 @@ class AiController extends BaseAdminController
         $output   = trim(Artisan::output());
 
         if ($exitCode !== 0) {
-            $error = $output ?: 'Generation failed. Check your Gemini API key in AI Content settings.';
+            $error = $output ?: 'Generation failed. Check the Gemini API key in Settings > AI.';
             return $this->toTab('posts')->with('error', $error);
         }
 
@@ -142,8 +142,7 @@ class AiController extends BaseAdminController
     {
         $this->requireAdmin();
         $s = $this->settings->get();
-        $s['gemini_api_key'] = $request->gemini_api_key;
-        $s['gemini_model']   = GenerateAiPost::resolveModel($request->gemini_model);
+        // The Gemini key and model are set in Settings > AI (AiSettingsController).
         $s['ai_generate_images'] = $request->boolean('ai_generate_images');
         $s['ai_thumbnail_daily_limit'] = max(0, min(200, (int) $request->input('ai_thumbnail_daily_limit', ThumbnailAiController::DEFAULT_DAILY_LIMIT)));
         $s['gov_ai_daily_limit'] = max(0, min(200, (int) $request->input('gov_ai_daily_limit', \App\Domains\GovInfo\Services\NepaliDraftWriter::DEFAULT_DAILY_LIMIT)));
@@ -193,7 +192,7 @@ class AiController extends BaseAdminController
         $output   = trim(Artisan::output());
 
         if ($exitCode !== 0) {
-            $error = $output ?: 'Generation failed. Check your Gemini API key in AI Content settings.';
+            $error = $output ?: 'Generation failed. Check the Gemini API key in Settings > AI.';
             return $this->toTab('recipes')->with('error', $error);
         }
 
@@ -258,7 +257,7 @@ class AiController extends BaseAdminController
         $output   = trim(Artisan::output());
 
         if ($exitCode !== 0) {
-            $error = $output ?: 'Generation failed. Check your Gemini API key in AI Content settings.';
+            $error = $output ?: 'Generation failed. Check the Gemini API key in Settings > AI.';
             return $this->toTab('questions')->with('error', $error);
         }
 
@@ -314,7 +313,7 @@ class AiController extends BaseAdminController
         $this->requireAdmin();
         [$key, $model] = $this->geminiCreds();
         if (!$key) {
-            return back()->with('error', 'Set a Gemini API key in AI Content settings first.');
+            return back()->with('error', 'Set a Gemini API key in Settings > AI first.');
         }
 
         try {
@@ -332,7 +331,7 @@ class AiController extends BaseAdminController
         $this->requireAdmin();
         [$key, $model] = $this->geminiCreds();
         if (!$key) {
-            return back()->with('error', 'Set a Gemini API key in AI Content settings first.');
+            return back()->with('error', 'Set a Gemini API key in Settings > AI first.');
         }
 
         ['done' => $done, 'failed' => $failed, 'total' => $total] = $completer->completeFlagged($key, $model, 20);
@@ -354,7 +353,7 @@ class AiController extends BaseAdminController
         }
         [$key, $model] = $this->geminiCreds();
         if (!$key) {
-            return response()->json(['error' => 'Set a Gemini API key in AI Content settings first.'], 422);
+            return response()->json(['error' => 'Set a Gemini API key in Settings > AI first.'], 422);
         }
 
         try {
@@ -366,10 +365,10 @@ class AiController extends BaseAdminController
         return response()->json(['reply' => $reply]);
     }
 
-    /** @return array{0: string, 1: string} [gemini_api_key, gemini_model] */
+    /** @return array{0: string, 1: string} [Gemini key, gemini_model] */
     private function geminiCreds(): array
     {
         $s = $this->settings->get();
-        return [$s['gemini_api_key'] ?? '', GenerateAiPost::resolveModel($s['gemini_model'] ?? null)];
+        return [(\App\Services\AiKeys::get('gemini') ?? ''), GenerateAiPost::resolveModel($s['gemini_model'] ?? null)];
     }
 }

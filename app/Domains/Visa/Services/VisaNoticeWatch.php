@@ -44,7 +44,7 @@ class VisaNoticeWatch
     public function run(): array
     {
         $known = VisaType::orderBy('sort')->pluck('code')->all();
-        $hasKey = !empty($this->settings->get()['gemini_api_key']);
+        $hasKey = \App\Services\AiKeys::has('gemini');
         $read = $suggested = 0;
 
         $articles = CollectedArticle::with('source')->whereNull('visa_checked_at')->where('status', '!=', 'duplicate')

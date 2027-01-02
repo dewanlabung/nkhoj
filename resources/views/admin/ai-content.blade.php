@@ -45,27 +45,13 @@
 
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
             <h2 class="font-semibold text-gray-900 dark:text-white text-sm mb-4 flex items-center gap-2">
-                <span class="text-lg">🤖</span> Gemini API
+                <span class="text-lg">🤖</span> AI features
             </h2>
             <form method="POST" action="/admin/ai-content/settings" class="space-y-3">
                 @csrf
-                <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">API Key</label>
-                    <input type="password" name="gemini_api_key" value="{{ $geminiKey }}"
-                        placeholder="AIza..."
-                        class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                    <p class="text-xs text-gray-400 mt-1">Get free key at <a href="https://aistudio.google.com" target="_blank" class="text-brand-500 underline">aistudio.google.com</a>. Shared by every module below.</p>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Model</label>
-                    <select name="gemini_model" class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                        @foreach($geminiModels as $value => $label)
-                            <option value="{{ $value }}" {{ $geminiModel === $value ? 'selected' : '' }}>{{ $label }}</option>
-                        @endforeach
-                        @unless(array_key_exists($geminiModel, $geminiModels))
-                            <option value="{{ $geminiModel }}" selected>{{ $geminiModel }}</option>
-                        @endunless
-                    </select>
+                <div class="rounded-lg border {{ $geminiKey ? 'border-green-200 dark:border-green-700 bg-green-50 dark:bg-green-900/20' : 'border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20' }} px-3 py-2 text-xs">
+                    <p class="{{ $geminiKey ? 'text-green-700 dark:text-green-400' : 'text-amber-700 dark:text-amber-400' }} font-medium">{{ $geminiKey ? 'Gemini key saved.' : 'No Gemini key yet, so nothing below can run.' }} Model: {{ $geminiModels[$geminiModel] ?? $geminiModel }}</p>
+                    <p class="text-gray-500 dark:text-gray-400 mt-0.5">The key and model are shared by every AI feature and set in <a href="/admin/ai-settings" class="text-brand-500 underline">Settings &rsaquo; AI</a>.</p>
                 </div>
                 <label class="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-400">
                     <input type="checkbox" name="ai_generate_images" value="1" {{ $aiImages ? 'checked' : '' }} class="mt-0.5 rounded border-gray-300">

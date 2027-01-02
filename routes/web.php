@@ -494,7 +494,6 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Content Settings
     Route::get('/content-settings',          [AdminSettings::class, 'contentSettings']);
     Route::post('/content-settings',         [AdminSettings::class, 'updateContentSettings']);
-    Route::post('/content-settings/ai',      [AdminSettings::class, 'updateAiSettings']);
 
     // Settings hub overview
     Route::redirect('/settings-hub', '/admin/settings');
@@ -579,6 +578,10 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/error-logs/clear',         [\App\Domains\Admin\Http\Controllers\ErrorLogViewerController::class, 'clear']);
 
     // Storage
+    // AI keys, shared by every AI feature
+    Route::get('/ai-settings',               [\App\Domains\Admin\Http\Controllers\AiSettingsController::class, 'index']);
+    Route::post('/ai-settings/{provider}',   [\App\Domains\Admin\Http\Controllers\AiSettingsController::class, 'update'])->where('provider', '[a-z]+');
+
     Route::get('/storage',                   [AdminSettings::class, 'storage']);
     Route::post('/storage',                  [AdminSettings::class, 'updateStorage']);
 

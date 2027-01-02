@@ -269,7 +269,7 @@ class CronjobService
                 'title' => 'AI Auto-Posts',
                 'text' => 'Generates draft posts from configured topics, twice a day',
                 'reasons' => [
-                    [empty($settings['gemini_api_key']), 'No Gemini API key is set', $admin.'/content-settings', 'Settings'],
+                    [!\App\Services\AiKeys::has('gemini'), 'No Gemini API key is set', $admin.'/ai-settings', 'Settings'],
                 ],
             ],
             [

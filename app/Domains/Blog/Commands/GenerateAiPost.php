@@ -54,12 +54,12 @@ class GenerateAiPost extends Command
     public function handle(): int
     {
         $settings = $this->getSettings();
-        $this->geminiKey   = $settings['gemini_api_key'] ?? env('GEMINI_API_KEY', '');
+        $this->geminiKey   = (\App\Services\AiKeys::get('gemini') ?? '');
         $this->geminiModel = self::resolveModel($settings['gemini_model'] ?? null);
         $this->makeImages  = !empty($settings['ai_generate_images']);
 
         if (empty($this->geminiKey)) {
-            $this->error('No Gemini API key configured. Set it in Admin → AI Content → Settings.');
+            $this->error('No Gemini API key configured. Set it in Admin → Settings → AI.');
             return 1;
         }
 

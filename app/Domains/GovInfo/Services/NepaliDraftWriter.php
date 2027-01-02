@@ -52,7 +52,7 @@ class NepaliDraftWriter
     private function ask(CollectedArticle $article): array
     {
         $s = $this->settings->get();
-        $key = $s['gemini_api_key'] ?? '';
+        $key = (\App\Services\AiKeys::get('gemini') ?? '');
         if (!$key) {
             throw new FetchException('Add your Gemini API key in Admin → AI content first.');
         }
