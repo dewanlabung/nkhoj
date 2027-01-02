@@ -170,7 +170,15 @@ class HomepageLayoutConfigTest extends TestCase
         $response->assertOk();
         $html = $response->getContent();
         $this->assertStringContainsString('A pick in list mode', $html);
-        $this->assertStringNotContainsString('grid grid-cols-3 gap-3', $html, "List mode doesn't render the grid wrapper.");
+        // 'grid grid-cols-3 gap-3' is no longer a safe marker for this widget's own grid
+        // wrapper: the header's create-menu modal (rendered on every page) now uses the
+        // same classes for its own, unrelated icon grid. The grid card's author-avatar
+        // markup is unique to this partial, so assert on that instead.
+        $this->assertStringNotContainsString(
+            'w-4 h-4 rounded-full bg-brand-100 flex items-center justify-center text-brand-600 font-bold text-xs',
+            $html,
+            "List mode doesn't render the grid card."
+        );
     }
 
     public function test_topic_bar_limits_and_sorts_by_trending_activity(): void
