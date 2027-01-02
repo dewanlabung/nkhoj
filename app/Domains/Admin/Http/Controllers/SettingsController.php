@@ -331,8 +331,9 @@ class SettingsController extends BaseAdminController
             }
             $s['posts_per_page'] = (int) $request->input('posts_per_page', 16);
         } elseif ($tab === 'posts') {
-            $s['post_url_structure'] = $request->input('post_url_structure', 'slug');
-            foreach (['bulk_upload_authors', 'delete_images_with_post', 'audio_download', 'show_post_author', 'show_post_date', 'show_post_view_count', 'require_approval_new', 'require_approval_edited', 'restrict_rss'] as $k) {
+            // Post URL structure, bulk upload, audio download, delete images with post and
+            // restrict RSS were removed: nothing on the site read them (settings audit, Jan 1).
+            foreach (['show_post_author', 'show_post_date', 'show_post_view_count', 'require_approval_new', 'require_approval_edited'] as $k) {
                 $s[$k] = $request->boolean($k);
             }
             $s['popular_posts_limit'] = (int) $request->input('popular_posts_limit', 5);
@@ -348,11 +349,6 @@ class SettingsController extends BaseAdminController
             foreach (['max_image_size', 'max_video_size', 'max_audio_size', 'max_file_size'] as $k) {
                 $s[$k] = (int) $request->input($k, 20);
             }
-        } elseif ($tab === 'featured') {
-            $s['featured_source']   = $request->input('featured_source', 'manual');
-            $s['featured_sort']     = $request->input('featured_sort', 'order');
-            $s['featured_duration'] = (int) $request->input('featured_duration', 10);
-            $s['featured_limit']    = (int) $request->input('featured_limit', 15);
         }
 
         $this->settings->save($s);
@@ -370,17 +366,6 @@ class SettingsController extends BaseAdminController
         $s['ai_model_chatgpt'] = $request->input('ai_model_chatgpt', 'gpt-4o-mini');
         $this->settings->save($s);
         return back()->with('success', 'AI settings saved.');
-    }
-
-    public function updateAutoDelete(Request $request)
-    {
-        $this->requireAdmin();
-        $s = $this->settings->get();
-        $s['auto_delete_enabled'] = $request->boolean('auto_delete_enabled');
-        $s['auto_delete_days']    = (int) $request->input('auto_delete_days', 30);
-        $s['auto_delete_scope']   = $request->input('auto_delete_scope', 'all');
-        $this->settings->save($s);
-        return back()->with('success', 'Auto-delete settings saved.');
     }
 
     // ── Widgets ────────────────────────────────────────────────
@@ -610,7 +595,8 @@ class SettingsController extends BaseAdminController
     {
         $this->requireAdmin();
         $s = $this->settings->get();
-        $s['active_storage'] = $request->input('active_storage', 'local');
+        // Uploads always go to local storage; the switch is hidden until files can be migrated.
+        $s['active_storage'] = 'local';
         foreach (['s3', 'r2', 'b2'] as $driver) {
             if ($request->has($driver)) {
                 $s[$driver] = array_map('trim', $request->input($driver, []));
@@ -722,8 +708,11 @@ class SettingsController extends BaseAdminController
         $data = $request->validate([
             'captcha_enabled'  => 'nullable|boolean',
             'captcha_provider' => 'nullable|string|in:turnstile,recaptcha',
-            'captcha_site_key' => 'nullable|string|max:200',
-            'captcha_secret'   => 'nullable|string|max:200',
+            'captcha_site_key' => 'nullable|required_if:captcha_enabled,1|string|max:200',
+            'captcha_secret'   => 'nullable|required_if:captcha_enabled,1|string|max:200',
+        ], [
+            'captcha_site_key.required_if' => 'Add the site key before switching the captcha on.',
+            'captcha_secret.required_if'   => 'Add the secret key before switching the captcha on.',
         ]);
         $s = $this->settings->get();
         $s['captcha'] = [

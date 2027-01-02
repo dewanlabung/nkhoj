@@ -39,7 +39,7 @@ class PageController extends ContentController
     {
         $page = SocialPage::where('slug', $slug)->where('is_active', true)->firstOrFail();
 
-        return $this->paged(PagePost::where('social_page_id', $page->id)->with('author:id,name,username')->latest('id'));
+        return $this->paged(PagePost::where('social_page_id', $page->id)->published()->with('author:id,name,username')->latest('id'));
     }
 
     public function mine(Request $request)
@@ -100,16 +100,18 @@ class PageController extends ContentController
 
         $image = $this->image('image', 'pages');
         $video = $data['video_url'] ?? null;
+        $held = \App\Services\PostApproval::holdsNew($request->user());
         $post = PagePost::create([
             'social_page_id' => $page->id, 'user_id' => $request->user()->id,
+            'status' => $held ? 'pending' : 'published',
             'type' => $video ? 'video' : ($image ? 'photo' : 'text'), 'post_format' => 'standard',
             'body' => $data['body'] ?? null, 'image_url' => $image, 'video_url' => $video,
         ]);
-        if (Schema::hasColumn('social_pages', 'last_post_at')) {
+        if (!$held && Schema::hasColumn('social_pages', 'last_post_at')) {
             $page->update(['last_post_at' => now()]);
         }
 
-        return $this->one(['id' => $post->id, 'slug' => $page->slug], 201);
+        return $this->one(['id' => $post->id, 'slug' => $page->slug, 'status' => $post->status], 201);
     }
 
     public function destroyPost(Request $request, int $id)

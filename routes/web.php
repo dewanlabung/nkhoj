@@ -495,7 +495,6 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/content-settings',          [AdminSettings::class, 'contentSettings']);
     Route::post('/content-settings',         [AdminSettings::class, 'updateContentSettings']);
     Route::post('/content-settings/ai',      [AdminSettings::class, 'updateAiSettings']);
-    Route::post('/content-settings/auto-delete', [AdminSettings::class, 'updateAutoDelete']);
 
     // Settings hub overview
     Route::redirect('/settings-hub', '/admin/settings');
@@ -666,8 +665,6 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Localized Settings
     Route::get('/localized-settings',        [\App\Http\Controllers\LocalizedSettingsController::class, 'index']);
     Route::post('/localized-settings/general',  [\App\Http\Controllers\LocalizedSettingsController::class, 'updateGeneral']);
-    Route::post('/localized-settings/contact',  [\App\Http\Controllers\LocalizedSettingsController::class, 'updateContact']);
-    Route::post('/localized-settings/social',   [\App\Http\Controllers\LocalizedSettingsController::class, 'updateSocial']);
     Route::post('/localized-settings/cookies',  [\App\Http\Controllers\LocalizedSettingsController::class, 'updateCookies']);
 
     // Languages
@@ -734,6 +731,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Social Pages (admin module)
     Route::get('/social-pages',                          [AdminSocialPage::class, 'adminSocialPages']);
     Route::post('/social-pages/settings',             [AdminSocialPage::class, 'saveSettings']);
+    Route::post('/social-pages/posts/{postId}/action',   [AdminSocialPage::class, 'pagePostAction'])->whereNumber('postId');
     Route::post('/social-pages/{id}/action',             [AdminSocialPage::class, 'adminSocialPageAction']);
 
     // Page Categories
