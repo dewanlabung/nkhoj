@@ -32,7 +32,7 @@ class HashtagController extends Controller
             $data['results'] = $this->hashtags->withNumbers()->where('is_blocked', false)
                 ->where(fn ($q) => $q->where('name_en', 'like', $like)->orWhere('name_ne', 'like', $like))->limit(30)->get();
         } elseif ($tab === 'feed') {
-            $data['posts'] = $this->hashtags->feed($user->id)->paginate(12)->withQueryString();
+            $data['posts'] = $this->hashtags->feed($user->id)->paginate(\App\Services\SiteOption::limit('posts_per_page', 12))->withQueryString();
         } elseif ($tab === 'following') {
             $data['mine'] = $this->hashtags->withNumbers()->whereIn('tags.id', $followed)->orderBy('name_en')->get();
             $data['bells'] = DB::table('tag_follows')->where('user_id', $user->id)->where('notify', true)->pluck('tag_id')->all();
@@ -59,7 +59,7 @@ class HashtagController extends Controller
         $posts = $base()->with(['author', 'category'])
             ->when($format, fn ($q) => $q->where('post_format', $format))
             ->when($sort === 'top', fn ($q) => $q->orderByDesc('view_count'))
-            ->latest('published_at')->paginate(12)->withQueryString();
+            ->latest('published_at')->paginate(\App\Services\SiteOption::limit('posts_per_page', 12))->withQueryString();
 
         $members = $base()->selectRaw('author_id, count(*) as total')->groupBy('author_id')
             ->orderByDesc('total')->limit(5)->with('author')->get();

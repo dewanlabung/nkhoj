@@ -552,7 +552,11 @@ class ContentController extends BaseAdminController
     public function uploadMedia(Request $request)
     {
         $this->requireAdmin();
-        $request->validate(['files' => 'required', 'files.*' => 'file|max:51200']);
+        $request->validate(['files' => 'required', 'files.*' => 'file|max:512000']);
+        // Every file is checked before any is stored; 50 MB unless the settings say otherwise.
+        foreach ((array) $request->file('files', []) as $candidate) {
+            \App\Services\UploadRules::checkLibraryFile($candidate);
+        }
 
         $allowed = ['posts', 'events', 'pages', 'questions', 'recipes', 'profiles', 'stories'];
         $folder  = $request->input('folder', '');

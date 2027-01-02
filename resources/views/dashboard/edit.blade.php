@@ -213,14 +213,12 @@
                     </div>
                 </div>
 
-                <form method="POST" action="/posts/{{ $post->id }}"
-                    onsubmit="return confirm('Delete this post? This cannot be undone.');">
-                    @csrf @method('DELETE')
-                    <button type="submit"
+                {{-- The delete form itself sits after the edit form: a form inside a form makes the
+                     browser send this page's "Save Changes" as a DELETE, which removed the post. --}}
+                <button type="submit" form="delete-post-form"
                         class="w-full py-2 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 rounded-xl transition-colors">
                         Delete Post
                     </button>
-                </form>
 
                 {{-- Featured Image --}}
                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden"
@@ -397,6 +395,11 @@
             </div>{{-- /sidebar --}}
 
         </div>{{-- /two-column --}}
+    </form>
+
+    <form id="delete-post-form" method="POST" action="/posts/{{ $post->id }}" class="hidden"
+        onsubmit="return confirm('Delete this post? This cannot be undone.');">
+        @csrf @method('DELETE')
     </form>
 </div>
 

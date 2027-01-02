@@ -21,7 +21,7 @@ class AdminMenu
                     ['Notifications', '/admin/notifications-settings'],
                     ['Accounts', '/admin/accounts-settings'],
                     ['Chat', '/admin/chat-settings'],
-                    ['SEO', '/admin/seo'], ['Google News', '/admin/google-news'],
+                    ['SEO', '/admin/seo'], ['Google News', '/admin/google-news'], ['AI', '/admin/ai-settings'],
                     ['Security', '/admin/security'], ['Storage', '/admin/storage'], ['Cache', '/admin/cache'], ['Queue', '/admin/queue-settings'],
                 ]],
                 ['Design', 'brush', [['Appearance', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Blog Layout', '/admin/blog-layout'], ['Questions Layout', '/admin/questions-layout'], ['Navigation', '/admin/navigation'], ['Widgets', '/admin/widgets']]],
@@ -54,6 +54,7 @@ class AdminMenu
                 ['Government sources', 'rss', '/admin/gov-sources'],
                 ['Visa center', 'spark', [['Visas and tests', '/admin/visa'], ['Path rules', '/admin/visa/rules'], ['AI updates', '/admin/visa/updates'], ['Insights', '/admin/visa/insights']]],
                 ['AI content', 'spark', '/admin/ai-content'],
+                ['Nepali conversion', 'spark', '/admin/nepali-conversion'],
             ],
             'Money' => [
                 ['Memberships', 'wallet', '/admin/memberships'],
@@ -74,6 +75,7 @@ class AdminMenu
                 ['Newsletter', 'send', [['Send', '/admin/newsletter/campaigns'], ['Subscribers & templates', '/admin/newsletter']]],
             ],
             'Tools' => [
+                ['Site Health', 'heartbeat', '/admin/site-health'],
                 ['Search Index', 'search', '/admin/search-index'],
                 ['Cronjob', 'clock', '/admin/tools/cronjob'],
                 ['Database backup', 'database', '/admin/backup'],
@@ -127,6 +129,7 @@ class AdminMenu
             'bowl' => 'M4 12h16a8 8 0 01-16 0zM9 4.5L10.5 7M15 4.5L13.5 7M12 3v5',
             'help' => 'M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9a2.5 2.5 0 114.9.8c0 1.7-2.4 1.7-2.4 3.2M12 17h.01',
             'users' => 'M17 21v-2a4 4 0 00-3-3.87M14 7a4 4 0 010 7.75M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2M9 11a4 4 0 100-8 4 4 0 000 8z',
+            'heartbeat' => 'M12 21a9 9 0 100-18 9 9 0 000 18zM6.500 12h2l1.500-3 2 6 1.500-3h2.500',
         ];
     }
 

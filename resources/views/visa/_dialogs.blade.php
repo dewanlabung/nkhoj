@@ -86,8 +86,8 @@
         @csrf @method('PUT')
         {!! $head('readiness', 'तयारीको विवरण') !!}
         @if($errors->readiness->any())<p role="alert" class="text-sm text-red-600">{{ $errors->readiness->first() }}</p>@endif
-        <label class="{{ $label }}">कुन वर्षको?<select name="year" class="{{ $field }}">@for($y = now('Asia/Seoul')->year; $y >= now('Asia/Seoul')->year - 8; $y--)<option value="{{ $y }}">{{ $y }}</option>@endfor</select></label>
-        <p class="text-xs text-gray-400">पुरानो वर्ष छान्दा चार्टमा मात्र थपिन्छ।</p>
+        <input type="hidden" name="year" value="{{ now('Asia/Seoul')->year }}">
+        <p class="text-xs text-gray-400">यो यस वर्षको विवरण हो। पहिलेका र आउने भिसाको विवरण “सबै भिसा भर्ने” मा राख्नुहोस्।</p>
         <div class="grid grid-cols-2 gap-2 items-end">
             @foreach(['income' => 'वार्षिक आम्दानी (만원)', 'income_target' => 'आम्दानी लक्ष्य (만원)', 'assets' => 'सम्पत्ति (만원)', 'assets_target' => 'सम्पत्ति लक्ष्य (만원)', 'kiip' => 'KIIP तह (0–5)', 'topik' => 'TOPIK तह (0–6)', 'volunteer' => 'स्वयंसेवा घण्टा', 'volunteer_target' => 'घण्टा लक्ष्य', 'age' => 'उमेर'] as $name => $text)
             <label class="{{ $label }}">{{ $text }}<input type="number" inputmode="numeric" min="0" name="{{ $name }}" value="{{ old($name, $d[$name] ?? '') }}" class="{{ $field }}"></label>
@@ -102,6 +102,29 @@
         <button class="{{ $save }}">विवरण सुरक्षित गर्नुहोस्</button>
     </form>
 </dialog>
+
+@if($byVisa)
+<dialog id="dlg-progress" class="{{ $box }}" aria-labelledby="h-progress" @if($errors->progress->any()) data-reopen @endif>
+    <form method="POST" action="/visa/progress" class="p-4 space-y-3">
+        @csrf @method('PUT')
+        {!! $head('progress', 'भिसा अनुसार विवरण') !!}
+        @if($errors->progress->any())<p role="alert" class="text-sm text-red-600">{{ $errors->progress->first() }}</p>@endif
+        <p class="text-xs text-gray-500">हरेक भिसाको बेला कति थियो, र आउने भिसामा कति पुर्‍याउने योजना छ। थाहा नभएको खाली छोड्नुहोस्।</p>
+        @foreach($byVisa as $visa)
+        <fieldset class="rounded-xl border p-3 {{ $visa['state'] === 'now' ? 'border-brand-500 bg-brand-500/5' : ($visa['future'] ? 'border-dashed border-brand-500' : 'border-gray-200 dark:border-gray-700') }}">
+            <legend class="px-1 text-sm font-bold text-gray-900 dark:text-white">{{ $visa['code'] }} · {{ substr($visa['when'], 0, 4) }} · {{ ['done' => 'पूरा', 'now' => 'अहिले', 'next' => 'अर्को', 'plan' => 'योजना', 'goal' => 'लक्ष्य'][$visa['state']] }}</legend>
+            <div class="grid grid-cols-2 gap-2">
+                @foreach(['income' => ['वार्षिक आम्दानी (만원)', 1000000], 'assets' => ['सम्पत्ति (만원)', 100000000], 'kiip' => ['KIIP तह', 5], 'topik' => ['TOPIK तह', 6]] as $key => [$name, $max])
+                {{-- What a visa asks for is only a hint in the box, never saved as the member's own figure. --}}
+                <label class="{{ $label }}">{{ $name }}<input type="number" inputmode="numeric" min="0" max="{{ $max }}" name="rows[{{ $visa['code'] }}][{{ $key }}]" value="{{ old("rows.{$visa['code']}.{$key}", in_array($key, $visa['needed'], true) ? '' : $visa[$key]) }}" placeholder="{{ in_array($key, $visa['needed'], true) ? 'चाहिने ' . $visa[$key] : '' }}" class="{{ $field }}"></label>
+                @endforeach
+            </div>
+        </fieldset>
+        @endforeach
+        <button class="{{ $save }}">सबै सुरक्षित गर्ने</button>
+    </form>
+</dialog>
+@endif
 
 <script>
     function visaOpen(key) { document.getElementById('dlg-' + key).showModal(); }

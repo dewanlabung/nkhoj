@@ -28,6 +28,11 @@ class SubscriptionService
             return;
         }
 
+        // A checkout can complete before a delayed payment (like a bank debit) has cleared.
+        if (!in_array($session['payment_status'] ?? 'paid', ['paid', 'no_payment_required'], true)) {
+            return;
+        }
+
         $plan = MembershipPlan::find($planId);
         if (!$plan) {
             return;

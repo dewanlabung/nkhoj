@@ -494,8 +494,6 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Content Settings
     Route::get('/content-settings',          [AdminSettings::class, 'contentSettings']);
     Route::post('/content-settings',         [AdminSettings::class, 'updateContentSettings']);
-    Route::post('/content-settings/ai',      [AdminSettings::class, 'updateAiSettings']);
-    Route::post('/content-settings/auto-delete', [AdminSettings::class, 'updateAutoDelete']);
 
     // Settings hub overview
     Route::redirect('/settings-hub', '/admin/settings');
@@ -563,6 +561,15 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/security/ip-unban',        [\App\Domains\Admin\Http\Controllers\SecurityController::class, 'removeBannedIp']);
     Route::get('/security/analysis',         [\App\Domains\Admin\Http\Controllers\SecurityController::class, 'analysis']);
 
+    // Site Health
+    Route::get('/site-health',               [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'index']);
+    Route::post('/site-health/run',          [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'run']);
+    Route::post('/site-health/optimize-table', [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'optimizeTable']);
+    Route::post('/site-health/fix',          [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'fix']);
+    Route::post('/site-health/fix-all-safe', [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'fixAllSafe']);
+    Route::post('/site-health/upgrade',      [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'upgrade']);
+    Route::post('/site-health/github',       [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'saveGithub']);
+
     // Logs
     Route::get('/logs',                      [AdminLogs::class, 'index']);
     Route::post('/logs/schedule/{id}/rerun', [AdminLogs::class, 'rerunSchedule']);
@@ -575,6 +582,10 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/error-logs/clear',         [\App\Domains\Admin\Http\Controllers\ErrorLogViewerController::class, 'clear']);
 
     // Storage
+    // AI keys, shared by every AI feature
+    Route::get('/ai-settings',               [\App\Domains\Admin\Http\Controllers\AiSettingsController::class, 'index']);
+    Route::post('/ai-settings/{provider}',   [\App\Domains\Admin\Http\Controllers\AiSettingsController::class, 'update'])->where('provider', '[a-z]+');
+
     Route::get('/storage',                   [AdminSettings::class, 'storage']);
     Route::post('/storage',                  [AdminSettings::class, 'updateStorage']);
 
@@ -661,8 +672,6 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Localized Settings
     Route::get('/localized-settings',        [\App\Http\Controllers\LocalizedSettingsController::class, 'index']);
     Route::post('/localized-settings/general',  [\App\Http\Controllers\LocalizedSettingsController::class, 'updateGeneral']);
-    Route::post('/localized-settings/contact',  [\App\Http\Controllers\LocalizedSettingsController::class, 'updateContact']);
-    Route::post('/localized-settings/social',   [\App\Http\Controllers\LocalizedSettingsController::class, 'updateSocial']);
     Route::post('/localized-settings/cookies',  [\App\Http\Controllers\LocalizedSettingsController::class, 'updateCookies']);
 
     // Languages
@@ -693,6 +702,14 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/support/{ticket}/assign',             [AdminSupport::class, 'supportAssign']);
     Route::post('/support/{ticket}/status',             [AdminSupport::class, 'supportStatus']);
     Route::delete('/support/{ticket}',                  [AdminSupport::class, 'supportDelete']);
+
+    // Nepali conversion of English posts
+    Route::get('/nepali-conversion',                        [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'index']);
+    Route::post('/nepali-conversion/trash',                 [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'trash']);
+    Route::post('/nepali-conversion/trashed/{id}/restore',  [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'restoreTrashed'])->whereNumber('id');
+    Route::post('/nepali-conversion/{post}',                [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'convert'])->middleware('throttle:20,1');
+    Route::post('/nepali-conversion/{post}/thumbnail',      [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'thumbnail']);
+    Route::post('/nepali-conversion/{post}/english',        [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'restoreEnglish']);
 
     // AI Content
     Route::get('/ai-content',                           [AdminAi::class, 'aiContent']);
@@ -729,6 +746,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Social Pages (admin module)
     Route::get('/social-pages',                          [AdminSocialPage::class, 'adminSocialPages']);
     Route::post('/social-pages/settings',             [AdminSocialPage::class, 'saveSettings']);
+    Route::post('/social-pages/posts/{postId}/action',   [AdminSocialPage::class, 'pagePostAction'])->whereNumber('postId');
     Route::post('/social-pages/{id}/action',             [AdminSocialPage::class, 'adminSocialPageAction']);
 
     // Page Categories
@@ -811,7 +829,7 @@ Route::post('/membership/{plan}/process', [MembershipController::class, 'process
 Route::post('/membership/cancel', [MembershipController::class, 'cancel'])->middleware('auth');
 
 // Stripe webhook (no auth/csrf)
-Route::post('/webhook/stripe', [WebhookController::class, 'stripe'])->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class]);
+Route::post('/webhook/stripe', [WebhookController::class, 'stripe'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 
 // Support Center (frontend — auth required)
 Route::middleware('auth')->prefix('support')->group(function () {
@@ -833,7 +851,7 @@ Route::prefix('visa')->group(function () {
     Route::post('/test/{slug}/explain', [$visa, 'explain'])->middleware('auth', 'throttle:6,1,visa-advice');
     Route::get('/path',             [$visa, 'path']);
     Route::post('/me',              [$visa, 'save'])->middleware('auth', 'throttle:30,1,visa');
-    foreach (['dates', 'goal', 'readiness'] as $section) {
+    foreach (['dates', 'goal', 'readiness', 'progress'] as $section) {
         Route::put("/{$section}",    [$visa, 'saveSection'])->defaults('section', $section)->middleware('auth', 'throttle:30,1,visa');
     }
     Route::delete('/me',            [$visa, 'destroy'])->middleware('auth', 'throttle:30,1,visa');
@@ -850,7 +868,8 @@ Route::middleware('auth')->prefix('push')->group(function () {
 });
 
 // GitHub deploy webhook (no auth, verified by HMAC secret)
-Route::post('/webhook/deploy', [AdminSettings::class, 'webhookDeploy'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+// Laravel 13 renamed the CSRF middleware; excluding the old name no longer excludes it.
+Route::post('/webhook/deploy', [AdminSettings::class, 'webhookDeploy'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 
 // Public cronjob endpoint (no auth, verified by its own rotatable key) — see
 // Admin > Tools > Cronjob > Setup Guide. Drives every background task from

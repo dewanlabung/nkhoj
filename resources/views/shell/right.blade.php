@@ -16,6 +16,7 @@ $_read = \Illuminate\Support\Facades\Cache::remember('home_trending', 600, fn ()
     @foreach($_mine as $_tag)<a href="/hashtags/{{ $_tag->slug }}" class="block py-1 text-sm text-gray-600 dark:text-gray-300 truncate">#{{ $_tag->name }}</a>@endforeach
 </div>
 @endif
+@include('partials.ad-zone', ['position' => 'sidebar'])
 {{-- Poll widgets set to "Sidebar (all pages)". --}}
 @foreach(\App\Models\Core\Widget::forPosition('sidebar')->where('type', 'voting_poll') as $_widget)
     @include('partials._widget', ['widget' => $_widget, 'data' => []])

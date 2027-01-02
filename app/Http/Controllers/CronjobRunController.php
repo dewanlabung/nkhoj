@@ -22,7 +22,7 @@ class CronjobRunController extends Controller
     {
         $key = $request->header('X-Cron-Key') ?? $request->query('key');
 
-        if (!$cron->keyValid($key)) {
+        if (! $cron->keyValid($key)) {
             $cron->recordRefused($key);
             abort(404);
         }
@@ -39,12 +39,12 @@ class CronjobRunController extends Controller
             );
         }
 
-        if (!$cron->enabled()) {
+        if (! $cron->enabled()) {
             return response('', 204);
         }
 
         $lock = $cron->lock();
-        if (!$lock->get()) {
+        if (! $lock->get()) {
             return response('', 204);
         }
 
@@ -78,6 +78,9 @@ class CronjobRunController extends Controller
         $this->task(fn () => Artisan::call('visa:remind'));
         $this->task(fn () => Artisan::call('visa:watch'));
         $this->task(fn () => PurgeDeletedAccounts::dispatchSync());
+        $this->task(fn () => Artisan::call('site-health:scan', ['--source' => 'cron']));
+        // Opens a tested pull request with safe updates at most once a week, only when switched on.
+        $this->task(fn () => Artisan::call('site-health:auto-patch'));
     }
 
     private function runEveryTimeTasks(CronjobService $cron, ?string $lastRun): void

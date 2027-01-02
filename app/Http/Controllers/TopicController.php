@@ -59,7 +59,7 @@ class TopicController extends Controller
         $posts = $base()->with(['author', 'category'])
             ->when($format, fn ($q) => $q->where('post_format', $format))
             ->when($sort === 'top', fn ($q) => $q->orderByDesc('view_count'))
-            ->latest('published_at')->paginate(10)->withQueryString();
+            ->latest('published_at')->paginate(\App\Services\SiteOption::limit('posts_per_page', 10))->withQueryString();
 
         $questions = $topic->questions()
             ->with('user')->where('status', '!=', 'pending')->withCount('answers')
@@ -112,7 +112,7 @@ class TopicController extends Controller
         $user = auth()->user();
         $followed = Topic::enabled()->whereIn('id', $this->topics->followedIds($user->id))->orderBy('sort_order')->get();
 
-        $posts = $this->topics->feed($user->id)->with(['author', 'category'])->paginate(10)->withQueryString();
+        $posts = $this->topics->feed($user->id)->with(['author', 'category'])->paginate(\App\Services\SiteOption::limit('posts_per_page', 10))->withQueryString();
 
         return view('topics.my-topics', compact('followed', 'posts'));
     }

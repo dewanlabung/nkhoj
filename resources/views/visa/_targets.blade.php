@@ -11,11 +11,11 @@
             <p class="text-xs text-gray-500">{{ $plan['key'] === 'next' ? 'अर्को भिसा' : 'अन्तिम लक्ष्य' }}</p>
             <p class="text-lg font-bold text-gray-900 dark:text-white">{{ $plan['code'] }} <span class="text-sm font-normal text-gray-500">{{ $plan['date'] }}</span></p>
             @if($plan['bars'])@include('visa._bars', ['bars' => $plan['bars']])
-            @else<p class="text-xs text-gray-500">जाँचिएको नियम अझै छैन। “सेट” थिचेर आफ्नो लक्ष्य अंक राख्नुहोस्।</p>@endif
+            @else<p class="text-xs text-gray-500">यो भिसाको नियम अझै छैन। “सेट” थिचेर आफ्नो लक्ष्य अंक राख्नुहोस्।</p>@endif
             @if($plan['notes'])<ul class="mt-2 text-xs text-gray-600 dark:text-gray-300 list-disc pl-4">@foreach(array_slice($plan['notes'], 0, 4) as $note)<li>{{ $note }}</li>@endforeach</ul>@endif
         </div>
         @endforeach
     </div>
-    @if($preview && $plans)<p class="text-xs text-amber-600 mt-2">Admin preview: rule numbers may be unchecked.</p>@endif
+    @if($plans)<p class="text-xs text-amber-600 mt-2">⚠ यी अंक आधिकारिक स्रोतसँग जाँच नभएका नियमबाट आएका हुन सक्छन्। आवेदन अघि HiKorea वा 1345 मा पक्का गर्नुहोस्।</p>@endif
 </section>
 @endif

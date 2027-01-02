@@ -55,28 +55,50 @@ class StripeService
         return $session;
     }
 
+    /** How old a signed Stripe event may be, in seconds, before it is refused as a replay. */
+    public const WEBHOOK_TOLERANCE = 300;
+
+    /**
+     * True only for a request Stripe signed with the saved webhook secret.
+     * No secret saved, no signature header, a stale timestamp or a wrong
+     * signature all refuse: an unsigned call could otherwise switch on a
+     * paid membership for anyone.
+     */
     public function verifyWebhookSignature(string $payload, string $sigHeader): bool
     {
-        $secret = $this->settings->webhookSecret();
-        if (!$secret || !$sigHeader) {
-            return true; // no secret configured → skip verification
+        $secret = (string) $this->settings->webhookSecret();
+        if ($secret === '' || $sigHeader === '') {
+            return false;
         }
 
-        [$timestamp, $sig] = $this->parseSignature($sigHeader);
-        $expected = hash_hmac('sha256', $timestamp . '.' . $payload, $secret);
+        [$timestamp, $signatures] = $this->parseSignature($sigHeader);
+        if (!ctype_digit($timestamp) || abs(time() - (int) $timestamp) > self::WEBHOOK_TOLERANCE || $signatures === []) {
+            return false;
+        }
 
-        return hash_equals($expected, $sig);
+        $expected = hash_hmac('sha256', $timestamp . '.' . $payload, $secret);
+        foreach ($signatures as $signature) {
+            if (hash_equals($expected, $signature)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
+    /** @return array{0: string, 1: list<string>} the timestamp and every v1 signature in the header */
     public function parseSignature(string $header): array
     {
         $timestamp = '';
-        $sig = '';
+        $signatures = [];
         foreach (explode(',', $header) as $part) {
-            [$k, $v] = explode('=', $part, 2);
+            if (!str_contains($part, '=')) {
+                continue;
+            }
+            [$k, $v] = explode('=', trim($part), 2);
             if ($k === 't') $timestamp = $v;
-            if ($k === 'v1') $sig = $v;
+            if ($k === 'v1') $signatures[] = $v;
         }
-        return [$timestamp, $sig];
+        return [$timestamp, $signatures];
     }
 }

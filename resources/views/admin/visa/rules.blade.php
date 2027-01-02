@@ -9,11 +9,11 @@
 <div class="space-y-3">
     <a href="/admin/visa" class="text-sm text-gray-500">← Visa center</a>
     @if($errors->any())<p role="alert" class="text-sm text-red-600">{{ $errors->first() }}</p>@endif
-    <p class="text-sm text-gray-500">Members see a rule only when it is switched on <strong>and</strong> has a checked date. Condition lines like <code>kiip &gt;= 5 | KIIP तह ५</code> are tested against the member's answers ({{ implode(', ', \App\Domains\Visa\Models\VisaRule::FACTS) }}). Other lines are shown for the member to judge.</p>
+    <p class="text-sm text-gray-500">Members see every rule that is switched on. A rule with no checked date is shown with a "not checked" warning; switch a rule off to hide it. Condition lines like <code>kiip &gt;= 5 | KIIP तह ५</code> are tested against the member's answers ({{ implode(', ', \App\Domains\Visa\Models\VisaRule::FACTS) }}). Other lines are shown for the member to judge.</p>
     @foreach($rules->prepend($blank) as $rule)
     <details class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-3">
         <summary class="cursor-pointer text-sm text-gray-800 dark:text-gray-200">
-            @if($rule->exists)<strong>{{ $rule->from_code }} → {{ $rule->to_code }}</strong> · {{ $rule->status }} · {{ $rule->min_months }} months · <span class="{{ $rule->checked_on ? 'text-gray-400' : 'text-amber-600' }}">{{ $rule->checked_on ? 'checked ' . $rule->checked_on->format('Y-m-d') : 'not checked (hidden)' }}</span>
+            @if($rule->exists)<strong>{{ $rule->from_code }} → {{ $rule->to_code }}</strong> · {{ $rule->status }} · {{ $rule->min_months }} months · <span class="{{ $rule->checked_on ? 'text-gray-400' : 'text-amber-600' }}">{{ $rule->checked_on ? 'checked ' . $rule->checked_on->format('Y-m-d') : 'not checked (shown with a warning)' }}</span>
             @else<strong class="text-indigo-600">+ New rule</strong>@endif
         </summary>
         <form method="POST" action="/admin/visa/rules{{ $rule->exists ? '/' . $rule->id : '' }}" class="mt-3 space-y-3">

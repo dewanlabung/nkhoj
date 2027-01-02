@@ -11,6 +11,12 @@ class PostApproval
      * True when this author's post must wait as a draft for an admin or editor.
      * $post is null for a new post.
      */
+    /** New questions, recipes and group posts, which have no draft edits of their own. */
+    public static function holdsNew(User $author): bool
+    {
+        return self::mustHold($author, 'published');
+    }
+
     public static function mustHold(User $author, string $wanted, $post = null): bool
     {
         if ($author->isAdmin() || $author->isEditor() || !in_array($wanted, ['published', 'scheduled'], true)) {

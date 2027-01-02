@@ -191,6 +191,64 @@ class VisaProgress
         return ['rows' => $rows, 'incomeLabel' => $gni ? 'आम्दानी (GNI %)' : 'आम्दानी (लक्ष्यको %)'];
     }
 
+    /** The figures compared from one visa to the next. */
+    public const GROWTH = ['income', 'kiip', 'topik', 'assets'];
+
+    /**
+     * One entry for each visa on the member's road. Finished visas and the current one hold what
+     * happened; later ones hold the member's plan, or else what that visa asks for.
+     *
+     * @param  array  $plans  next and goal targets from VisaPlan, when the caller has them
+     * @return array<int, array>
+     */
+    public function byVisa(VisaProfile $profile, array $plans = []): array
+    {
+        $d = $profile->details ?? [];
+        $nodes = collect($this->road($profile, $this->timeline($profile))['nodes'])->where('code', '!=', '✈')->values();
+        // Someone who has not typed their stages still gets a bar for the visa they hold.
+        if ($profile->visa_code && !$nodes->contains('state', 'now')) {
+            $at = $nodes->search(fn ($n) => $n['state'] !== 'done');
+            $nodes->splice($at === false ? $nodes->count() : $at, 0, [['code' => $profile->visa_code, 'when' => $profile->visa_start?->format('Y-m') ?? self::today()->format('Y-m'), 'state' => 'now', 'note' => '']]);
+        }
+        $needs = [];
+        foreach (['next' => $d['next_code'] ?? null, 'goal' => $d['goal_code'] ?? null] as $key => $code) {
+            $bars = collect($plans)->firstWhere('key', $key)['bars'] ?? [];
+            if ($code) {
+                $needs[$code] = array_filter(array_column($bars, 'raw', 'measure') ?: ($d['need'][$key] ?? []));
+            }
+        }
+
+        return $nodes->map(function (array $node, int $i) use ($d, $nodes, $needs) {
+            $future = in_array($node['state'], ['next', 'plan', 'goal'], true);
+            $from = (int) substr($node['when'], 0, 4);
+            $until = isset($nodes[$i + 1]) ? (int) substr($nodes[$i + 1]['when'], 0, 4) : 0;
+            $saved = $d['visas'][$node['code']] ?? [];
+            if ($node['state'] === 'now') {
+                // Today's figures are the current visa's.
+                $saved = array_intersect_key($d, array_flip(self::GROWTH)) + $saved;
+            } elseif (!$future) {
+                // Figures saved by year before: the latest one inside this visa's time.
+                foreach (collect($d['years'] ?? [])->sortKeysDesc() as $year => $values) {
+                    if ($year >= $from && ($until === 0 || $year < $until)) {
+                        $saved += $values;
+                    }
+                }
+            }
+
+            $row = ['code' => $node['code'], 'when' => $node['when'], 'state' => $node['state'], 'future' => $future,
+                'spent' => $until && $from ? max(0, $until - $from) : null, 'needed' => []];
+            foreach (self::GROWTH as $key) {
+                $row[$key] = isset($saved[$key]) && $saved[$key] !== '' ? (int) $saved[$key] : null;
+                if ($future && $row[$key] === null && !empty($needs[$node['code']][$key])) {
+                    $row[$key] = (int) $needs[$node['code']][$key];
+                    $row['needed'][] = $key;
+                }
+            }
+
+            return $row;
+        })->all();
+    }
+
     /**
      * The stages a member typed in, and the goal, on one time line.
      *

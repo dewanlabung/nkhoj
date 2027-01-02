@@ -48,7 +48,7 @@ Apps receive alerts through `/device-tokens` (FCM). The website's own browser al
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/visa/types` | The visa types the site describes. Public. |
-| GET | `/visa/rules` | Checked rules for changing from one visa to another. Public. |
+| GET | `/visa/rules` | Switched-on rules for changing from one visa to another; `checked_on` is null for a rule not yet compared with an official source. Public. |
 | GET | `/visa/tests` | Point tests with their choices and points. Public. |
 | GET | `/me/visa` (token) | Your dates, days left, timeline and goal progress. 60 a minute. |
 | PUT | `/me/visa` (write token) | Saves everything at once: `visa_code`, `visa_start`, `visa_end`, `contract_start`, `contract_end`, `remind`, `stages[]` (`code`, `start` and `end` as YYYY-MM), `goal_code`, `goal_date`, `income`, `kiip`, `topik`, `volunteer`, `age`, `degree` (0–4), `married`, `checks[]`. 30 a minute. |
@@ -56,6 +56,7 @@ Apps receive alerts through `/device-tokens` (FCM). The website's own browser al
 | PUT | `/me/visa/dates` (write token) | Only `visa_end`, `contract_end`, optional `visa_start`, `contract_start` (YYYY-MM-DD), `mismatch`, `remind`. |
 | PUT | `/me/visa/goal` (write token) | Only `visa_code`, `entry_date`, `goal_code`, `goal_date`, `stages[]`. |
 | PUT | `/me/visa/readiness` (write token) | `year`, and any of `income`, `kiip`, `topik`, `assets`, `degree`, targets, `checks[]`. |
+| PUT | `/me/visa/progress` (write token) | `rows`, keyed by visa code on your road, each with any of `income`, `kiip`, `topik`, `assets`. Later visas hold your plan. `/me/visa/analytics` returns them under `by_visa`. |
 | PUT | `/me/visa/survey/{slug}` (write token) | `consent: true` and `answers` keyed by question position from `/visa/tests`. Saves them and returns the score. |
 | DELETE | `/me/visa` (write token) | Removes your saved details. |
 

@@ -257,16 +257,19 @@
                 {{-- Danger zone --}}
                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-red-100 dark:border-red-900/40 shadow-sm overflow-hidden">
                     <div class="p-4">
-                        <form method="POST" action="/recipe/{{ $recipe->id }}" onsubmit="return confirm('Delete this recipe permanently?')">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="w-full py-2 text-sm font-semibold text-red-500 hover:text-red-600 transition-colors">Delete Recipe</button>
-                        </form>
+                        {{-- Its form sits after the edit form: a nested form turned "Save" into a delete. --}}
+                        <button type="submit" form="delete-recipe-form" class="w-full py-2 text-sm font-semibold text-red-500 hover:text-red-600 transition-colors">Delete Recipe</button>
                     </div>
                 </div>
 
             </div>{{-- /sidebar --}}
 
         </div>{{-- /two-column --}}
+    </form>
+
+    <form id="delete-recipe-form" method="POST" action="/recipe/{{ $recipe->id }}" class="hidden"
+        onsubmit="return confirm('Delete this recipe permanently?')">
+        @csrf @method('DELETE')
     </form>
 </div>
 

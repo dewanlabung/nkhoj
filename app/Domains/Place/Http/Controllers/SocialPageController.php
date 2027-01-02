@@ -263,13 +263,14 @@ class SocialPageController extends Controller
         $userReview  = $user ? $page->reviews()->where('user_id', $user->id)->first() : null;
         $pinnedPost  = $page->pinned_post_id ? $page->pinnedPost()->with('author')->first() : null;
         $posts       = PagePost::where('social_page_id', $page->id)
+                            ->when(!$isManager, fn ($q) => $q->published())
                             ->where('id', '!=', $page->pinned_post_id ?? 0)
                             ->with(['pollOptions', 'pollVotes'])
                             ->latest()->paginate(12);
         $reviews     = $page->reviews()->with('user')->latest()->paginate(10);
-        $events      = PagePost::where('social_page_id', $page->id)->where('type', 'event')
+        $events      = PagePost::where('social_page_id', $page->id)->published()->where('type', 'event')
                             ->where('event_start', '>=', now())->orderBy('event_start')->limit(5)->get();
-        $photos      = PagePost::where('social_page_id', $page->id)->where('type', 'photo')
+        $photos      = PagePost::where('social_page_id', $page->id)->published()->where('type', 'photo')
                             ->whereNotNull('image_url')->latest()->paginate(24);
         $qnaItems    = PageQna::where('social_page_id', $page->id)->where('is_visible', true)
                             ->with(['asker', 'answerer'])->latest()->paginate(20);
@@ -359,7 +360,7 @@ class SocialPageController extends Controller
         $imageUrl = null;
         if ($request->hasFile('image')) {
             $file     = $request->file('image');
-            $filename = time() . '_post.' . $file->getClientOriginalExtension();
+            $filename = time() . '_post.' . $file->extension();
             $file->move(public_path('uploads/pages'), $filename);
             $imageUrl = '/uploads/pages/' . $filename;
         }
@@ -370,9 +371,12 @@ class SocialPageController extends Controller
         if ($postFormat === 'poll')    $type = 'text';
         if ($postFormat === 'qna')     $type = 'text';
 
+        $held = \App\Services\PostApproval::holdsNew(auth()->user());
+
         $post = PagePost::create([
             'social_page_id'   => $page->id,
             'user_id'          => auth()->id(),
+            'status'           => $held ? 'pending' : 'published',
             'type'             => $type,
             'post_format'      => $postFormat,
             'article_title'    => $data['article_title'] ?? null,
@@ -394,6 +398,10 @@ class SocialPageController extends Controller
                     'sort_order'   => $i,
                 ]);
             }
+        }
+
+        if ($held) {
+            return back()->with('success', 'Your post is waiting for an admin to approve it.');
         }
 
         if (\Illuminate\Support\Facades\Schema::hasColumn('social_pages', 'last_post_at')) {
@@ -926,14 +934,14 @@ class SocialPageController extends Controller
 
         if ($request->hasFile('avatar')) {
             $file     = $request->file('avatar');
-            $filename = time() . '_avatar.' . $file->getClientOriginalExtension();
+            $filename = time() . '_avatar.' . $file->extension();
             $file->move(public_path('uploads/pages'), $filename);
             $data['avatar_url'] = '/uploads/pages/' . $filename;
         }
 
         if ($request->hasFile('cover')) {
             $file     = $request->file('cover');
-            $filename = time() . '_cover.' . $file->getClientOriginalExtension();
+            $filename = time() . '_cover.' . $file->extension();
             $file->move(public_path('uploads/pages'), $filename);
             $data['cover_url'] = '/uploads/pages/' . $filename;
         }
@@ -1092,7 +1100,7 @@ class SocialPageController extends Controller
         $imageUrl = null;
         if ($request->hasFile('image')) {
             $file     = $request->file('image');
-            $filename = time() . '_prod.' . $file->getClientOriginalExtension();
+            $filename = time() . '_prod.' . $file->extension();
             $file->move(public_path('uploads/pages'), $filename);
             $imageUrl = '/uploads/pages/' . $filename;
         }
@@ -1251,7 +1259,7 @@ class SocialPageController extends Controller
         $imageUrl = null;
         if ($request->hasFile('image')) {
             $file     = $request->file('image');
-            $filename = time() . '_story.' . $file->getClientOriginalExtension();
+            $filename = time() . '_story.' . $file->extension();
             $file->move(public_path('uploads/stories'), $filename);
             $imageUrl = '/uploads/stories/' . $filename;
         }

@@ -61,7 +61,7 @@ class BlogController extends Controller
         $latest = $base()
             ->visibleTo(auth()->user())
             ->whereNotIn('id', $topStories->pluck('id')->merge($picks->pluck('id')))
-            ->latest('published_at')->paginate(12)->withQueryString();
+            ->latest('published_at')->paginate(\App\Services\SiteOption::limit('posts_per_page', 12))->withQueryString();
 
         $topAuthors = Cache::remember('blog_top_authors', 900, fn () =>
             User::withCount('followers')->where('role', '!=', 'reader')

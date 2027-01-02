@@ -62,6 +62,7 @@ class EventController extends ContentController
 
     public function store(Request $request)
     {
+        \App\Support\PostFormats::require('event');
         $data = $this->check($request, true);
         $data['organizer'] ??= $request->user()->name;
         $item = Event::create($data + [

@@ -67,7 +67,7 @@ class QuestionController extends ContentController
             $question = Question::create($data + [
                 'user_id' => $user->id,
                 'slug'    => $this->slug('questions', $data['title'], 'question'),
-                'status'  => 'open',
+                'status'  => \App\Services\PostApproval::holdsNew($user) ? 'pending' : 'open',
             ]);
             CustomFieldValues::apply($question, 'question', $customFieldInput);
 

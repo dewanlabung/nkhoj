@@ -39,7 +39,7 @@ class StoryController extends ContentController
     {
         $data = $request->validate([
             'post_id' => 'nullable|integer',
-            'media'   => 'required_without:post_id|file|mimes:jpeg,jpg,png,gif,webp,mp4,mov,webm|max:51200',
+            'media'   => 'required_without:post_id|file|mimes:jpeg,jpg,png,gif,webp,mp4,mov,webm|max:' . \App\Services\UploadRules::maxKb('max_video_size', 50),
             'caption' => 'nullable|string|max:500',
         ]);
 

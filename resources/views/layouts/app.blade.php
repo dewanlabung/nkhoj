@@ -5,6 +5,10 @@
     $taglineEn     = $__s['tagline_en']  ?? '';
     $siteDesc      = $__s['site_description'] ?? 'नेपालको अग्रणी समाचार र ब्लग प्लेटफर्म';
     $__activeTheme = $__s['active_theme'] ?? 'magazine';
+    // While the cookie banner is on, analytics and ads wait for the visitor's OK (partials/cookie-consent).
+    $__consent     = \App\Support\CookieConsent::forLocale(app()->getLocale(), $__s);
+    $__adsenseId   = preg_match('/^ca-pub-\d{10,20}$/', (string) ($__s['adsense_id'] ?? '')) ? $__s['adsense_id'] : null;
+    $__gaId        = !empty($__s['ga_id']) && ($__s['ga_enabled'] ?? true) ? $__s['ga_id'] : null;
     $showHome   = ($__s['nav_home_page_link'] ?? 'show') === 'show';
     try {
         $navItems = \App\Models\Core\NavigationItem::menu();
@@ -32,8 +36,8 @@
     @else
     <link rel="icon" type="image/png" sizes="192x192" href="/app-icons/icon-192.png">
     @endif
-    @if(preg_match('/^ca-pub-\d{10,20}$/', (string) ($__s['adsense_id'] ?? '')))
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ $__s['adsense_id'] }}" crossorigin="anonymous"></script>
+    @if($__adsenseId && !$__consent)
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ $__adsenseId }}" crossorigin="anonymous"></script>
     @endif
     @php
         $__pageTitle = trim(View::yieldContent('title', $siteName));
@@ -161,9 +165,9 @@
     @if($__customCss)
     <style id="site-custom-css">{!! $__customCss !!}</style>
     @endif
-    @if(!empty($__s['ga_id']) && ($__s['ga_enabled'] ?? true))
-    <script async src="https://www.googletagmanager.com/gtag/js?id={{ $__s['ga_id'] }}"></script>
-    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','{{ $__s['ga_id'] }}');</script>
+    @if($__gaId && !$__consent)
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ $__gaId }}"></script>
+    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','{{ $__gaId }}');</script>
     @endif
     <style>
 
@@ -217,6 +221,7 @@
 
 @include('partials.site-header')
 @include('partials.announcements')
+@include('partials.ad-zone', ['position' => 'header'])
 
 {{-- Impersonation banner --}}
 @if(session('impersonating_admin_id'))
@@ -246,6 +251,11 @@
     </div>
     @endif
 </main>
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    @include('partials.widget-zone', ['position' => 'footer'])
+    @include('partials.ad-zone', ['position' => 'footer'])
+</div>
 
 {{-- FOOTER --}}
 <footer class="bg-gray-900 text-gray-400 mt-16">
@@ -291,7 +301,7 @@
                 </form>
             </div>
             <div class="mt-6 text-xs text-center text-gray-600">
-                © {{ date('Y') }} {{ $siteName }}. Built with Laravel {{ app()->version() }} · PHP {{ PHP_VERSION }}
+                © {{ date('Y') }} {{ $siteName }}.
             </div>
         </div>
     </div>
@@ -437,6 +447,9 @@ if ('serviceWorker' in navigator) {
 </script>
 @if(app(\App\Services\Hashtags::class)->settings()['card'])
 @include('hashtags._card')
+@endif
+@if($__consent)
+@include('partials.cookie-consent', ['consent' => $__consent, 'gaId' => $__gaId, 'adsenseId' => $__adsenseId])
 @endif
 </body>
 </html>
