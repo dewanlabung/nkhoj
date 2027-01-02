@@ -54,6 +54,7 @@ class AdminMenu
                 ['Government sources', 'rss', '/admin/gov-sources'],
                 ['Visa center', 'spark', [['Visas and tests', '/admin/visa'], ['Path rules', '/admin/visa/rules'], ['AI updates', '/admin/visa/updates'], ['Insights', '/admin/visa/insights']]],
                 ['AI content', 'spark', '/admin/ai-content'],
+                ['Nepali conversion', 'spark', '/admin/nepali-conversion'],
             ],
             'Money' => [
                 ['Memberships', 'wallet', '/admin/memberships'],

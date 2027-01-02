@@ -699,6 +699,14 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/support/{ticket}/status',             [AdminSupport::class, 'supportStatus']);
     Route::delete('/support/{ticket}',                  [AdminSupport::class, 'supportDelete']);
 
+    // Nepali conversion of English posts
+    Route::get('/nepali-conversion',                        [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'index']);
+    Route::post('/nepali-conversion/trash',                 [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'trash']);
+    Route::post('/nepali-conversion/trashed/{id}/restore',  [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'restoreTrashed'])->whereNumber('id');
+    Route::post('/nepali-conversion/{post}',                [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'convert'])->middleware('throttle:20,1');
+    Route::post('/nepali-conversion/{post}/thumbnail',      [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'thumbnail']);
+    Route::post('/nepali-conversion/{post}/english',        [\App\Domains\Admin\Http\Controllers\NepaliConversionController::class, 'restoreEnglish']);
+
     // AI Content
     Route::get('/ai-content',                           [AdminAi::class, 'aiContent']);
     Route::post('/ai-content/topics',                   [AdminAi::class, 'storeAiTopic']);
