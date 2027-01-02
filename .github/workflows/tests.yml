@@ -19,17 +19,18 @@ jobs:
     timeout-minutes: 30
 
     services:
+      # MariaDB, as on the cPanel host: some migrations use MariaDB-only SQL (ADD COLUMN IF NOT EXISTS).
       mysql:
-        image: mysql:8.0
+        image: mariadb:10.11
         env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: nkhoj_test
-          MYSQL_USER: nkhoj_test
-          MYSQL_PASSWORD: nkhoj_test
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: nkhoj_test
+          MARIADB_USER: nkhoj_test
+          MARIADB_PASSWORD: nkhoj_test
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=10s --health-timeout=5s --health-retries=10
 
     env:
