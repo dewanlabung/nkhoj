@@ -449,6 +449,8 @@ class NavigationController extends Controller
 
     /** Active (and, for a guest/non-admin caller, non-admin-only) items for the "+" create menu — shared by
      *  every page through layouts.app (Samaj and any other module included, since they use the same layout). */
+    public static array $defaultCreateMenuLayout = ['columns' => 3, 'card_size' => 'small'];
+
     public static function createMenuItems(bool $isAdmin): array
     {
         $all = Cache::remember('create_menu_items', 600, fn () =>
@@ -458,6 +460,19 @@ class NavigationController extends Controller
         return array_values(array_filter($all, fn ($item) =>
             ($item['is_active'] ?? true) && (!($item['admin_only'] ?? false) || $isAdmin)
         ));
+    }
+
+    /** Per-row column count (2 or 3) and card size (small/medium) for the create-menu grid — an
+     *  admin-set layout option, not per-item, so it lives on the menu record next to "items". */
+    public static function createMenuLayout(): array
+    {
+        return Cache::remember('create_menu_layout', 600, function () {
+            $menu = self::activeMenu(self::loadSettings(), 'create-menu');
+            return [
+                'columns'   => (int) ($menu['columns'] ?? self::$defaultCreateMenuLayout['columns']),
+                'card_size' => $menu['card_size'] ?? self::$defaultCreateMenuLayout['card_size'],
+            ];
+        });
     }
 
     public function updateCreateMenu(Request $request)
@@ -473,6 +488,8 @@ class NavigationController extends Controller
             'items.*.popular'     => 'nullable|boolean',
             'items.*.is_active'   => 'nullable|boolean',
             'items.*.admin_only'  => 'nullable|boolean',
+            'columns'             => 'nullable|integer|in:2,3',
+            'card_size'           => 'nullable|string|in:small,medium',
         ]);
 
         $items = array_map(fn ($item) => [
@@ -486,7 +503,10 @@ class NavigationController extends Controller
             'admin_only'  => (bool) ($item['admin_only'] ?? false),
         ], $data['items']);
 
-        $this->writeMenuItems('create-menu', $items, $request->input('menu_id'));
+        $this->writeMenuItems('create-menu', $items, $request->input('menu_id'), [
+            'columns'   => (int) ($data['columns'] ?? self::$defaultCreateMenuLayout['columns']),
+            'card_size' => $data['card_size'] ?? self::$defaultCreateMenuLayout['card_size'],
+        ]);
 
         return back()->with('success', 'Create menu saved.')->withFragment('menus');
     }
@@ -588,7 +608,7 @@ class NavigationController extends Controller
      *  which keep their own existing per-position validation and form markup. Falls back to whichever menu is
      *  currently active for $position when no $menuId is given (old form markup, and the public save buttons
      *  on the active menu's own card, don't need to know their own id). */
-    private function writeMenuItems(string $position, array $items, ?string $menuId = null): void
+    private function writeMenuItems(string $position, array $items, ?string $menuId = null, array $extra = []): void
     {
         $settings = self::loadSettings();
 
@@ -600,6 +620,9 @@ class NavigationController extends Controller
         }
 
         $settings['menus'][$index]['items'] = $items;
+        foreach ($extra as $key => $value) {
+            $settings['menus'][$index][$key] = $value;
+        }
         self::saveAndBust($settings);
     }
 
@@ -669,6 +692,7 @@ class NavigationController extends Controller
         Cache::forget('mobile_nav_items');
         Cache::forget('profile_menu_items');
         Cache::forget('create_menu_items');
+        Cache::forget('create_menu_layout');
     }
 
     private function getSettings(): array

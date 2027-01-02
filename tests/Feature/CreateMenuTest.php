@@ -85,6 +85,47 @@ class CreateMenuTest extends TestCase
         $this->get('/')->assertSeeText('Blog Post');
     }
 
+    public function test_default_create_menu_layout_is_three_columns_small_cards(): void
+    {
+        $this->assertSame(['columns' => 3, 'card_size' => 'small'], NavigationController::createMenuLayout());
+    }
+
+    public function test_admin_can_switch_to_two_columns_and_medium_cards(): void
+    {
+        $this->actingAs($this->admin());
+
+        // A real <select> submits its value as a string, not a PHP int — assert with '2' here
+        // so this test would have caught the bug where a stored "3" stayed a string and the
+        // blade's strict `$_columns === 3` comparison silently fell back to 2 columns regardless
+        // of what was saved.
+        $this->post('/admin/navigation/create-menu', [
+            'columns'   => '2',
+            'card_size' => 'medium',
+            'items' => [
+                ['icon' => 'blog', 'label' => 'Blog Post', 'url' => '/blog/create', 'gradient' => 'indigo', 'is_active' => 1, 'admin_only' => 0],
+            ],
+        ]);
+
+        $this->assertSame(['columns' => 2, 'card_size' => 'medium'], NavigationController::createMenuLayout());
+
+        $html = $this->get('/')->getContent();
+        $this->assertStringContainsString('grid-cols-2', $html);
+    }
+
+    public function test_an_invalid_column_count_is_rejected(): void
+    {
+        $this->actingAs($this->admin());
+
+        $response = $this->post('/admin/navigation/create-menu', [
+            'columns' => 4,
+            'items' => [
+                ['icon' => 'blog', 'label' => 'Blog Post', 'url' => '/blog/create', 'gradient' => 'indigo', 'is_active' => 1, 'admin_only' => 0],
+            ],
+        ]);
+
+        $response->assertSessionHasErrors('columns');
+    }
+
     public function test_a_non_admin_cannot_save_the_create_menu(): void
     {
         $this->actingAs($this->member());
