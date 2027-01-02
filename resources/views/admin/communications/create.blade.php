@@ -49,7 +49,7 @@
                             <label for="html_content" class="form-label">HTML Content *</label>
                             <textarea class="form-control @error('html_content') is-invalid @enderror"
                                       id="html_content" name="html_content" rows="8" required>{{ old('html_content') }}</textarea>
-                            <small class="text-muted">Available variables: {{'{{'}}first_name{{'}}'}}, {{'{{'}}last_name{{'}}'}}, {{'{{'}}email{{'}}'}}, {{'{{'}}username{{'}}'}}, {{'{{'}}unsubscribe_link{{'}}'}}, {{'{{'}}year{{'}}'}}, {{'{{'}}current_date{{'}}'}}</small>
+                            <small class="text-muted">Available variables: @{{first_name}}, @{{last_name}}, @{{email}}, @{{username}}, @{{unsubscribe_link}}, @{{year}}, @{{current_date}}</small>
                             @error('html_content') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
 

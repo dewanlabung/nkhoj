@@ -24,10 +24,10 @@
 
     {{-- Gift panel --}}
     <div x-show="giftPanel" x-cloak class="bg-white dark:bg-gray-800 border-x border-gray-100 dark:border-gray-700 px-4 py-3 flex-shrink-0">
-        <p class="text-xs font-bold text-gray-500 mb-2">Send a gift (balance: <span class="text-brand-500" x-text="coinBalance">{{ $wallet->balance }}</span> 🪙)</p>
+        <p class="text-xs font-bold text-gray-500 mb-2">Send a gift (balance: <span class="text-brand-500" x-text="coinBalance">{{ $coinBalance }}</span> 🪙)</p>
         <div class="flex gap-2 flex-wrap">
             @foreach(\App\Models\Memberships\VirtualGift::$types as $key => $type)
-            <form method="POST" action="/gifts/send/{{ $other->id }}">
+            <form method="POST" action="/gifts/{{ $other->id }}">
                 @csrf
                 <input type="hidden" name="gift_type" value="{{ $key }}">
                 <button type="submit" class="flex flex-col items-center px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-xl hover:border-brand-400 transition-colors text-center">
@@ -103,26 +103,30 @@
     </div>
 </div>
 
+@php
+    // Built here, not inside the json directive: Blade splits that directive's argument at every comma, so a multi-line array there breaks the page.
+    $chatMessages = $messages->map(fn($m) => [
+        'id' => $m->id,
+        'body' => $m->body,
+        'mine' => $m->sender_id === auth()->id(),
+        'view_once' => (bool)$m->is_view_once,
+        'viewed' => (bool)$m->viewed_at,
+        'time' => $m->created_at->format('H:i'),
+        'created_iso' => $m->created_at->toIso8601String(),
+        'expires_label' => $m->expires_at ? 'Expires ' . $m->expires_at->diffForHumans() : null,
+    ]);
+@endphp
 <script>
 function inboxChat(convId) {
     const myId = {{ auth()->id() ?? 'null' }};
     return {
-        messages: @json($messages->map(fn($m) => [
-            'id' => $m->id,
-            'body' => $m->body,
-            'mine' => $m->sender_id === auth()->id(),
-            'view_once' => (bool)$m->is_view_once,
-            'viewed' => (bool)$m->viewed_at,
-            'time' => $m->created_at->format('H:i'),
-            'created_iso' => $m->created_at->toIso8601String(),
-            'expires_label' => $m->expires_at ? 'Expires ' . $m->expires_at->diffForHumans() : null,
-        ])),
+        messages: @json($chatMessages),
         chatInput: '',
         expiresIn: '',
         viewOnce: false,
         showOptions: false,
         giftPanel: false,
-        coinBalance: {{ $wallet->balance }},
+        coinBalance: {{ $coinBalance }},
         lastId: {{ $messages->last()?->id ?? 0 }},
         pollInterval: null,
         typingDebounce: null,

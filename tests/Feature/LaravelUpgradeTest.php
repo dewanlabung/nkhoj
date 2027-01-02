@@ -49,12 +49,8 @@ class LaravelUpgradeTest extends TestCase
     {
         $broken = [];
 
-        // Already failing this check on Laravel 11 (checked in CI before the upgrade), so not caused by it.
-        // Each needs its own fix: a multi-line @json() argument, and an unbalanced directive argument.
-        $knownBefore = ['admin/communications/create.blade.php', 'inbox/show.blade.php'];
-
         foreach (File::allFiles(resource_path('views')) as $file) {
-            if (! str_ends_with($file->getFilename(), '.blade.php') || in_array(str_replace('\\', '/', $file->getRelativePathname()), $knownBefore, true)) {
+            if (! str_ends_with($file->getFilename(), '.blade.php')) {
                 continue;
             }
 

@@ -6,6 +6,7 @@ use App\Models\UserEngagement\Conversation;
 use App\Models\UserEngagement\ConversationParticipant;
 use App\Models\UserEngagement\DirectMessage;
 use App\Models\UserEngagement\User;
+use App\Models\UserEngagement\UserWallet;
 use App\Services\SiteSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -43,7 +44,8 @@ class InboxController extends Controller
         $myId = auth()->id();
         abort_unless($conversation->participants()->where('user_id', $myId)->exists(), 403);
 
-        $messages = $conversation->messages()->visible()->with('sender')->orderBy('id')->get();
+        // messages() sorts newest first; the chat reads oldest to newest and polls from the last id.
+        $messages = $conversation->messages()->visible()->with('sender')->reorder()->orderBy('id')->get();
 
         // Mark as read
         $conversation->participants()->where('user_id', $myId)->update(['last_read_at' => now()]);
@@ -58,8 +60,10 @@ class InboxController extends Controller
         $other = $conversation->otherUser($myId);
         $otherLastReadAt = $conversation->participants()->where('user_id', $other?->id)->value('last_read_at');
         $chat = $this->chatSettings();
+        // Read only: opening a chat shouldn't create a wallet row. No wallet means no coins yet.
+        $coinBalance = (int) UserWallet::where('user_id', $myId)->value('coins');
 
-        return view('inbox.show', compact('conversation', 'messages', 'other', 'otherLastReadAt', 'chat'));
+        return view('inbox.show', compact('conversation', 'messages', 'other', 'otherLastReadAt', 'chat', 'coinBalance'));
     }
 
     public function start(Request $request)
