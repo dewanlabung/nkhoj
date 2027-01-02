@@ -913,6 +913,7 @@ class SettingsController extends BaseAdminController
             PHP_BINARY . ' artisan config:clear',
             PHP_BINARY . ' artisan config:cache',
             PHP_BINARY . ' artisan view:clear',
+            PHP_BINARY . ' artisan view:cache',
             PHP_BINARY . ' artisan route:cache',
         ];
 
@@ -960,6 +961,7 @@ class SettingsController extends BaseAdminController
             PHP_BINARY . ' artisan config:clear',
             PHP_BINARY . ' artisan config:cache',
             PHP_BINARY . ' artisan view:clear',
+            PHP_BINARY . ' artisan view:cache',
             PHP_BINARY . ' artisan route:cache',
         ];
 
