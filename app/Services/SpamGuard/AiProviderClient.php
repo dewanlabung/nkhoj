@@ -12,19 +12,19 @@ use Illuminate\Support\Facades\Http;
 class AiProviderClient
 {
     public const PROVIDERS = [
-        'openai'     => 'OpenAI',
-        'anthropic'  => 'Anthropic Claude',
-        'gemini'     => 'Google Gemini',
-        'deepseek'   => 'DeepSeek',
+        'openai' => 'OpenAI',
+        'anthropic' => 'Anthropic Claude',
+        'gemini' => 'Google Gemini',
+        'deepseek' => 'DeepSeek',
         'openrouter' => 'OpenRouter',
     ];
 
     /** Short default model lists shown until "Refresh model list" fetches live ones. */
     public const DEFAULT_MODELS = [
-        'openai'     => ['gpt-5.4-mini' => 'GPT-5.4 mini', 'gpt-5.4' => 'GPT-5.4'],
-        'anthropic'  => ['claude-opus-5-5' => 'Claude Opus 5.5', 'claude-sonnet-5-5' => 'Claude Sonnet 5.5', 'claude-haiku-5-5' => 'Claude Haiku 5.5'],
-        'gemini'     => ['gemini-2.5-flash' => 'Gemini 2.5 Flash', 'gemini-2.5-pro' => 'Gemini 2.5 Pro'],
-        'deepseek'   => ['deepseek-chat' => 'DeepSeek Chat'],
+        'openai' => ['gpt-5.4-mini' => 'GPT-5.4 mini', 'gpt-5.4' => 'GPT-5.4'],
+        'anthropic' => ['claude-opus-5-5' => 'Claude Opus 5.5', 'claude-sonnet-5-5' => 'Claude Sonnet 5.5', 'claude-haiku-5-5' => 'Claude Haiku 5.5'],
+        'gemini' => ['gemini-2.5-flash' => 'Gemini 2.5 Flash', 'gemini-2.5-pro' => 'Gemini 2.5 Pro'],
+        'deepseek' => ['deepseek-chat' => 'DeepSeek Chat'],
         'openrouter' => ['openai/gpt-5.4-mini' => 'OpenAI: GPT-5.4 mini'],
     ];
 
@@ -40,32 +40,50 @@ class AiProviderClient
      */
     public function check(string $provider, string $model, string $apiKey, string $systemPrompt, string $userText, array $imageUrls = []): array
     {
-        if (!$this->supportsImages($provider)) {
+        if (! $this->supportsImages($provider)) {
             $imageUrls = [];
         }
 
         [$raw, $tokens] = match ($provider) {
             'openai', 'deepseek', 'openrouter' => $this->callOpenAiCompatible($provider, $model, $apiKey, $systemPrompt, $userText, $imageUrls),
             'anthropic' => $this->callAnthropic($model, $apiKey, $systemPrompt, $userText, $imageUrls),
-            'gemini'    => $this->callGemini($model, $apiKey, $systemPrompt, $userText, $imageUrls),
-            default     => throw new \RuntimeException("Unknown AI provider '{$provider}'."),
+            'gemini' => $this->callGemini($model, $apiKey, $systemPrompt, $userText, $imageUrls),
+            default => throw new \RuntimeException("Unknown AI provider '{$provider}'."),
         };
 
         $parsed = $this->parseVerdictJson($raw);
 
         return [
-            'verdict'     => $parsed['verdict'] ?? 'clean',
-            'confidence'  => (int) ($parsed['confidence'] ?? 0),
-            'reasoning'   => (string) ($parsed['reasoning'] ?? ''),
+            'verdict' => $parsed['verdict'] ?? 'clean',
+            'confidence' => (int) ($parsed['confidence'] ?? 0),
+            'reasoning' => (string) ($parsed['reasoning'] ?? ''),
             'tokens_used' => $tokens,
         ];
+    }
+
+    /**
+     * A plain prompt/response call, for callers (e.g. Site Health) that want
+     * this provider/key infrastructure without the spam-verdict JSON contract
+     * `check()` enforces. Returns the raw text reply.
+     */
+    public function complete(string $provider, string $model, string $apiKey, string $systemPrompt, string $userText): string
+    {
+        [$raw] = match ($provider) {
+            'openai', 'deepseek', 'openrouter' => $this->callOpenAiCompatible($provider, $model, $apiKey, $systemPrompt, $userText, [], forceJson: false, maxTokens: 1200),
+            'anthropic' => $this->callAnthropic($model, $apiKey, $systemPrompt, $userText, [], maxTokens: 1200),
+            'gemini' => $this->callGemini($model, $apiKey, $systemPrompt, $userText, []),
+            default => throw new \RuntimeException("Unknown AI provider '{$provider}'."),
+        };
+
+        return $raw;
     }
 
     public function testConnection(string $provider, string $model, string $apiKey): array
     {
         try {
             $models = $this->listModels($provider, $apiKey);
-            return ['ok' => true, 'message' => count($models) . ' model(s) available.'];
+
+            return ['ok' => true, 'message' => count($models).' model(s) available.'];
         } catch (\Throwable $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }
@@ -75,33 +93,33 @@ class AiProviderClient
     public function listModels(string $provider, string $apiKey): array
     {
         $response = match ($provider) {
-            'openai'     => Http::withToken($apiKey)->timeout(10)->get('https://api.openai.com/v1/models'),
-            'deepseek'   => Http::withToken($apiKey)->timeout(10)->get('https://api.deepseek.com/models'),
+            'openai' => Http::withToken($apiKey)->timeout(10)->get('https://api.openai.com/v1/models'),
+            'deepseek' => Http::withToken($apiKey)->timeout(10)->get('https://api.deepseek.com/models'),
             'openrouter' => Http::withToken($apiKey)->timeout(10)->get('https://openrouter.ai/api/v1/models'),
-            'anthropic'  => Http::withHeaders(['x-api-key' => $apiKey, 'anthropic-version' => '2023-06-01'])->timeout(10)->get('https://api.anthropic.com/v1/models'),
-            'gemini'     => Http::timeout(10)->get('https://generativelanguage.googleapis.com/v1beta/models', ['key' => $apiKey]),
-            default      => throw new \RuntimeException("Unknown AI provider '{$provider}'."),
+            'anthropic' => Http::withHeaders(['x-api-key' => $apiKey, 'anthropic-version' => '2023-06-01'])->timeout(10)->get('https://api.anthropic.com/v1/models'),
+            'gemini' => Http::timeout(10)->get('https://generativelanguage.googleapis.com/v1beta/models', ['key' => $apiKey]),
+            default => throw new \RuntimeException("Unknown AI provider '{$provider}'."),
         };
 
         if ($response->failed()) {
-            throw new \RuntimeException("Provider rejected the request ({$response->status()}): " . $response->json('error.message', $response->body()));
+            throw new \RuntimeException("Provider rejected the request ({$response->status()}): ".$response->json('error.message', $response->body()));
         }
 
         return match ($provider) {
             'gemini' => collect($response->json('models', []))
                 ->mapWithKeys(fn ($m) => [str_replace('models/', '', $m['name']) => $m['displayName'] ?? $m['name']])
                 ->all(),
-            default  => collect($response->json('data', []))
+            default => collect($response->json('data', []))
                 ->mapWithKeys(fn ($m) => [$m['id'] => $m['id']])
                 ->all(),
         };
     }
 
-    private function callOpenAiCompatible(string $provider, string $model, string $apiKey, string $systemPrompt, string $userText, array $imageUrls): array
+    private function callOpenAiCompatible(string $provider, string $model, string $apiKey, string $systemPrompt, string $userText, array $imageUrls, bool $forceJson = true, int $maxTokens = 400): array
     {
         $base = match ($provider) {
-            'openai'     => 'https://api.openai.com/v1',
-            'deepseek'   => 'https://api.deepseek.com',
+            'openai' => 'https://api.openai.com/v1',
+            'deepseek' => 'https://api.deepseek.com',
             'openrouter' => 'https://openrouter.ai/api/v1',
         };
 
@@ -113,22 +131,22 @@ class AiProviderClient
             );
 
         $body = [
-            'model'       => $model,
-            'max_tokens'  => 400,
-            'messages'    => [
+            'model' => $model,
+            'max_tokens' => $maxTokens,
+            'messages' => [
                 ['role' => 'system', 'content' => $systemPrompt],
                 ['role' => 'user', 'content' => $content],
             ],
         ];
 
-        if ($provider === 'openai' || $provider === 'deepseek') {
+        if ($forceJson && ($provider === 'openai' || $provider === 'deepseek')) {
             $body['response_format'] = ['type' => 'json_object'];
         }
 
         $response = Http::withToken($apiKey)->timeout(30)->post("{$base}/chat/completions", $body);
 
         if ($response->failed()) {
-            throw new \RuntimeException("{$provider} error {$response->status()}: " . $response->json('error.message', $response->body()));
+            throw new \RuntimeException("{$provider} error {$response->status()}: ".$response->json('error.message', $response->body()));
         }
 
         return [
@@ -137,7 +155,7 @@ class AiProviderClient
         ];
     }
 
-    private function callAnthropic(string $model, string $apiKey, string $systemPrompt, string $userText, array $imageUrls): array
+    private function callAnthropic(string $model, string $apiKey, string $systemPrompt, string $userText, array $imageUrls, int $maxTokens = 400): array
     {
         $content = array_merge(
             [['type' => 'text', 'text' => $userText]],
@@ -145,17 +163,17 @@ class AiProviderClient
         );
 
         $response = Http::withHeaders([
-            'x-api-key'         => $apiKey,
+            'x-api-key' => $apiKey,
             'anthropic-version' => '2023-06-01',
         ])->timeout(30)->post('https://api.anthropic.com/v1/messages', [
-            'model'      => $model,
-            'max_tokens' => 400,
-            'system'     => $systemPrompt,
-            'messages'   => [['role' => 'user', 'content' => $content]],
+            'model' => $model,
+            'max_tokens' => $maxTokens,
+            'system' => $systemPrompt,
+            'messages' => [['role' => 'user', 'content' => $content]],
         ]);
 
         if ($response->failed()) {
-            throw new \RuntimeException("Anthropic error {$response->status()}: " . $response->json('error.message', $response->body()));
+            throw new \RuntimeException("Anthropic error {$response->status()}: ".$response->json('error.message', $response->body()));
         }
 
         return [
@@ -176,12 +194,12 @@ class AiProviderClient
         }
 
         $response = Http::timeout(30)
-            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($apiKey), [
+            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=".urlencode($apiKey), [
                 'contents' => [['parts' => $parts]],
             ]);
 
         if ($response->failed()) {
-            throw new \RuntimeException("Gemini error {$response->status()}: " . $response->json('error.message', $response->body()));
+            throw new \RuntimeException("Gemini error {$response->status()}: ".$response->json('error.message', $response->body()));
         }
 
         return [
