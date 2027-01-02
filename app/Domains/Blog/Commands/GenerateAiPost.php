@@ -111,7 +111,7 @@ class GenerateAiPost extends Command
      * This is the site's standing article prompt (see docs/AI_ARTICLE_STYLE.md): edit it
      * here so the daily runs and every topic pick up the change together.
      */
-    private function writerRules(bool $isNepali): string
+    public static function writerRules(bool $isNepali): string
     {
         if ($isNepali) {
             return implode("\n", [
@@ -140,7 +140,7 @@ class GenerateAiPost extends Command
      * Turns the writer rules' section markers into heading blocks, so an article reads
      * as introduction, sections, conclusion and a closing "more information" part.
      */
-    private function structureBlocks(array $blocks): array
+    public static function structureBlocks(array $blocks): array
     {
         $markers = [
             '/^(?:खण्ड|Section)\s*[:：]\s*(.+)$/u'   => null,
@@ -182,7 +182,7 @@ class GenerateAiPost extends Command
     }
 
     /** Official sites named in the article, added to its sources box (never invented links). */
-    private function officialSources(string $text): array
+    public static function officialSources(string $text): array
     {
         $sites = [
             'hikorea'    => ['HiKorea (Korea Immigration Service)', 'https://www.hikorea.go.kr'],
