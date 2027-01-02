@@ -53,7 +53,7 @@ $s   = $settings;
                 @endforeach
 
                 <div class="flex items-center justify-between py-2">
-                    <label class="text-sm text-brand-600 cursor-pointer">Pagination (Number of posts per page)</label>
+                    <label class="text-sm text-brand-600 cursor-pointer">Pagination (Number of posts per page)<span class="block text-xs text-gray-400">Blog, topic, tag and hashtag pages. The homepage sets its own count under Homepage.</span></label>
                     <input type="number" name="posts_per_page" value="{{ $s['posts_per_page'] ?? 16 }}" min="4" max="100"
                         class="w-24 text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500 text-right">
                 </div>

@@ -92,6 +92,7 @@ class RecipeController extends Controller
 
     public function create()
     {
+        \App\Support\PostFormats::require('recipe');
         $recipeCategories = RecipeCategory::active()->get();
         $topics = Topic::roots()->enabled()->orderBy('sort_order')->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get()
             ->filter(fn (Topic $t) => $t->canBePostedToBy(auth()->user()));
@@ -139,6 +140,7 @@ class RecipeController extends Controller
 
     public function store(Request $request)
     {
+        \App\Support\PostFormats::require('recipe');
         $data = $this->validated($request);
 
         if (!empty($data['category_id'])) {
