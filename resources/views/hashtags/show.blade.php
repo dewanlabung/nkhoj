@@ -93,6 +93,17 @@ $followed = auth()->check() ? app(\App\Services\Hashtags::class)->followedIds(au
                 </div>
             </div>
             @endif
+            @if($questions->isNotEmpty())
+            <div class="{{ $box }}">
+                <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-3">Questions tagged #{{ $tag->name }}</h2>
+                @foreach($questions as $question)
+                <a href="/questions/{{ $question->slug }}" class="block py-2 border-t border-gray-50 dark:border-gray-700 first:border-0">
+                    <p class="text-sm font-medium text-gray-800 dark:text-gray-200 line-clamp-2">{{ $question->title }}</p>
+                    <p class="text-xs text-gray-400">{{ $question->answers_count }} {{ \Illuminate\Support\Str::plural('answer', $question->answers_count) }}</p>
+                </a>
+                @endforeach
+            </div>
+            @endif
             @include('partials.posts-feed')
             {{ $posts->links() }}
         </div>

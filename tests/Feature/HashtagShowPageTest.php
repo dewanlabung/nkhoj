@@ -65,4 +65,28 @@ class HashtagShowPageTest extends TestCase
             ->assertOk()
             ->assertDontSee('trending this week');
     }
+
+    /**
+     * Questions tagged with a hashtag counted toward its posts_total/week_total caption
+     * (Hashtags::crossModuleCountSql() sums posts/events/reels/questions/recipes) same as
+     * events/reels/recipes, but the page never fetched or showed them -- a tag whose only
+     * tagged content was questions showed a nonzero count with an empty "Latest" feed and
+     * no question anywhere on the page.
+     */
+    public function test_questions_tagged_with_it_are_shown_and_counted(): void
+    {
+        $tag = Tag::create(['slug' => 'question-tag', 'name_en' => 'Question Tag']);
+        $asker = $this->author();
+        $questionId = DB::table('questions')->insertGetId([
+            'user_id' => $asker->id, 'title' => 'Why is the sky blue', 'slug' => Str::random(20),
+            'status' => 'open', 'is_private' => false, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('question_tag')->insert(['question_id' => $questionId, 'tag_id' => $tag->id]);
+
+        $response = $this->get('/hashtags/question-tag');
+
+        $response->assertOk();
+        $response->assertSee('1 post', false);
+        $response->assertSee('Why is the sky blue');
+    }
 }

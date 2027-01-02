@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domains\Blog\Http\Controllers\TrendingController;
 use App\Domains\Events\Models\Event;
+use App\Domains\QnA\Models\Question;
 use App\Domains\Recipes\Models\Recipe;
 use App\Models\Blog\Post;
 use App\Models\Blog\Tag;
@@ -77,6 +78,12 @@ class HashtagController extends Controller
             ->latest()->limit(6)->get();
         $recipes = Recipe::where('is_published', true)->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
             ->latest()->limit(6)->get();
+        // Questions count toward the tag's posts_total/week_total (Hashtags::crossModuleCountSql())
+        // same as events/reels/recipes, so they need a section here too -- otherwise a tag whose
+        // only tagged content is questions shows a nonzero count with nothing to show for it.
+        $questions = Question::where('status', '!=', 'pending')->visibleTo(auth()->user())
+            ->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
+            ->withCount('answers')->latest()->limit(6)->get();
 
         // Where this tag sits on /trending right now, if it's in the top list at all --
         // same cached ranking, so showing it here costs nothing extra.
@@ -93,6 +100,7 @@ class HashtagController extends Controller
             'events' => $events,
             'reels' => $reels,
             'recipes' => $recipes,
+            'questions' => $questions,
         ]);
     }
 
