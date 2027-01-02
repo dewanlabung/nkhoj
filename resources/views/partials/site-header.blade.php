@@ -343,48 +343,28 @@
             class="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 hover:bg-gray-200 text-lg font-light">×</button>
 
         @php
-        $_allFormats = [
-            ['article',          'Article',           'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',       'An article with images and embed videos',       '/posts/create?format=article',          'from-blue-400 to-blue-600',    true],
-            ['sorted_list',      'Sorted List',       'M4 6h16M4 10h16M4 14h16M4 18h16',                                                                                             'A list-based article',                          '/posts/create?format=sorted_list',      'from-orange-400 to-orange-600', false],
-            ['table_of_contents','Table of Contents', 'M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1','List of links based on headings',              '/posts/create?format=table_of_contents','from-teal-400 to-teal-600',    false],
-            ['trivia_quiz',      'Trivia Quiz',       'M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z','Quizzes with right and wrong answers',         '/posts/create?format=trivia_quiz',      'from-yellow-400 to-amber-500', false],
-            ['personality_quiz', 'Personality Quiz',  'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4','Quizzes with custom results',                  '/posts/create?format=personality_quiz', 'from-purple-400 to-purple-600', false],
-            ['poll',             'Poll',              'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z','Get user opinions about something',            '/posts/create?format=poll',             'from-indigo-400 to-indigo-600', false],
-            ['recipe',           'Recipe',            'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z','A list of ingredients and directions',          '/recipe/create',                        'from-red-400 to-rose-600',     false],
-            ['event',            'Event',             'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',                                     'Scheduled events with location and map',        '/events/create',                        'from-violet-400 to-violet-600', false],
-            ['question',         'Ask Question',      'M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z','Post a Q&A question for community',            '/ask-question',                                   'from-emerald-400 to-emerald-600', false],
-            ['samaj',            'Create Samaj',      'M17 21v-2a4 4 0 00-3-3.87M14 7a4 4 0 010 7.75M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2M9 11a4 4 0 100-8 4 4 0 000 8z',           'Start a group others can join and post into',  '/samaj/create',                         'from-sky-400 to-blue-600',      false],
-        ];
-        try {
-            $_sp = storage_path('app/site_settings.json');
-            $_ss = file_exists($_sp) ? (json_decode(file_get_contents($_sp), true) ?? []) : [];
-        } catch (\Exception $_e) { $_ss = []; }
-        $_fe = $_ss['formats_enabled'] ?? null;
-        $_filteredFormats = array_values(array_filter($_allFormats, function($f) use ($_fe) {
-            if ($f[0] === 'article') return true;
-            if ($f[0] === 'question') return true;
-            if ($f[0] === 'samaj') return true;
-            if ($_fe === null) return true;
-            return !empty($_fe[$f[0]]);
-        }));
+        $_createMenuItems = \App\Domains\Pages\Http\Controllers\NavigationController::createMenuItems(auth()->check() && auth()->user()->isAdmin());
+        $_createMenuIcons = \App\Domains\Pages\Http\Controllers\NavigationController::$createMenuIcons;
+        $_createMenuGradients = \App\Domains\Pages\Http\Controllers\NavigationController::$appMenuGradients;
         @endphp
         <div class="p-4 flex flex-col divide-y divide-gray-50 dark:divide-gray-800">
-            @foreach($_filteredFormats as [$format, $label, $icon, $desc, $url, $gradient, $popular])
-            <a href="{{ $url }}" @click="formatModal = false"
+            @foreach($_createMenuItems as $_item)
+            @php [$_from, $_to] = $_createMenuGradients[$_item['gradient']] ?? ['#6366f1', '#8b5cf6']; @endphp
+            <a href="{{ $_item['url'] }}" @click="formatModal = false"
                 class="flex items-center gap-4 px-3 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors cursor-pointer group">
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br {{ $gradient }} shadow flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform duration-150">
+                <div class="w-12 h-12 rounded-2xl shadow flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform duration-150" style="background:linear-gradient(135deg,{{ $_from }},{{ $_to }})">
                     <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="{{ $icon }}"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="{{ $_createMenuIcons[$_item['icon']] ?? '' }}"/>
                     </svg>
                 </div>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2">
-                        <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ $label }}</p>
-                        @if($popular)
+                        <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ $_item['label'] }}</p>
+                        @if($_item['popular'] ?? false)
                         <span class="text-[10px] font-bold px-1.5 py-0.5 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-full leading-none">Popular</span>
                         @endif
                     </div>
-                    <p class="text-xs text-gray-400 mt-0.5 truncate">{{ $desc }}</p>
+                    <p class="text-xs text-gray-400 mt-0.5 truncate">{{ $_item['description'] ?? '' }}</p>
                 </div>
                 <svg class="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-400 flex-shrink-0 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>

@@ -612,6 +612,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/navigation/mobile-nav',    [\App\Http\Controllers\NavigationController::class, 'updateMobileNav']);
     Route::post('/navigation/app-menu',      [\App\Http\Controllers\NavigationController::class, 'updateAppMenu']);
     Route::post('/navigation/profile-menu',  [\App\Http\Controllers\NavigationController::class, 'updateProfileMenu']);
+    Route::post('/navigation/create-menu',   [\App\Http\Controllers\NavigationController::class, 'updateCreateMenu']);
     Route::post('/navigation/menus',                   [\App\Http\Controllers\NavigationController::class, 'storeMenu']);
     Route::put('/navigation/menus/{menuId}',           [\App\Http\Controllers\NavigationController::class, 'renameMenu']);
     Route::post('/navigation/menus/{menuId}/activate', [\App\Http\Controllers\NavigationController::class, 'activateMenu']);
