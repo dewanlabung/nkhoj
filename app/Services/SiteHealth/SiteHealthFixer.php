@@ -139,8 +139,13 @@ class SiteHealthFixer
         $done = [];
 
         foreach (['cache:clear', 'view:clear'] as $command) {
-            Artisan::call($command);
-            $done[] = $command;
+            try {
+                Artisan::call($command);
+                $done[] = $command;
+            } catch (\Throwable $e) {
+                // e.g. view:clear when storage/framework/views doesn't exist yet: nothing to clear.
+                $done[] = "$command (skipped: {$e->getMessage()})";
+            }
         }
 
         if ($configCached) {
