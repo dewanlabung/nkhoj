@@ -402,8 +402,34 @@ class Widget extends Model
                 $items = self::trendingItemsSince($types, null, $limit);
             }
 
-            return $items->sortByDesc('views')->take($limit)->values();
+            return self::diversifyTrending($items, $limit);
         });
+    }
+
+    /**
+     * A pure view-count sort lets whichever type naturally gets more traffic
+     * (recipes, say) crowd every slot, so "Trending" stops actually being mixed
+     * once the site has enough volume. The fix isn't user-facing tabs — it's a
+     * quiet floor: each represented type's single best item is guaranteed a
+     * slot (so a type present in the pool never gets shut out entirely), and
+     * every other slot is still awarded by raw views, highest first. The final
+     * list is then re-sorted by views, so it still reads as one honest ranking —
+     * the floor only changes which items are eligible, not the display order.
+     */
+    private static function diversifyTrending(\Illuminate\Support\Collection $items, int $limit): \Illuminate\Support\Collection
+    {
+        $ranked = $items->sortByDesc('views')->values();
+
+        $floor = $ranked->groupBy('type')->map(fn ($typeItems) => $typeItems->first())
+            ->values()->sortByDesc('views')->take($limit);
+
+        if ($floor->count() < $limit) {
+            $floorKeys = $floor->map(fn ($i) => $i['type'] . '|' . $i['url'])->all();
+            $rest = $ranked->reject(fn ($i) => in_array($i['type'] . '|' . $i['url'], $floorKeys, true));
+            $floor = $floor->concat($rest->take($limit - $floor->count()));
+        }
+
+        return $floor->sortByDesc('views')->values();
     }
 
     private static function trendingItemsSince(array $types, $since, int $limit): \Illuminate\Support\Collection
