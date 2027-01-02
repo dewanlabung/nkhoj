@@ -25,7 +25,7 @@
 @section('jsonld')
 <script type="application/ld+json">
 {
-    "@context": "https://schema.org",
+    "@@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
         {"@type": "ListItem", "position": 1, "name": "Home", "item": "{{ url('/') }}"},
@@ -40,7 +40,7 @@
 </script>
 <script type="application/ld+json">
 {
-    "@context": "https://schema.org",
+    "@@context": "https://schema.org",
     "@type": "NewsArticle",
     "headline": "{{ addslashes($post->seo_title ?? $post->title) }}",
     "description": "{{ addslashes($post->seo_desc ?? $post->excerpt) }}",
@@ -70,7 +70,7 @@
 @if($post->article_faq && count(array_filter($post->article_faq, fn ($f) => !empty($f['q']) && !empty($f['a']))))
 <script type="application/ld+json">
 {
-    "@context": "https://schema.org",
+    "@@context": "https://schema.org",
     "@type": "FAQPage",
     "mainEntity": [
         @foreach(array_filter($post->article_faq, fn ($f) => !empty($f['q']) && !empty($f['a'])) as $faq)

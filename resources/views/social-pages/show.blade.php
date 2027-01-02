@@ -37,7 +37,7 @@
     {{-- JSON-LD structured data --}}
     <script type="application/ld+json">
     {
-      "@context": "https://schema.org",
+      "@@context": "https://schema.org",
       "@type": "{{ $page->page_type === 'business' ? 'LocalBusiness' : 'Organization' }}",
       "name": "{{ addslashes($page->name) }}",
       "url": "{{ url('/pages/'.$page->slug) }}",
