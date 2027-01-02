@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Domains\GovInfo\Models\InformationSource;
+use Carbon\Carbon;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -22,9 +24,7 @@ class CronjobService
 {
     private const CACHE_PREFIX = 'cronjob:';
 
-    public function __construct(private SiteSettingsService $settings)
-    {
-    }
+    public function __construct(private SiteSettingsService $settings) {}
 
     public function enabled(): bool
     {
@@ -61,9 +61,9 @@ class CronjobService
     }
 
     /** Non-overlapping guard for concurrent pings; released by the caller via the returned Lock. */
-    public function lock(): \Illuminate\Contracts\Cache\Lock
+    public function lock(): Lock
     {
-        return Cache::lock(self::CACHE_PREFIX . 'lock', 300);
+        return Cache::lock(self::CACHE_PREFIX.'lock', 300);
     }
 
     /**
@@ -73,8 +73,8 @@ class CronjobService
      */
     public function start(): string|false|null
     {
-        $lastRun = Cache::get(self::CACHE_PREFIX . 'last_run');
-        $since = $lastRun ? now()->diffInSeconds(\Carbon\Carbon::parse($lastRun)) : -1;
+        $lastRun = Cache::get(self::CACHE_PREFIX.'last_run');
+        $since = $lastRun ? now()->diffInSeconds(Carbon::parse($lastRun)) : -1;
 
         if ($since >= 0 && $since < 60) {
             return false;
@@ -84,10 +84,10 @@ class CronjobService
         $interval = $interval > 172800 ? 0 : $interval; // treat a 2+ day gap as a fresh start
 
         $now = now();
-        Cache::forever(self::CACHE_PREFIX . 'last_run', $now->toIso8601String());
-        Cache::forever(self::CACHE_PREFIX . 'last_run_ip', $this->ip());
-        Cache::forever(self::CACHE_PREFIX . 'last_run_source', $this->source());
-        Cache::forever(self::CACHE_PREFIX . 'interval', $interval);
+        Cache::forever(self::CACHE_PREFIX.'last_run', $now->toIso8601String());
+        Cache::forever(self::CACHE_PREFIX.'last_run_ip', $this->ip());
+        Cache::forever(self::CACHE_PREFIX.'last_run_source', $this->source());
+        Cache::forever(self::CACHE_PREFIX.'interval', $interval);
 
         return $lastRun;
     }
@@ -95,96 +95,96 @@ class CronjobService
     public function dailyDue(): bool
     {
         $today = now()->toDateString();
-        $last = Cache::get(self::CACHE_PREFIX . 'daily_last_run');
+        $last = Cache::get(self::CACHE_PREFIX.'daily_last_run');
 
         if ($last === $today) {
             return false;
         }
 
-        Cache::forever(self::CACHE_PREFIX . 'daily_last_run', $today);
+        Cache::forever(self::CACHE_PREFIX.'daily_last_run', $today);
 
         return true;
     }
 
     public function hourlyDue(?string $lastRun): bool
     {
-        if (!$lastRun) {
+        if (! $lastRun) {
             return true;
         }
 
-        return \Carbon\Carbon::parse($lastRun)->format('Y-m-d H') !== now()->format('Y-m-d H');
+        return Carbon::parse($lastRun)->format('Y-m-d H') !== now()->format('Y-m-d H');
     }
 
     /** `?test=1` — proves the link and key work without running any task. */
     public function recordTest(): void
     {
-        $since = $this->secondsSince(Cache::get(self::CACHE_PREFIX . 'last_test'));
+        $since = $this->secondsSince(Cache::get(self::CACHE_PREFIX.'last_test'));
         if ($since < 0 || $since >= 60) {
-            Cache::forever(self::CACHE_PREFIX . 'last_test', now()->toIso8601String());
-            Cache::forever(self::CACHE_PREFIX . 'last_test_ip', $this->ip());
-            Cache::forever(self::CACHE_PREFIX . 'last_test_source', $this->source());
+            Cache::forever(self::CACHE_PREFIX.'last_test', now()->toIso8601String());
+            Cache::forever(self::CACHE_PREFIX.'last_test_ip', $this->ip());
+            Cache::forever(self::CACHE_PREFIX.'last_test_source', $this->source());
         }
     }
 
     public function recordRefused(?string $key): void
     {
-        if (!is_string($key) || $key === '' || strlen($key) > 255) {
+        if (! is_string($key) || $key === '' || strlen($key) > 255) {
             return;
         }
 
-        $since = $this->secondsSince(Cache::get(self::CACHE_PREFIX . 'last_refused'));
+        $since = $this->secondsSince(Cache::get(self::CACHE_PREFIX.'last_refused'));
         if ($since < 0 || $since >= 60) {
-            Cache::forever(self::CACHE_PREFIX . 'last_refused', now()->toIso8601String());
-            Cache::forever(self::CACHE_PREFIX . 'last_refused_ip', $this->ip());
+            Cache::forever(self::CACHE_PREFIX.'last_refused', now()->toIso8601String());
+            Cache::forever(self::CACHE_PREFIX.'last_refused_ip', $this->ip());
         }
     }
 
     public function refusedRecent(): bool
     {
-        $refused = Cache::get(self::CACHE_PREFIX . 'last_refused');
-        if (!$refused || $this->secondsSince($refused) > 172800) {
+        $refused = Cache::get(self::CACHE_PREFIX.'last_refused');
+        if (! $refused || $this->secondsSince($refused) > 172800) {
             return false;
         }
 
-        $lastRun = Cache::get(self::CACHE_PREFIX . 'last_run');
+        $lastRun = Cache::get(self::CACHE_PREFIX.'last_run');
 
-        return !$lastRun || \Carbon\Carbon::parse($refused)->gt(\Carbon\Carbon::parse($lastRun));
+        return ! $lastRun || Carbon::parse($refused)->gt(Carbon::parse($lastRun));
     }
 
     public function lastRun(): ?string
     {
-        return Cache::get(self::CACHE_PREFIX . 'last_run');
+        return Cache::get(self::CACHE_PREFIX.'last_run');
     }
 
     public function lastTest(): ?string
     {
-        return Cache::get(self::CACHE_PREFIX . 'last_test');
+        return Cache::get(self::CACHE_PREFIX.'last_test');
     }
 
     public function dailyLastRun(): ?string
     {
-        return Cache::get(self::CACHE_PREFIX . 'daily_last_run');
+        return Cache::get(self::CACHE_PREFIX.'daily_last_run');
     }
 
     public function lastRefused(): ?string
     {
-        return Cache::get(self::CACHE_PREFIX . 'last_refused');
+        return Cache::get(self::CACHE_PREFIX.'last_refused');
     }
 
     public function lastRefusedIp(): ?string
     {
-        return Cache::get(self::CACHE_PREFIX . 'last_refused_ip');
+        return Cache::get(self::CACHE_PREFIX.'last_refused_ip');
     }
 
     /** disabled | pending | stopped | late | running */
     public function status(): string
     {
-        if (!$this->enabled()) {
+        if (! $this->enabled()) {
             return 'disabled';
         }
 
         $lastRun = $this->lastRun();
-        if (!$lastRun) {
+        if (! $lastRun) {
             return 'pending';
         }
 
@@ -193,7 +193,7 @@ class CronjobService
             return 'stopped';
         }
 
-        $interval = (int) Cache::get(self::CACHE_PREFIX . 'interval', 0);
+        $interval = (int) Cache::get(self::CACHE_PREFIX.'interval', 0);
         if ($age > 1200 || $interval > 1200) {
             return 'late';
         }
@@ -204,21 +204,21 @@ class CronjobService
     public function statusMessage(string $status): string
     {
         if (in_array($status, ['pending', 'late', 'stopped'], true) && $this->refusedRecent()) {
-            $refused = \Carbon\Carbon::parse($this->lastRefused())->format('j M Y, H:i');
+            $refused = Carbon::parse($this->lastRefused())->format('j M Y, H:i');
             $ip = $this->lastRefusedIp();
             $message = $ip
                 ? "A cronjob request was refused on {$refused} from {$ip} because its key is wrong."
                 : "A cronjob request was refused on {$refused} because its key is wrong.";
 
-            return $message . ' If you reset the key, copy the new command from the Setup Guide and update it on your server, in cPanel or in Docker.';
+            return $message.' If you reset the key, copy the new command from the Setup Guide and update it on your server, in cPanel or in Docker.';
         }
 
         return match ($status) {
             'disabled' => "The cronjob is off, so background tasks for nkhoj don't run automatically.",
-            'pending'  => 'The cronjob is on but hasn\'t run yet. Add the command to your server so background tasks can start.',
-            'stopped'  => "The cronjob hasn't run for more than 2 days, so background tasks have stopped. Check the command on your server.",
-            'late'     => "The cronjob isn't running often enough, so background tasks can be late. Make sure your server runs it every 5 minutes.",
-            default    => '',
+            'pending' => 'The cronjob is on but hasn\'t run yet. Add the command to your server so background tasks can start.',
+            'stopped' => "The cronjob hasn't run for more than 2 days, so background tasks have stopped. Check the command on your server.",
+            'late' => "The cronjob isn't running often enough, so background tasks can be late. Make sure your server runs it every 5 minutes.",
+            default => '',
         };
     }
 
@@ -236,109 +236,114 @@ class CronjobService
         $tasks = [
             [
                 'title' => 'Announcements',
-                'text'  => 'Sends notices for announcements that have now started',
+                'text' => 'Sends notices for announcements that have now started',
                 'reasons' => [],
             ],
             [
                 'title' => 'Newsletter',
-                'text'  => 'Sends the next batch of queued newsletter emails to subscribed members',
+                'text' => 'Sends the next batch of queued newsletter emails to subscribed members',
                 'reasons' => [],
             ],
             [
                 'title' => 'Government Sources',
-                'text'  => 'Collects new notices from government sources, then drafts posts for the ones set to auto-draft',
+                'text' => 'Collects new notices from government sources, then drafts posts for the ones set to auto-draft',
                 'reasons' => [
-                    [InformationSource::where('enabled', true)->doesntExist(), 'No government sources are enabled', $admin . '/gov-sources', 'Settings'],
+                    [InformationSource::where('enabled', true)->doesntExist(), 'No government sources are enabled', $admin.'/gov-sources', 'Settings'],
                 ],
             ],
             [
                 'title' => 'Push Notifications',
-                'text'  => 'Sends queued phone and desktop alerts',
+                'text' => 'Sends queued phone and desktop alerts',
                 'reasons' => [
-                    [empty($settings['notifications']['push_enabled']), 'Push notifications are off', $admin . '/notifications-settings', 'Settings'],
+                    [empty($settings['notifications']['push_enabled']), 'Push notifications are off', $admin.'/notifications-settings', 'Settings'],
                 ],
             ],
             [
                 'title' => 'Referral Rewards',
-                'text'  => 'Pays invite rewards that have become due',
+                'text' => 'Pays invite rewards that have become due',
                 'reasons' => [
-                    [empty(\App\Services\CoinRewards::settings()['referrals_enabled']), 'Referral rewards are off', $admin . '/rewards', 'Settings'],
+                    [empty(CoinRewards::settings()['referrals_enabled']), 'Referral rewards are off', $admin.'/rewards', 'Settings'],
                 ],
             ],
             [
                 'title' => 'AI Auto-Posts',
-                'text'  => 'Generates draft posts from configured topics, twice a day',
+                'text' => 'Generates draft posts from configured topics, twice a day',
                 'reasons' => [
-                    [empty($settings['gemini_api_key']), 'No Gemini API key is set', $admin . '/content-settings', 'Settings'],
+                    [empty($settings['gemini_api_key']), 'No Gemini API key is set', $admin.'/content-settings', 'Settings'],
                 ],
             ],
             [
                 'title' => 'Scheduled Posts',
-                'text'  => 'Publishes posts whose scheduled time has passed',
+                'text' => 'Publishes posts whose scheduled time has passed',
                 'reasons' => [],
             ],
             [
                 'title' => 'Search Index',
-                'text'  => "Builds the posts search index until it's ready",
+                'text' => "Builds the posts search index until it's ready",
                 'reasons' => [
-                    [!\App\Services\SearchIndexer::needsRebuild(), 'The search index is ready', $admin . '/search-index', 'Search Index'],
+                    [! SearchIndexer::needsRebuild(), 'The search index is ready', $admin.'/search-index', 'Search Index'],
                 ],
             ],
             [
                 'title' => 'Account Deletion',
-                'text'  => 'Purges accounts that requested deletion 30+ days ago',
+                'text' => 'Purges accounts that requested deletion 30+ days ago',
                 'reasons' => [],
             ],
             [
                 'title' => 'Disappearing Messages',
-                'text'  => 'Purges expired disappearing direct messages',
+                'text' => 'Purges expired disappearing direct messages',
                 'reasons' => [],
             ],
             [
                 'title' => 'Stories',
-                'text'  => "Deletes stories that have passed their 24-hour expiry and aren't saved to a Highlight",
+                'text' => "Deletes stories that have passed their 24-hour expiry and aren't saved to a Highlight",
                 'reasons' => [],
             ],
             [
                 'title' => 'Bans',
-                'text'  => 'Lifts timed bans whose expiry has passed',
+                'text' => 'Lifts timed bans whose expiry has passed',
                 'reasons' => [],
             ],
             [
                 'title' => 'OTP Codes',
-                'text'  => 'Deletes expired one-time verification codes',
+                'text' => 'Deletes expired one-time verification codes',
                 'reasons' => [],
             ],
             [
                 'title' => 'Badges',
-                'text'  => 'Checks automatic badge criteria and expires badges that no longer qualify',
+                'text' => 'Checks automatic badge criteria and expires badges that no longer qualify',
                 'reasons' => [],
             ],
             [
                 'title' => 'Hashtags',
-                'text'  => 'Refreshes daily and weekly hashtag summaries',
+                'text' => 'Refreshes daily and weekly hashtag summaries',
                 'reasons' => [],
             ],
             [
                 'title' => 'Topics',
-                'text'  => 'Files old posts with no topic yet, by the Topics word/hashtag rules',
+                'text' => 'Files old posts with no topic yet, by the Topics word/hashtag rules',
                 'reasons' => [
-                    [empty($settings['file_old_posts']), 'File Old Posts is off', $admin . '/topics/settings', 'Settings'],
+                    [empty($settings['file_old_posts']), 'File Old Posts is off', $admin.'/topics/settings', 'Settings'],
                 ],
             ],
             [
                 'title' => 'Spam Guard',
-                'text'  => 'Runs waiting AI Spam Guard checks through fingerprint matching and the AI provider',
+                'text' => 'Runs waiting AI Spam Guard checks through fingerprint matching and the AI provider',
+                'reasons' => [],
+            ],
+            [
+                'title' => 'Site Health Scan',
+                'text' => 'Checks dependencies for known vulnerabilities, outdated packages, uploads and database health once a day',
                 'reasons' => [],
             ],
             [
                 'title' => 'Background Jobs',
-                'text'  => 'Drains the blog, QnA, support, account and notification job queues',
+                'text' => 'Drains the blog, QnA, support, account and notification job queues',
                 'reasons' => [],
             ],
             [
                 'title' => 'Log Cleanup',
-                'text'  => 'Removes old schedule and email log entries',
+                'text' => 'Removes old schedule and email log entries',
                 'reasons' => [],
             ],
         ];
@@ -370,7 +375,7 @@ class CronjobService
             throw new \RuntimeException("The cronjob link replied with HTTP {$response->status()} instead of OK. Your site may be offline, updating or blocking the request.");
         }
 
-        if (!str_starts_with(trim($response->body()), 'OK')) {
+        if (! str_starts_with(trim($response->body()), 'OK')) {
             throw new \RuntimeException('The cronjob link replied without OK. Your site may be offline, updating or blocking the request.');
         }
 
@@ -379,7 +384,7 @@ class CronjobService
 
     private function secondsSince(?string $timestamp): int
     {
-        return $timestamp ? now()->diffInSeconds(\Carbon\Carbon::parse($timestamp)) : -1;
+        return $timestamp ? now()->diffInSeconds(Carbon::parse($timestamp)) : -1;
     }
 
     private function ip(): string
@@ -398,7 +403,7 @@ class CronjobService
         }
 
         $ip = $request->server('REMOTE_ADDR', '');
-        if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+        if (! filter_var($ip, FILTER_VALIDATE_IP)) {
             return '';
         }
 
