@@ -117,15 +117,19 @@ class Post extends Model
                 $q->orWhere('author_id', $viewerId)
                   ->orWhere(function ($q2) use ($viewerId) {
                       $q2->where('audience', \App\Core\Services\AudienceVisibility::FRIENDS)
+                         // Both directions must be an approved follow, not merely a pending
+                         // request — see User::isMutualFollowOf, the same rule in one place.
                          ->whereExists(function ($sub) use ($viewerId) {
                              $sub->selectRaw(1)->from('followers as f1')
                                  ->whereColumn('f1.follower_id', 'posts.author_id')
-                                 ->where('f1.following_id', $viewerId);
+                                 ->where('f1.following_id', $viewerId)
+                                 ->where('f1.status', 'accepted');
                          })
                          ->whereExists(function ($sub) use ($viewerId) {
                              $sub->selectRaw(1)->from('followers as f2')
                                  ->where('f2.follower_id', $viewerId)
-                                 ->whereColumn('f2.following_id', 'posts.author_id');
+                                 ->whereColumn('f2.following_id', 'posts.author_id')
+                                 ->where('f2.status', 'accepted');
                          });
                   });
             }
