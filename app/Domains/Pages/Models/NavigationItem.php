@@ -30,7 +30,7 @@ class NavigationItem extends Model
             ->whereNull('parent_id')
             ->where('language', 'en')
             ->orderBy('sort_order')
-            ->with('children')
+            ->with(['children' => fn($q) => $q->where('is_active', true)])
             ->get());
     }
 

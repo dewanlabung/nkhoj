@@ -72,6 +72,34 @@ class SamajNavSettingsFixTest extends TestCase
         $this->assertFileDoesNotExist($this->settingsPath());
     }
 
+    /** Since the "multiple named menus" feature, app_menu/mobile_nav live inside settings.menus[*] keyed by position. */
+    public function test_it_also_fixes_stale_references_inside_the_new_menus_shape(): void
+    {
+        file_put_contents($this->settingsPath(), json_encode([
+            'menus' => [
+                ['id' => 'app-menu-1', 'name' => 'App Menu', 'position' => 'app-menu-grid', 'items' => [
+                    ['icon' => 'communities', 'label' => 'Communities', 'url' => '/communities', 'gradient' => 'sky', 'is_active' => true, 'admin_only' => false],
+                ]],
+                ['id' => 'mobile-nav-1', 'name' => 'Mobile Bottom Nav', 'position' => 'mobile-bottom-bar', 'items' => [
+                    ['slot' => 1, 'icon' => 'grid', 'label' => 'Groups', 'url' => '/communities', 'type' => 'regular'],
+                ]],
+            ],
+        ]));
+
+        Cache::put('mobile_nav_items', ['stale'], 600);
+        $this->artisan('samaj:fix-nav-settings')->assertSuccessful();
+
+        $settings = json_decode(file_get_contents($this->settingsPath()), true);
+        $appMenu  = collect($settings['menus'])->firstWhere('position', 'app-menu-grid')['items'];
+        $mobile   = collect($settings['menus'])->firstWhere('position', 'mobile-bottom-bar')['items'];
+
+        $this->assertSame('samaj', $appMenu[0]['icon']);
+        $this->assertSame('Samaj', $appMenu[0]['label']);
+        $this->assertSame('/samaj', $appMenu[0]['url']);
+        $this->assertSame('/samaj', $mobile[0]['url']);
+        $this->assertFalse(Cache::has('mobile_nav_items'));
+    }
+
     public function test_it_clears_the_app_menu_cache_so_the_fix_is_visible_immediately(): void
     {
         Cache::put('app_menu_items', [['icon' => 'communities', 'url' => '/communities']], 600);

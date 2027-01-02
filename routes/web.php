@@ -608,6 +608,10 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/navigation/quick-add',     [\App\Http\Controllers\NavigationController::class, 'quickAdd']);
     Route::post('/navigation/mobile-nav',    [\App\Http\Controllers\NavigationController::class, 'updateMobileNav']);
     Route::post('/navigation/app-menu',      [\App\Http\Controllers\NavigationController::class, 'updateAppMenu']);
+    Route::post('/navigation/menus',                   [\App\Http\Controllers\NavigationController::class, 'storeMenu']);
+    Route::put('/navigation/menus/{menuId}',           [\App\Http\Controllers\NavigationController::class, 'renameMenu']);
+    Route::post('/navigation/menus/{menuId}/activate', [\App\Http\Controllers\NavigationController::class, 'activateMenu']);
+    Route::delete('/navigation/menus/{menuId}',        [\App\Http\Controllers\NavigationController::class, 'destroyMenu']);
     Route::put('/navigation/{id}',           [\App\Http\Controllers\NavigationController::class, 'update']);
     Route::delete('/navigation/{id}',        [\App\Http\Controllers\NavigationController::class, 'destroy']);
 
