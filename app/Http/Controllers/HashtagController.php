@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Blog\Http\Controllers\TrendingController;
 use App\Domains\Events\Models\Event;
 use App\Domains\Recipes\Models\Recipe;
 use App\Models\Blog\Post;
@@ -77,8 +78,14 @@ class HashtagController extends Controller
         $recipes = Recipe::where('is_published', true)->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
             ->latest()->limit(6)->get();
 
+        // Where this tag sits on /trending right now, if it's in the top list at all --
+        // same cached ranking, so showing it here costs nothing extra.
+        $trendingPosition = TrendingController::getTrending()->search(fn ($t) => $t->id === $tag->id);
+        $trendingRank = $trendingPosition === false ? null : $trendingPosition + 1;
+
         return view('hashtags.show', [
             'tag' => $tag, 'posts' => $posts, 'sort' => $sort, 'format' => $format, 'members' => $members,
+            'trendingRank' => $trendingRank,
             'formats' => $base()->distinct()->pluck('post_format')->filter()->values(),
             'related' => $this->hashtags->withNumbers()->whereIn('tags.id', $related)->where('is_blocked', false)->get(),
             'following' => $userId && in_array($tag->id, $this->hashtags->followedIds($userId)),
