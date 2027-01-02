@@ -63,6 +63,19 @@ class ProfileMenuTest extends TestCase
         $response->assertSeeText('Sign Out');
     }
 
+    /** Tapping the bottom-nav "Me" slot opens its own compact sheet — not the full hamburger
+     *  menu with the Write-a-post button and app-menu tile grid below it. */
+    public function test_the_me_sheet_is_separate_from_the_full_hamburger_menu(): void
+    {
+        $this->actingAs($this->member());
+
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertStringContainsString('profileSheet = true', $html, 'the Me slot opens its own sheet');
+        $this->assertSame(1, substr_count($html, 'Write a post'), 'the write-post tile stays inside the hamburger only');
+        // Once in the (untouched, out of scope) desktop top-bar dropdown, once inside the hamburger drawer, once in the Me sheet.
+        $this->assertSame(3, substr_count($html, 'My wallet'));
+    }
+
     public function test_admin_can_save_a_new_profile_menu_and_it_takes_effect_immediately(): void
     {
         $this->actingAs($this->admin());
