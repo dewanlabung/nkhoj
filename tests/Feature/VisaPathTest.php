@@ -119,6 +119,31 @@ class VisaPathTest extends TestCase
         $this->actingAs($admin)->post('/admin/visa/rules', ['to_code' => 'D-10'] + $form)->assertSessionHasErrors('to_code');
     }
 
+    public function test_rules_fixed_from_official_sources_keep_admin_edits(): void
+    {
+        $rule = fn (string $from, string $to) => VisaRule::where('from_code', $from)->where('to_code', $to)->firstOrFail();
+        // F-2-7 needs 3 years in a row; long-term F-2 needs 5 years on E-1 to E-7 and KIIP 4; E-7-4R needs 3 years in the region.
+        $this->assertSame(36, $rule('E-7', 'F-2')->min_months);
+        $this->assertSame(60, $rule('E-7-4', 'F-2')->min_months);
+        $this->assertContains(['fact' => 'kiip', 'op' => '>=', 'value' => 4], array_map(fn ($c) => array_diff_key($c, ['label' => 1]), $rule('E-7-4', 'F-2')->conditionList()));
+        $this->assertSame(36, $rule('E-7-4R', 'F-2-R')->min_months);
+        $this->assertNotNull($rule('E-7-4R', 'F-2-R')->source_url);
+        $this->assertSame(0, VisaRule::visible()->count(), 'fixing a rule never marks it checked');
+
+        // 2026 income bands: six of them.
+        $quiz = VisaQuiz::where('slug', 'k-point-e74')->firstOrFail();
+        $income = collect($quiz->questions)->firstWhere('key', 'income_avg');
+        $this->assertSame([50, 65, 80, 95, 110, 120], array_column($income['options'], 'points'));
+        $this->assertSame($quiz->questions, VisaQuiz::parse($quiz->asText()));
+
+        // Running it again leaves an admin's own edits alone.
+        $rule('E-7', 'F-2')->update(['min_months' => 30]);
+        $rule('E-7-4', 'F-2')->update(['min_months' => 36, 'conditions' => 'बसाइ अवधि र आम्दानीको शर्त', 'checked_on' => now()]);
+        (require database_path('migrations/2027_02_15_000000_fix_visa_rules_from_official_sources.php'))->up();
+        $this->assertSame(30, $rule('E-7', 'F-2')->min_months);
+        $this->assertSame(36, $rule('E-7-4', 'F-2')->min_months);
+    }
+
     public function test_the_ai_only_suggests_and_a_person_applies(): void
     {
         $answer = ['items' => [
