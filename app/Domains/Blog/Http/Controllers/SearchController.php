@@ -97,7 +97,7 @@ class SearchController extends Controller
                 ->orWhere('bio', 'like', $like))
                 ->count();
 
-            $counts['questions'] = Question::where('is_private', false)->visibleTo(auth()->user())
+            $counts['questions'] = Question::visibleTo(auth()->user())
                 ->where(fn($q) => $q->whereRaw('MATCH(title,content) AGAINST(? IN BOOLEAN MODE)', [$ft])
                 ->orWhere('title', 'like', $like))
                 ->count();
@@ -159,7 +159,6 @@ class SearchController extends Controller
                     ->withQueryString(),
 
                 'questions' => Question::with(['user', 'category'])
-                    ->where('is_private', false)
                     ->visibleTo(auth()->user())
                     ->where(fn($q) => $q->whereRaw('MATCH(title,content) AGAINST(? IN BOOLEAN MODE)', [$ft])
                         ->orWhere('title', 'like', $like))
@@ -295,7 +294,6 @@ class SearchController extends Controller
                 ->limit(4)->get(),
 
             'questions' => Question::with('user')
-                ->where('is_private', false)
                 ->visibleTo(auth()->user())
                 ->where(fn($q) => $q->whereRaw('MATCH(title,content) AGAINST(? IN BOOLEAN MODE)', [$ft])
                     ->orWhere('title', 'like', $like))

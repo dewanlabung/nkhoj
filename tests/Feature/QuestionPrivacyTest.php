@@ -10,12 +10,11 @@ use Tests\TestCase;
 
 /**
  * is_private is written on ask (QuestionController::store() honors any is_private field a
- * caller sends, even though no form field currently renders it), and the App API's own
- * visible() helper already filters it correctly — but the website's index()/show(), its
- * related-questions, search, sitemap, and the trending_now widget never looked at it, so a
- * question marked private was fully visible everywhere except the API. Matches the API's
- * behaviour exactly (visible to no one, author included — same as the API's own visible()),
- * rather than inventing a new author-exception that doesn't exist anywhere else in the app.
+ * caller sends, even though no form field currently renders it). Question::isVisibleTo/
+ * scopeVisibleTo now hide a private question from everyone except its own asker and
+ * admins/editors — the same exception the controller already grants them for editing/closing
+ * a question — so "ask privately" hides a question from the public without also hiding it
+ * from the person who asked it or from staff who need to review it.
  */
 class QuestionPrivacyTest extends TestCase
 {
@@ -50,12 +49,31 @@ class QuestionPrivacyTest extends TestCase
         $this->get('/questions')->assertOk()->assertDontSee('eligible for the F-2-R visa');
     }
 
-    public function test_a_private_questions_page_404s_even_for_its_own_author(): void
+    public function test_a_private_questions_page_is_visible_to_its_own_author(): void
     {
         $question = $this->privateQuestion();
         $author = User::find($question->user_id);
 
-        $this->actingAs($author)->get("/questions/{$question->slug}")->assertStatus(404);
+        $this->actingAs($author)->get("/questions/{$question->slug}")->assertOk()
+            ->assertSee('eligible for the F-2-R visa');
+    }
+
+    public function test_a_private_questions_page_is_visible_to_an_admin(): void
+    {
+        $question = $this->privateQuestion();
+        $admin = $this->user();
+        $admin->update(['role' => 'admin']);
+
+        $this->actingAs($admin)->get("/questions/{$question->slug}")->assertOk()
+            ->assertSee('eligible for the F-2-R visa');
+    }
+
+    public function test_a_private_questions_page_404s_for_another_member(): void
+    {
+        $question = $this->privateQuestion();
+        $otherMember = $this->user();
+
+        $this->actingAs($otherMember)->get("/questions/{$question->slug}")->assertStatus(404);
     }
 
     public function test_a_private_questions_page_404s_for_a_guest(): void
@@ -63,6 +81,15 @@ class QuestionPrivacyTest extends TestCase
         $question = $this->privateQuestion();
 
         $this->get("/questions/{$question->slug}")->assertStatus(404);
+    }
+
+    public function test_a_private_question_does_not_appear_on_the_hub_for_another_member(): void
+    {
+        $this->privateQuestion();
+        $otherMember = $this->user();
+
+        $this->actingAs($otherMember)->get('/questions')->assertOk()
+            ->assertDontSee('eligible for the F-2-R visa');
     }
 
     public function test_a_private_question_does_not_appear_in_site_search(): void
@@ -90,6 +117,21 @@ class QuestionPrivacyTest extends TestCase
         ]);
 
         $this->get("/questions/{$open->slug}")->assertOk()->assertDontSee('eligible for the F-2-R visa');
+    }
+
+    public function test_a_private_question_appears_as_a_related_question_to_its_own_author(): void
+    {
+        $private = $this->privateQuestion();
+        $author = User::find($private->user_id);
+        $open = Question::create([
+            'user_id' => $private->user_id, 'category_id' => $private->category_id,
+            'title' => 'A public question in the same category',
+            'slug' => 'public-related-' . Str::random(6),
+            'content' => 'Nothing sensitive here.', 'status' => 'open', 'is_private' => false,
+        ]);
+
+        $this->actingAs($author)->get("/questions/{$open->slug}")->assertOk()
+            ->assertSee('eligible for the F-2-R visa');
     }
 
     public function test_a_public_question_is_still_visible_to_everyone(): void

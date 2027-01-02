@@ -54,13 +54,13 @@ class QuestionController extends Controller
             'bestAnswers'      => Answer::where('is_best', true)->count(),
             'totalUsers'       => User::count(),
             'popularQuestions' => Question::where('status', 'open')
-                ->where('is_private', false)
+                ->visibleTo(auth()->user())
                 ->withCount('answers')
                 ->orderByDesc('views_count')
                 ->limit(5)
                 ->get(),
             'recentAnswered'   => Question::where('status', 'open')
-                ->where('is_private', false)
+                ->visibleTo(auth()->user())
                 ->where('answers_count', '>', 0)
                 ->orderByDesc('updated_at')
                 ->limit(5)
@@ -97,7 +97,7 @@ class QuestionController extends Controller
         $results = Question::select('title', 'slug', 'votes', 'answers_count')
             ->selectRaw('MATCH(title) AGAINST (? IN NATURAL LANGUAGE MODE) as relevance', [$q])
             ->where('status', '!=', 'pending')
-            ->where('is_private', false)
+            ->visibleTo(auth()->user())
             ->whereRaw('MATCH(title) AGAINST(? IN NATURAL LANGUAGE MODE)', [$q])
             ->orderByDesc('relevance')
             ->limit(5)
@@ -135,7 +135,6 @@ class QuestionController extends Controller
             ->withCount('answers')
             ->select('questions.*')
             ->where('status', '!=', 'pending')
-            ->where('is_private', false)
             ->visibleTo(auth()->user());
 
         if ($request->category) {
@@ -226,7 +225,6 @@ class QuestionController extends Controller
             ->firstOrFail();
 
         abort_unless($question->isVisibleTo(auth()->user()), 404);
-        abort_if($question->is_private, 404);
 
         if (\App\Services\ContentViews::record('question', $question->id, $request)) {
             $question->increment('views_count');
@@ -238,7 +236,6 @@ class QuestionController extends Controller
             $relatedQuestions = Question::whereHas('tags', fn($q) => $q->whereIn('tags.id', $tagIds))
                 ->where('id', '!=', $question->id)
                 ->where('status', 'open')
-                ->where('is_private', false)
                 ->visibleTo(auth()->user())
                 ->withCount('answers')
                 ->orderByDesc('votes')
@@ -248,7 +245,6 @@ class QuestionController extends Controller
             $relatedQuestions = Question::where('category_id', $question->category_id)
                 ->where('id', '!=', $question->id)
                 ->where('status', 'open')
-                ->where('is_private', false)
                 ->visibleTo(auth()->user())
                 ->withCount('answers')
                 ->latest()

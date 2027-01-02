@@ -17,7 +17,7 @@ class SitemapController extends Controller
         $categories = Category::where('is_active', true)->get(['slug', 'updated_at']);
         $tags       = Tag::all(['slug', 'updated_at']);
         $events     = Event::where('is_published', true)->visibleTo(null)->latest()->get(['slug', 'uuid', 'updated_at']);
-        $questions  = Question::where('status', 'open')->where('is_private', false)->visibleTo(null)->latest()->get(['slug', 'id', 'updated_at']);
+        $questions  = Question::where('status', 'open')->visibleTo(null)->latest()->get(['slug', 'id', 'updated_at']);
         $pages      = SocialPage::where('status', 'active')->latest()->get(['slug', 'updated_at']);
 
         return response()->view('sitemap', compact('posts', 'categories', 'tags', 'events', 'questions', 'pages'))
