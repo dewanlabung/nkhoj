@@ -4,12 +4,12 @@
     "keywords": ["laravel", "blog", "news", "nepal"],
     "license": "MIT",
     "require": {
-        "php": "^8.2",
+        "php": "^8.3",
         "bacon/bacon-qr-code": "^3.1",
         "google/apiclient": "^2.0",
         "guzzlehttp/guzzle": "^7.0",
         "intervention/image-laravel": "^4.1",
-        "laravel/framework": "^11.31",
+        "laravel/framework": "^13.0",
         "laravel/sanctum": "^4.0",
         "laravel/socialite": "^5.0",
         "opcodesio/log-viewer": "^3.24",
@@ -22,8 +22,8 @@
         "laravel/pint": "^1.0",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.0",
-        "pestphp/pest": "^3.0",
-        "pestphp/pest-plugin-laravel": "^3.0"
+        "pestphp/pest": "^4.0",
+        "pestphp/pest-plugin-laravel": "^4.0"
     },
     "autoload": {
         "psr-4": {

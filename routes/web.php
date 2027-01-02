@@ -856,7 +856,8 @@ Route::middleware('auth')->prefix('push')->group(function () {
 });
 
 // GitHub deploy webhook (no auth, verified by HMAC secret)
-Route::post('/webhook/deploy', [AdminSettings::class, 'webhookDeploy'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+// Laravel 13 renamed the CSRF middleware; excluding the old name no longer excludes it.
+Route::post('/webhook/deploy', [AdminSettings::class, 'webhookDeploy'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 
 // Public cronjob endpoint (no auth, verified by its own rotatable key) — see
 // Admin > Tools > Cronjob > Setup Guide. Drives every background task from
