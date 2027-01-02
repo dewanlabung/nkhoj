@@ -57,6 +57,8 @@ jobs:
 
       - name: Prepare the app
         run: |
+          # These folders are git-ignored, so a fresh checkout doesn't have them; the server does.
+          mkdir -p storage/framework/views storage/framework/cache/data storage/framework/sessions storage/logs bootstrap/cache
           cp .env.example .env
           php artisan key:generate --force
           php artisan config:clear
