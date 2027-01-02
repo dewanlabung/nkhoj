@@ -42,6 +42,8 @@ Readers are Nepalis in Korea who meet these words in Korean at offices and on fo
 
 ## Delivery
 - Deploy by pushing to `master` only when the owner says so.
+- No Claude or AI signatures anywhere: no `Co-Authored-By: Claude` or "Generated with Claude Code" lines
+  in commit messages, pull request descriptions, comments, code, docs or pages (owner's rule, 2027-01-02).
 - Tailwind is prebuilt: run `npm run build` and commit `public/build` when classes change.
 
 ## App API

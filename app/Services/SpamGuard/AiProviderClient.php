@@ -97,7 +97,7 @@ class AiProviderClient
             'deepseek' => Http::withToken($apiKey)->timeout(10)->get('https://api.deepseek.com/models'),
             'openrouter' => Http::withToken($apiKey)->timeout(10)->get('https://openrouter.ai/api/v1/models'),
             'anthropic' => Http::withHeaders(['x-api-key' => $apiKey, 'anthropic-version' => '2023-06-01'])->timeout(10)->get('https://api.anthropic.com/v1/models'),
-            'gemini' => Http::timeout(10)->get('https://generativelanguage.googleapis.com/v1beta/models', ['key' => $apiKey]),
+            'gemini' => Http::withHeaders(['x-goog-api-key' => $apiKey])->timeout(10)->get('https://generativelanguage.googleapis.com/v1beta/models'),
             default => throw new \RuntimeException("Unknown AI provider '{$provider}'."),
         };
 
@@ -193,8 +193,8 @@ class AiProviderClient
             }
         }
 
-        $response = Http::timeout(30)
-            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=".urlencode($apiKey), [
+        $response = Http::withHeaders(['x-goog-api-key' => $apiKey])->timeout(30)
+            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
                 'contents' => [['parts' => $parts]],
             ]);
 

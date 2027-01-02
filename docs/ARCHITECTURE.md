@@ -234,11 +234,10 @@ Admins configure sidebar/home widgets in `/admin/widgets`. Each widget has:
 
 ### AI Integration
 
-Internal API at `/api/ai/*` (throttled 60 req/min). Uses Claude (Anthropic) via Guzzle:
-- `author` — content generation for article writing assistance
-- `moderation` — comment/content moderation
-- `search` — semantic search enhancement
-- `survey` / `newsletter` — automated content
+The old public `/api/ai/*` routes were removed on 2027-01-02: they pointed at controller methods
+that did not exist (every call failed) and took no sign-in, so fixing the names would have let
+anyone spend the site's AI credit. The site's AI writing runs from the admin AI Content pages and
+the scheduled `ai:*` commands, through the Gemini key saved in Admin.
 
 ### Deploy Pipeline
 
