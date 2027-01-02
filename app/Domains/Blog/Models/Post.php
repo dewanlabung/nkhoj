@@ -129,13 +129,22 @@ class Post extends Model
                          });
                   });
             }
+        })->where(function ($q) use ($viewer) {
+            // An article published inside a Samaj is only as visible as its parent
+            // Samaj — same rule as Event::scopeVisibleTo and Question::scopeVisibleTo;
+            // the audience check above is independent of, not a substitute for, this.
+            $q->whereNull('samaj_id')->orWhereHas('samaj', fn ($s) => $s->visibleTo($viewer));
         });
     }
 
     /** Single-row check for a show()-style controller action; use scopeVisibleTo for lists. */
     public function isVisibleTo(?\App\Models\UserEngagement\User $viewer): bool
     {
-        return \App\Core\Services\AudienceVisibility::canView($this->audience, $this->author_id, $viewer);
+        if (!\App\Core\Services\AudienceVisibility::canView($this->audience, $this->author_id, $viewer)) {
+            return false;
+        }
+
+        return $this->samaj_id === null || ($this->samaj && $this->samaj->isVisibleTo($viewer));
     }
 
     /** For post lists: every column except the (large) article body. */

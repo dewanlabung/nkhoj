@@ -76,7 +76,7 @@ class HomeController extends Controller
         // that gets cached and shown to every other visitor for the next 10 minutes.
         $heroStrip = Cache::remember("home_hero_strip_{$heroCount}", 600, fn() =>
             Post::withoutBody()->with(['author', 'category'])->published()
-                ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                ->visibleTo(null)
                 ->orderByDesc('is_featured')->orderByDesc('view_count')
                 ->limit($heroCount)->get()
         );
@@ -85,7 +85,7 @@ class HomeController extends Controller
         $heroIds     = $heroStrip->pluck('id');
         $editorsPick = Cache::remember("home_editors_pick_{$heroCount}_{$editorCount}", 600, fn() =>
             Post::withoutBody()->with(['author', 'category'])->published()
-                ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                ->visibleTo(null)
                 ->whereNotIn('id', $heroIds)
                 ->orderByDesc('view_count')
                 ->limit($editorCount)->get()
@@ -99,7 +99,7 @@ class HomeController extends Controller
         // Fallback sidebar data (used when no matching widget exists) — same sitewide-cache caveat.
         $trending   = Cache::remember('home_trending', 600, fn() =>
             Post::withoutBody()->published()
-                ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                ->visibleTo(null)
                 ->orderByDesc('view_count')->limit(5)->get()
         );
         $categories = Cache::remember('home_categories', 900, fn() =>
