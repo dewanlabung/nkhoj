@@ -816,7 +816,7 @@ Route::post('/membership/{plan}/process', [MembershipController::class, 'process
 Route::post('/membership/cancel', [MembershipController::class, 'cancel'])->middleware('auth');
 
 // Stripe webhook (no auth/csrf)
-Route::post('/webhook/stripe', [WebhookController::class, 'stripe'])->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class]);
+Route::post('/webhook/stripe', [WebhookController::class, 'stripe'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 
 // Support Center (frontend — auth required)
 Route::middleware('auth')->prefix('support')->group(function () {
@@ -855,7 +855,7 @@ Route::middleware('auth')->prefix('push')->group(function () {
 });
 
 // GitHub deploy webhook (no auth, verified by HMAC secret)
-Route::post('/webhook/deploy', [AdminSettings::class, 'webhookDeploy'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+Route::post('/webhook/deploy', [AdminSettings::class, 'webhookDeploy'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 
 // Public cronjob endpoint (no auth, verified by its own rotatable key) — see
 // Admin > Tools > Cronjob > Setup Guide. Drives every background task from
