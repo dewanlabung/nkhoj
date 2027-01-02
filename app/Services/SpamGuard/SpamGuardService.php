@@ -61,14 +61,8 @@ class SpamGuardService
     {
         $raw = app(SiteSettingsService::class)->get()['spam_guard']['providers'][$provider] ?? [];
 
-        $apiKey = null;
-        if (!empty($raw['api_key'])) {
-            try {
-                $apiKey = decrypt($raw['api_key']);
-            } catch (\Throwable) {
-                $apiKey = null;
-            }
-        }
+        // Keys live in the shared store of Settings > AI.
+        $apiKey = \App\Services\AiKeys::get($provider);
 
         return [
             'api_key'          => $apiKey,
@@ -83,18 +77,18 @@ class SpamGuardService
         $settings = app(SiteSettingsService::class)->get();
         $existing = $settings['spam_guard']['providers'][$provider] ?? [];
 
-        if ($removeKey) {
-            $existing['api_key'] = null;
-        } elseif ($apiKey !== null && $apiKey !== '') {
-            $existing['api_key'] = encrypt($apiKey);
-        }
-
         if ($model) {
             $existing['model'] = $model;
+            $settings['spam_guard']['providers'][$provider] = $existing;
+            app(SiteSettingsService::class)->save($settings);
         }
 
-        $settings['spam_guard']['providers'][$provider] = $existing;
-        app(SiteSettingsService::class)->save($settings);
+        // The key itself goes to the shared store of Settings > AI.
+        if ($removeKey) {
+            \App\Services\AiKeys::set($provider, null);
+        } elseif ($apiKey !== null && $apiKey !== '') {
+            \App\Services\AiKeys::set($provider, $apiKey);
+        }
     }
 
     public function saveRefreshedModels(string $provider, array $models): void

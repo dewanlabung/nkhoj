@@ -82,6 +82,8 @@ html.dark .tab-btn:hover:not(.active) { color: #d1d5db; }
             <form method="POST" action="/admin/localized-settings/cookies" class="p-6 space-y-5">
                 @csrf
                 <input type="hidden" name="lang" :value="lang">
+                @php $cookieDefaults = \App\Support\CookieConsent::defaults($lang); @endphp
+                <p class="text-xs text-gray-500 dark:text-gray-400">While the banner is on, Google Analytics and ads load only for visitors who press "{{ $cookieDefaults['accept'] }}". Switching it on for English turns it on for every language. Empty fields use the wording shown as a hint.</p>
 
                 <div class="flex items-center gap-4">
                     <span class="text-sm font-medium text-gray-700 dark:text-gray-300 w-40">Status</span>
@@ -95,9 +97,9 @@ html.dark .tab-btn:hover:not(.active) { color: #d1d5db; }
                 </div>
 
                 @foreach([
-                    ['cookies_title',       'Title',       'We Value Your Privacy'],
-                    ['cookies_policy_label','Privacy Policy Label', 'Privacy Policy'],
-                    ['cookies_policy_url',  'Privacy Policy URL',   ''],
+                    ['cookies_title',       'Title',       $cookieDefaults['title']],
+                    ['cookies_policy_label','Privacy Policy Label', $cookieDefaults['policy']],
+                    ['cookies_policy_url',  'Privacy Policy URL',   '/privacy-policy'],
                 ] as [$name, $label, $placeholder])
                 <div class="grid grid-cols-1 sm:grid-cols-4 items-center gap-4">
                     <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ $label }}</label>
@@ -113,8 +115,8 @@ html.dark .tab-btn:hover:not(.active) { color: #d1d5db; }
                 <div class="grid grid-cols-1 sm:grid-cols-4 items-start gap-4">
                     <label class="text-sm font-medium text-gray-700 dark:text-gray-300 pt-2">Description</label>
                     <div class="sm:col-span-3">
-                        <textarea name="cookies_description" rows="4"
-                            class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">{{ $localized['cookies_description'] ?? 'We use strictly necessary cookies to ensure our website functions correctly and securely. With your consent, we also use Google Analytics to analyze traffic and improve your user experience.' }}</textarea>
+                        <textarea name="cookies_description" rows="4" placeholder="{{ $cookieDefaults['description'] }}"
+                            class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">{{ $localized['cookies_description'] ?? '' }}</textarea>
                     </div>
                 </div>
 

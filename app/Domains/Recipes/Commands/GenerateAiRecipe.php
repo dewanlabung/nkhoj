@@ -34,7 +34,7 @@ class GenerateAiRecipe extends Command
     public function handle(): int
     {
         $settings = app(SiteSettingsService::class)->get();
-        $geminiKey   = $settings['gemini_api_key'] ?? env('GEMINI_API_KEY', '');
+        $geminiKey   = (\App\Services\AiKeys::get('gemini') ?? '');
         $geminiModel = GenerateAiPost::resolveModel($settings['gemini_model'] ?? null);
 
         if (empty($settings['ai_recipe_enabled'])) {
@@ -42,7 +42,7 @@ class GenerateAiRecipe extends Command
             return 0;
         }
         if (empty($geminiKey)) {
-            $this->error('No Gemini API key configured. Set it in Admin → AI Content → Settings.');
+            $this->error('No Gemini API key configured. Set it in Admin → Settings → AI.');
             return 1;
         }
 

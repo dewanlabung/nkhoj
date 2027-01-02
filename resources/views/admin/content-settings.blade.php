@@ -186,82 +186,17 @@ $s   = $settings;
 
     </div>
 
-    {{-- ── RIGHT: AI Generator ────────────────────────────────── --}}
+    {{-- ── RIGHT: pointer to the AI settings ──────────────────── --}}
     <div class="space-y-6">
 
-        {{-- AI Content Generator --}}
+        {{-- AI keys and models live in Settings > AI --}}
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
-            <h3 class="font-bold text-gray-900 dark:text-white mb-5">AI Content Generator</h3>
-            <form method="POST" action="/admin/content-settings/ai" class="space-y-4">
-                @csrf
-                <div class="flex items-center justify-between">
-                    <label class="text-sm font-semibold text-gray-700 dark:text-gray-200">Status <span class="text-red-500">*</span></label>
-                    <div x-data="{ on: {{ ($s['ai_enabled'] ?? false) ? 'true' : 'false' }} }" class="flex items-center gap-2">
-                        <span class="text-sm font-medium text-green-600" x-show="on">Enable</span>
-                        <button type="button" @click="on = !on"
-                            :class="on ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'"
-                            class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full transition-colors duration-200">
-                            <span :class="on ? 'translate-x-5' : 'translate-x-0.5'"
-                                class="inline-block h-5 w-5 translate-y-0.5 transform rounded-full bg-white shadow transition duration-200"></span>
-                        </button>
-                        <input type="hidden" name="ai_enabled" :value="on ? '1' : '0'">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="text-sm font-semibold text-gray-700 dark:text-gray-200 block mb-1.5">Active Provider <span class="text-red-500">*</span></label>
-                    <div class="relative">
-                        <select name="ai_provider"
-                            class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 appearance-none bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 pr-8">
-                            <option value="gemini"  {{ ($s['ai_provider'] ?? 'gemini') === 'gemini'  ? 'selected' : '' }}>Gemini (Google)</option>
-                            <option value="chatgpt" {{ ($s['ai_provider'] ?? '') === 'chatgpt' ? 'selected' : '' }}>ChatGPT (OpenAI)</option>
-                        </select>
-                        <svg class="absolute right-3 top-3 w-4 h-4 text-gray-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </div>
-                </div>
-
-                {{-- Provider tabs --}}
-                <div x-data="{ prov: '{{ $s['ai_provider'] ?? 'gemini' }}' }" class="space-y-4">
-                    <div class="flex rounded-lg border border-gray-200 dark:border-gray-600 overflow-hidden">
-                        <button type="button" @click="prov = 'chatgpt'"
-                            :class="prov === 'chatgpt' ? 'bg-white dark:bg-gray-700 font-semibold text-gray-900 dark:text-white' : 'bg-gray-50 dark:bg-gray-800 text-gray-500'"
-                            class="flex-1 py-2 text-sm transition-colors text-center">ChatGPT (OpenAI)</button>
-                        <button type="button" @click="prov = 'gemini'"
-                            :class="prov === 'gemini' ? 'bg-white dark:bg-gray-700 font-semibold text-gray-900 dark:text-white' : 'bg-gray-50 dark:bg-gray-800 text-gray-500'"
-                            class="flex-1 py-2 text-sm transition-colors text-center border-l border-gray-200 dark:border-gray-600">Gemini (Google)</button>
-                    </div>
-
-                    <div>
-                        <label class="text-sm font-semibold text-gray-700 dark:text-gray-200 block mb-1.5">API Key <span class="text-red-500">*</span></label>
-                        <input type="password" name="ai_api_key" value="{{ $s['ai_api_key'] ?? '' }}" placeholder="••••••••"
-                            class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                    </div>
-
-                    <div>
-                        <label class="text-sm font-semibold text-gray-700 dark:text-gray-200 block mb-1.5">Model</label>
-                        <div class="relative" x-show="prov === 'gemini'">
-                            <select name="ai_model_gemini"
-                                class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 appearance-none bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 pr-8">
-                                <option value="gemini-2.5-flash-lite-legacy" {{ ($s['ai_model'] ?? 'gemini-2.5-flash-lite-legacy') === 'gemini-2.5-flash-lite-legacy' ? 'selected' : '' }}>Gemini 2.5 Flash-Lite (Legacy Budget)</option>
-                                <option value="gemini-2.5-flash" {{ ($s['ai_model'] ?? '') === 'gemini-2.5-flash' ? 'selected' : '' }}>Gemini 2.5 Flash</option>
-                                <option value="gemini-2.5-pro"   {{ ($s['ai_model'] ?? '') === 'gemini-2.5-pro'   ? 'selected' : '' }}>Gemini 2.5 Pro</option>
-                            </select>
-                            <svg class="absolute right-3 top-3 w-4 h-4 text-gray-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                        </div>
-                        <div class="relative" x-show="prov === 'chatgpt'">
-                            <select name="ai_model_chatgpt"
-                                class="w-full text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-3 py-2.5 appearance-none bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 pr-8">
-                                <option value="gpt-4o-mini" {{ ($s['ai_model_chatgpt'] ?? 'gpt-4o-mini') === 'gpt-4o-mini' ? 'selected' : '' }}>GPT-4o Mini</option>
-                                <option value="gpt-4o"      {{ ($s['ai_model_chatgpt'] ?? '') === 'gpt-4o'      ? 'selected' : '' }}>GPT-4o</option>
-                                <option value="gpt-4-turbo" {{ ($s['ai_model_chatgpt'] ?? '') === 'gpt-4-turbo' ? 'selected' : '' }}>GPT-4 Turbo</option>
-                            </select>
-                            <svg class="absolute right-3 top-3 w-4 h-4 text-gray-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                        </div>
-                    </div>
-                </div>
-
-                <button class="w-full py-2 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg">Save Changes</button>
-            </form>
+            <h3 class="font-bold text-gray-900 dark:text-white mb-2">AI</h3>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">AI keys and models are kept in one place and shared by every feature. Which AI features run is set under AI content.</p>
+            <div class="flex flex-wrap gap-2">
+                <a href="/admin/ai-settings" class="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-lg">AI settings</a>
+                <a href="/admin/ai-content" class="px-4 py-2 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm font-semibold rounded-lg">AI content</a>
+            </div>
         </div>
     </div>
 </div>

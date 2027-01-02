@@ -20,13 +20,13 @@ class VisaAdvisor
 
     public function available(): bool
     {
-        return !empty($this->settings->get()['gemini_api_key']);
+        return \App\Services\AiKeys::has('gemini');
     }
 
     public function explain(string $title, array $score): string
     {
         $s = $this->settings->get();
-        if (!($key = $s['gemini_api_key'] ?? '')) {
+        if (!($key = (\App\Services\AiKeys::get('gemini') ?? ''))) {
             throw new RuntimeException('AI व्याख्या अहिले उपलब्ध छैन।');
         }
         $facts = json_encode(['survey' => $title] + array_intersect_key($score, array_flip(['total', 'max', 'pass', 'passed', 'steps', 'next'])), JSON_UNESCAPED_UNICODE);

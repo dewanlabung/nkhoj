@@ -25,7 +25,7 @@ class VisaUpdateWriter
     public function propose(VisaType $type, ?string $text, ?string $pdf = null): array
     {
         $s = $this->settings->get();
-        if (!($key = $s['gemini_api_key'] ?? '')) {
+        if (!($key = (\App\Services\AiKeys::get('gemini') ?? ''))) {
             throw new RuntimeException('Add your Gemini API key in Admin → AI content first.');
         }
         $counter = 'visa-ai:' . now()->toDateString();

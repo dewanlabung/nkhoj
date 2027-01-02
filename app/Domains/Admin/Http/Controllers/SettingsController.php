@@ -355,19 +355,6 @@ class SettingsController extends BaseAdminController
         return back()->with('success', 'Settings saved.');
     }
 
-    public function updateAiSettings(Request $request)
-    {
-        $this->requireAdmin();
-        $s = $this->settings->get();
-        $s['ai_enabled']       = $request->boolean('ai_enabled');
-        $s['ai_provider']      = $request->input('ai_provider', 'gemini');
-        $s['ai_api_key']       = $request->input('ai_api_key', '');
-        $s['ai_model']         = $request->input('ai_model_gemini', 'gemini-2.5-flash-lite-legacy');
-        $s['ai_model_chatgpt'] = $request->input('ai_model_chatgpt', 'gpt-4o-mini');
-        $this->settings->save($s);
-        return back()->with('success', 'AI settings saved.');
-    }
-
     // ── Widgets ────────────────────────────────────────────────
 
     public function widgets()

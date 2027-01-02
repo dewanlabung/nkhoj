@@ -21,7 +21,7 @@ class AdminMenu
                     ['Notifications', '/admin/notifications-settings'],
                     ['Accounts', '/admin/accounts-settings'],
                     ['Chat', '/admin/chat-settings'],
-                    ['SEO', '/admin/seo'], ['Google News', '/admin/google-news'],
+                    ['SEO', '/admin/seo'], ['Google News', '/admin/google-news'], ['AI', '/admin/ai-settings'],
                     ['Security', '/admin/security'], ['Storage', '/admin/storage'], ['Cache', '/admin/cache'], ['Queue', '/admin/queue-settings'],
                 ]],
                 ['Design', 'brush', [['Appearance', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Blog Layout', '/admin/blog-layout'], ['Questions Layout', '/admin/questions-layout'], ['Navigation', '/admin/navigation'], ['Widgets', '/admin/widgets']]],
