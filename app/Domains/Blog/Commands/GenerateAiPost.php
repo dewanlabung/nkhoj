@@ -343,13 +343,14 @@ class GenerateAiPost extends Command
         $prompt = "A wide editorial featured image for a news article titled \"{$title}\" about {$keyword}, "
             . 'for Nepali readers living in South Korea. Realistic, warm light, no text, no letters, no logos.';
 
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . self::IMAGE_MODEL . ":generateContent?key={$this->geminiKey}";
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . self::IMAGE_MODEL . ":generateContent";
         $ch  = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => json_encode(['contents' => [['parts' => [['text' => $prompt]]]]]),
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+            // The key goes in a header, not the address, so it never lands in a log.
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'x-goog-api-key: ' . $this->geminiKey],
             CURLOPT_TIMEOUT        => 90,
         ]);
         $response = curl_exec($ch);

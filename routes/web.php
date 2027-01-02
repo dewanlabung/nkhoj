@@ -829,7 +829,7 @@ Route::post('/membership/{plan}/process', [MembershipController::class, 'process
 Route::post('/membership/cancel', [MembershipController::class, 'cancel'])->middleware('auth');
 
 // Stripe webhook (no auth/csrf)
-Route::post('/webhook/stripe', [WebhookController::class, 'stripe'])->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class]);
+Route::post('/webhook/stripe', [WebhookController::class, 'stripe'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 
 // Support Center (frontend — auth required)
 Route::middleware('auth')->prefix('support')->group(function () {
