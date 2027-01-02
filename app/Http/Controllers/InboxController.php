@@ -72,6 +72,7 @@ class InboxController extends Controller
         $data = $request->validate(['user_id' => 'required|exists:users,id']);
         $myId = auth()->id();
         abort_if($data['user_id'] == $myId, 422);
+        abort_if(auth()->user()->hasBlockRelationshipWith((int) $data['user_id']), 403);
 
         $conversation = Conversation::between($myId, $data['user_id']);
         if (!$conversation) {
@@ -88,6 +89,8 @@ class InboxController extends Controller
         $this->ensureChatEnabled();
         $myId = auth()->id();
         abort_unless($conversation->participants()->where('user_id', $myId)->exists(), 403);
+        $other = $conversation->otherUser($myId);
+        abort_if($other && auth()->user()->hasBlockRelationshipWith($other->id), 403);
 
         $data = $request->validate([
             'body'        => 'nullable|string|max:2000',

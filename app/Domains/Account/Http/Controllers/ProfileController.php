@@ -2,6 +2,7 @@
 
 namespace App\Domains\Account\Http\Controllers;
 
+use App\Domains\Account\Services\BlockService;
 use App\Domains\Account\Services\FollowService;
 use App\Domains\Admin\Services\CustomFieldValues;
 use App\Http\Controllers\Controller;
@@ -12,12 +13,20 @@ use Illuminate\Http\Request;
 
 class ProfileController extends Controller
 {
-    public function __construct(private FollowService $followService) {}
+    public function __construct(private FollowService $followService, private BlockService $blockService) {}
 
     public function show(string $username)
     {
         $user   = User::where('username', $username)->firstOrFail();
         $viewer = auth()->user();
+
+        // The blocker still needs to reach the profile to manage the block (unblock);
+        // the blocked side gets nothing — existence isn't revealed, same as a poll or
+        // post the viewer may not see.
+        if ($viewer && $viewer->hasBlocked($user->id)) {
+            return view('profile.blocked', ['user' => $user]);
+        }
+        abort_if($viewer && $user->hasBlocked($viewer->id), 404);
 
         if (!$user->isVisibleTo($viewer)) {
             $isRequested = $viewer ? $viewer->hasPendingFollowRequestTo($user->id) : false;
@@ -82,6 +91,9 @@ class ProfileController extends Controller
         }
 
         $action = $this->followService->toggle(auth()->user(), $userId);
+        if ($action === 'blocked') {
+            return response()->json(['error' => 'Not available.'], 422);
+        }
         $count  = $this->followService->followerCount($userId);
 
         return response()->json(compact('action', 'count'));
@@ -107,5 +119,30 @@ class ProfileController extends Controller
     {
         $this->followService->decline(auth()->user(), $requesterId);
         return back()->with('success', 'Follow request declined.');
+    }
+
+    public function block(Request $request, int $userId)
+    {
+        if (auth()->id() === $userId) {
+            return back()->with('error', 'Cannot block yourself.');
+        }
+
+        $this->blockService->block(auth()->user(), $userId);
+
+        return back()->with('success', 'Account blocked.');
+    }
+
+    public function unblock(Request $request, int $userId)
+    {
+        $this->blockService->unblock(auth()->user(), $userId);
+
+        return back()->with('success', 'Account unblocked.');
+    }
+
+    public function blockedUsers()
+    {
+        $blocked = $this->blockService->blockedByMe(auth()->user());
+
+        return view('account.blocked-users', compact('blocked'));
     }
 }

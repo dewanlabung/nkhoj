@@ -78,6 +78,7 @@ $__navTitle = match(true) {
     request()->is('account/tokens*')        => 'API Tokens',
     request()->is('account/notifications')  => 'Notifications',
     request()->is('account/follow-requests')=> 'Follow Requests',
+    request()->is('account/blocked-users') => 'Blocked Accounts',
     request()->is('account/data-privacy')   => 'Data & Privacy',
     request()->is('account/recovery*')      => 'Account Recovery',
     default                                 => 'Home',
@@ -164,6 +165,10 @@ $__navTitle = match(true) {
                     <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-1a4 4 0 00-3-3.87M9 20H4v-1a4 4 0 013-3.87m6-3.13a4 4 0 10-4-4 4 4 0 004 4zm6 0a4 4 0 10-4-4"/></svg>
                     Follow Requests
                 </a>
+                <a href="/account/blocked-users" class="nav-item {{ request()->is('account/blocked-users') ? 'active' : '' }}">
+                    <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+                    Blocked Accounts
+                </a>
                 <a href="/account/data-privacy" class="nav-item {{ request()->is('account/data-privacy') ? 'active' : '' }}">
                     <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                     Data & Privacy
@@ -243,6 +248,10 @@ $__navTitle = match(true) {
                     <a href="/account/follow-requests" class="nav-item {{ request()->is('account/follow-requests') ? 'active' : '' }}">
                         <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-1a4 4 0 00-3-3.87M9 20H4v-1a4 4 0 013-3.87m6-3.13a4 4 0 10-4-4 4 4 0 004 4zm6 0a4 4 0 10-4-4"/></svg>
                         Follow Requests
+                    </a>
+                    <a href="/account/blocked-users" class="nav-item {{ request()->is('account/blocked-users') ? 'active' : '' }}">
+                        <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+                        Blocked Accounts
                     </a>
                     <a href="/account/data-privacy" class="nav-item {{ request()->is('account/data-privacy') ? 'active' : '' }}">
                         <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>

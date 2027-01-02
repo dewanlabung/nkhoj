@@ -15,6 +15,18 @@ Registration follows the site's sign-up rules (403 with `error` when refused). W
 confirmation is required, `auth/register` returns `verification_required` and no token, and
 `auth/token` answers 403 until the address is confirmed.
 
+## Social graph
+`POST users/{id}/follow` toggles follow/unfollow (or sends/cancels a request to a private
+account); returns `{action: followed|unfollowed|requested|request_cancelled|blocked, count}`
+(`count` is the target's follower count; `blocked` means a block exists either way and nothing
+changed). `POST users/{id}/block`, `POST users/{id}/unblock`, `GET me/blocked-users` (paginated
+`{id, name, username, avatar_url}`).
+
+A block is mutual: once either side blocks, neither sees the other's posts, profile
+(`GET users/{username}` 404s both ways), comments, reactions, or direct messages, and any
+existing follow between them is removed. Blocking also removes any pending follow request
+in either direction.
+
 ## Public reading
 `posts`, `posts/{slug}`, `categories`, `events`, `events/{slug}`, `recipes`, `recipes/{slug}`,
 `communities`, `communities/{slug}`, `communities/{slug}/posts`,
