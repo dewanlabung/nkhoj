@@ -9,13 +9,18 @@ $box = 'bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-
 $followed = auth()->check() ? app(\App\Services\Hashtags::class)->followedIds(auth()->id()) : [];
 @endphp
 <div class="space-y-4">
-    <div class="{{ $box }} flex flex-wrap items-center gap-4">
-        <span class="w-16 h-16 rounded-2xl bg-brand-500 text-white text-3xl font-black flex items-center justify-center" aria-hidden="true">#</span>
-        <div class="flex-1 min-w-0">
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white truncate">#{{ $tag->name }}</h1>
-            <p class="text-sm text-gray-500">{{ (int) $tag->followers_total }} {{ \Illuminate\Support\Str::plural('follower', (int) $tag->followers_total) }} · {{ (int) $tag->posts_total }} {{ \Illuminate\Support\Str::plural('post', (int) $tag->posts_total) }} · {{ (int) $tag->week_total }} this week</p>
+    <div class="{{ $box }} space-y-3">
+        <div class="flex items-start gap-4">
+            <span class="w-16 h-16 flex-shrink-0 rounded-2xl bg-brand-500 text-white text-3xl font-black flex items-center justify-center" aria-hidden="true">#</span>
+            <div class="flex-1 min-w-0">
+                <h1 class="text-2xl font-bold text-gray-900 dark:text-white break-words">#{{ $tag->name }}</h1>
+                <p class="text-sm text-gray-500 mt-1">{{ (int) $tag->followers_total }} {{ \Illuminate\Support\Str::plural('follower', (int) $tag->followers_total) }} · {{ (int) $tag->posts_total }} {{ \Illuminate\Support\Str::plural('post', (int) $tag->posts_total) }} · {{ (int) $tag->week_total }} this week</p>
+                @if($trendingRank)
+                <a href="/trending" class="inline-flex items-center gap-1 mt-1 text-xs font-bold text-brand-600 dark:text-brand-400">🔥 #{{ $trendingRank }} trending this week</a>
+                @endif
+            </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             @if(!$tag->is_blocked) @include('hashtags._follow') @endif
             @auth
             <form method="POST" action="/hashtags/{{ $tag->id }}/mute">@csrf
