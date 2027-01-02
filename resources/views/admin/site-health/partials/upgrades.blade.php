@@ -90,6 +90,9 @@ $actionStatus = [
                     @if($action->snapshot)<p>Snapshot {{ $action->snapshot }}, database backup: {{ $action->detail['database_backup'] ?? 'n/a' }}</p>@endif
                 </div>
             </details>
+            @if($action->status === 'failed' && !empty($action->detail['message']))
+            <p class="text-xs text-red-600 dark:text-red-400 -mt-1">{{ $action->detail['message'] }}</p>
+            @endif
             @endforeach
         </div>
         @endif
