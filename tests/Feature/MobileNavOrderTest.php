@@ -59,4 +59,17 @@ class MobileNavOrderTest extends TestCase
             ->assertSee('Drag to reorder')
             ->assertSee('move(i, i - 1)', false);
     }
+
+    /** The Me slot opens the account menu (wallet, badges, settings, sign out) instead of jumping straight to the profile page. */
+    public function test_the_me_slot_opens_the_account_menu_not_the_profile_page(): void
+    {
+        $this->signIn();
+
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertStringContainsString('mobileMenu = true; profileOpen = true', $html);
+        $this->assertDoesNotMatchRegularExpression('#<a data-prefetch href="/profile/[^"]+"\s+class="flex-1 flex flex-col#', $html);
+        // The account menu itself (Hashtags/Badges/Wallet/Settings/Sign Out) is still reachable, now from the shared profileOpen state.
+        $this->assertStringContainsString('profileOpen', $html);
+        $this->assertStringContainsString('My wallet', $html);
+    }
 }

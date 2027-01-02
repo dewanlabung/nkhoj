@@ -216,6 +216,7 @@
         },
         formatModal: false,
         mobileMenu: false,
+        profileOpen: false,
     }">
 
 
@@ -390,8 +391,9 @@
     </a>
 
     @elseif($isProfileSlot && auth()->check())
-    {{-- Profile slot: show user avatar --}}
-    <a data-prefetch href="/profile/{{ auth()->user()->username ?? auth()->user()->id }}"
+    {{-- Profile slot: opens the account menu (avatar, wallet, badges, settings, sign out)
+         instead of jumping straight to the profile page --}}
+    <button @click="mobileMenu = true; profileOpen = true"
         class="flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1 min-w-0 group">
         <div class="w-6 h-6 flex items-center justify-center">
             @if(auth()->user()->avatar_url ?? false)
@@ -405,7 +407,7 @@
         </div>
         <span class="text-[10px] font-semibold {{ $isActive ? 'text-brand-600' : 'text-gray-400 dark:text-gray-500' }}">{{ $slotLabel }}</span>
         @if($isActive)<span class="w-1 h-1 rounded-full bg-brand-500 mt-0.5 -mb-0.5"></span>@endif
-    </a>
+    </button>
 
     @else
     {{-- Generic slot --}}
