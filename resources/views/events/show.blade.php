@@ -22,7 +22,7 @@
 @if($event->thumbnail_url)<meta name="twitter:image" content="{{ $event->thumbnail_url }}">@endif
 <script type="application/ld+json">
 {
-    "@context": "https://schema.org",
+    "@@context": "https://schema.org",
     "@type": "Event",
     "name": "{{ addslashes($event->title) }}",
     "startDate": "{{ $event->starts_at->toIso8601String() }}",
