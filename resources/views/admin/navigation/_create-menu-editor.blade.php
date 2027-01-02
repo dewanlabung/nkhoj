@@ -8,6 +8,25 @@
     <form method="POST" action="/admin/navigation/create-menu">
         @csrf
         <input type="hidden" name="menu_id" value="{{ $menu['id'] }}">
+
+        <div class="flex flex-wrap items-center gap-4 mb-4 p-3 bg-gray-50 dark:bg-gray-900/40 rounded-xl border border-gray-100 dark:border-gray-700">
+            <div>
+                <label class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block mb-1">Items per row</label>
+                <select name="columns" class="text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="2" @selected(($menu['columns'] ?? 3) == 2)>2 per row</option>
+                    <option value="3" @selected(($menu['columns'] ?? 3) == 3)>3 per row</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block mb-1">Card size</label>
+                <select name="card_size" class="text-sm border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="small" @selected(($menu['card_size'] ?? 'small') === 'small')>Small</option>
+                    <option value="medium" @selected(($menu['card_size'] ?? 'small') === 'medium')>Medium</option>
+                </select>
+            </div>
+            <p class="text-xs text-gray-400 flex-1 min-w-[180px]">Controls how the "+" slide-up's grid is laid out (the first "Popular" item always gets its own full-width row).</p>
+        </div>
+
         <div class="space-y-3">
             <template x-for="(item, i) in items" :key="i">
                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
