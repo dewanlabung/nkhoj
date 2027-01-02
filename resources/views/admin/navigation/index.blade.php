@@ -322,6 +322,7 @@
         this.slots.splice(to, 0, this.slots.splice(from, 1)[0]);
     }
 }">
+    @include('admin.navigation._menu-switcher', ['menus' => $mobileMenus, 'position' => 'mobile-bottom-bar'])
     <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
 
         {{-- Left: phone preview --}}
@@ -432,6 +433,7 @@
     iconPaths: {{ \Illuminate\Support\Js::from($appMenuIcons) }},
     gradients: {{ \Illuminate\Support\Js::from($appMenuGradients) }}
 }">
+    @include('admin.navigation._menu-switcher', ['menus' => $appMenus, 'position' => 'app-menu-grid'])
     <div class="flex items-start gap-3 px-4 py-3 mb-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/40 rounded-xl text-sm text-blue-700 dark:text-blue-400">
         <svg class="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <span>This single list drives <strong>both</strong> the desktop sidebar (left column on every page) and the mobile hamburger menu's tile grid — edit it once, it updates everywhere, Facebook-style.</span>

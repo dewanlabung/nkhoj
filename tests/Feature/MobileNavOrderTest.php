@@ -41,7 +41,8 @@ class MobileNavOrderTest extends TestCase
             ['bell', 'Inbox', '/notifications'], ['user', 'Me', '/profile'],
         ])])->assertSessionHas('success');
 
-        $nav = json_decode(file_get_contents(storage_path('app/site_settings.json')), true)['mobile_nav'];
+        $menus = json_decode(file_get_contents(storage_path('app/site_settings.json')), true)['menus'];
+        $nav = collect($menus)->firstWhere('position', 'mobile-bottom-bar')['items'];
         $this->assertSame(['Explore', 'Write', 'Home', 'Inbox', 'Me'], array_column($nav, 'label'));
         $this->assertSame('center', $nav[2]['type']);
         $this->assertSame('regular', $nav[1]['type']);

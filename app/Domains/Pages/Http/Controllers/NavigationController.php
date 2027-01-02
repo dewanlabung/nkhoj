@@ -10,6 +10,7 @@ use App\Models\SocialPages\Page;
 use App\Models\Blog\Tag;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 class NavigationController extends Controller
 {
@@ -34,16 +35,18 @@ class NavigationController extends Controller
         $pages      = Page::where('status', 'active')->orderBy('title')->get();
         $tags       = Tag::orderBy('name_en')->get();
 
-        $settings  = $this->getSettings();
-        $mobileNav = $settings['mobile_nav'] ?? self::$defaultMobileNav;
+        $settings  = self::loadSettings();
+        $mobileMenus = self::menusFor($settings, 'mobile-bottom-bar');
+        $appMenus    = self::menusFor($settings, 'app-menu-grid');
+        $mobileNav = $mobileMenus[0]['items'] ?? self::$defaultMobileNav;
         $mobileNavIcons = array_keys(self::$mobileNavIcons);
         $mobileNavIconPaths = self::$mobileNavIcons;
 
-        $appMenu = $settings['app_menu'] ?? self::$defaultAppMenu;
+        $appMenu = $appMenus[0]['items'] ?? self::$defaultAppMenu;
         $appMenuIcons = self::$appMenuIcons;
         $appMenuGradients = self::$appMenuGradients;
 
-        return view('admin.navigation.index', compact('items', 'categories', 'pages', 'tags', 'lang', 'settings', 'mobileNav', 'mobileNavIcons', 'mobileNavIconPaths', 'appMenu', 'appMenuIcons', 'appMenuGradients'));
+        return view('admin.navigation.index', compact('items', 'categories', 'pages', 'tags', 'lang', 'settings', 'mobileNav', 'mobileNavIcons', 'mobileNavIconPaths', 'appMenu', 'appMenuIcons', 'appMenuGradients', 'mobileMenus', 'appMenus'));
     }
 
     public function store(Request $request)
@@ -201,9 +204,7 @@ class NavigationController extends Controller
             return back()->with('error', 'Mobile nav must have exactly 5 slots.');
         }
 
-        $s = $this->getSettings();
-        $s['mobile_nav'] = $nav;
-        $this->saveSettings($s);
+        $this->writeActiveMenuItems('mobile-bottom-bar', $nav);
 
         return back()->with('success', 'Mobile navigation saved.')->withFragment('mobile-nav');
     }
@@ -291,15 +292,22 @@ class NavigationController extends Controller
     /** Active (and, for a guest/non-admin caller, non-admin-only) items, ready to render — shared by the desktop sidebar and the mobile "More" grid. */
     public static function appMenuItems(bool $isAdmin): array
     {
-        $all = Cache::remember('app_menu_items', 600, function () {
-            $path = storage_path('app/site_settings.json');
-            $settings = file_exists($path) ? (json_decode(file_get_contents($path), true) ?? []) : [];
-            return $settings['app_menu'] ?? self::$defaultAppMenu;
-        });
+        $all = Cache::remember('app_menu_items', 600, fn () =>
+            self::activeMenu(self::loadSettings(), 'app-menu-grid')['items'] ?? self::$defaultAppMenu
+        );
 
         return array_values(array_filter($all, fn ($item) =>
             ($item['is_active'] ?? true) && (!($item['admin_only'] ?? false) || $isAdmin)
         ));
+    }
+
+    /** The 5-slot mobile bottom bar, ready to render. Cached like appMenuItems() so the layout that includes
+     *  it on every page load (app.blade.php) doesn't re-read and json_decode site_settings.json each time. */
+    public static function mobileNavItems(): array
+    {
+        return Cache::remember('mobile_nav_items', 600, fn () =>
+            self::activeMenu(self::loadSettings(), 'mobile-bottom-bar')['items'] ?? self::$defaultMobileNav
+        );
     }
 
     public function updateAppMenu(Request $request)
@@ -324,22 +332,173 @@ class NavigationController extends Controller
             'admin_only' => (bool) ($item['admin_only'] ?? false),
         ], $data['items']);
 
-        $s = $this->getSettings();
-        $s['app_menu'] = $items;
-        $this->saveSettings($s);
-        Cache::forget('app_menu_items');
+        $this->writeActiveMenuItems('app-menu-grid', $items);
 
         return back()->with('success', 'App menu saved.')->withFragment('app-menu');
     }
 
-    private function getSettings(): array
+    // ── Menus: multiple named menus per position (borrowed from BeMusic's ──
+    // ── admin "Menus" manager) — each position still has its own item     ──
+    // ── shape and validation (mobile nav's forced 5-slot/center rule,     ──
+    // ── app menu's tile/gradient rule), so a menu belongs to exactly one  ──
+    // ── position, not several at once the way BeMusic's single generic   ──
+    // ── item shape allows. The first menu saved for a position is the    ──
+    // ── one that renders; "Make active" reorders them.                  ──
+
+    public static array $positions = [
+        'app-menu-grid'     => 'App Menu (hamburger grid + desktop sidebar)',
+        'mobile-bottom-bar' => 'Mobile Bottom Nav',
+    ];
+
+    public function storeMenu(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'name'     => 'required|string|max:60',
+            'position' => 'required|in:' . implode(',', array_keys(self::$positions)),
+        ]);
+
+        $settings = self::loadSettings();
+        $current  = self::activeMenu($settings, $data['position']);
+        $settings['menus'][] = [
+            'id'       => 'menu-' . Str::random(10),
+            'name'     => $data['name'],
+            'position' => $data['position'],
+            // Start from a copy of whatever is live there now, so the admin edits a duplicate instead of an empty menu.
+            'items'    => $current['items'] ?? ($data['position'] === 'mobile-bottom-bar' ? self::$defaultMobileNav : self::$defaultAppMenu),
+        ];
+        self::saveAndBust($settings);
+
+        return back()->with('success', "\"{$data['name']}\" created.");
+    }
+
+    public function renameMenu(Request $request, string $menuId)
+    {
+        $this->requireAdmin();
+        $data = $request->validate(['name' => 'required|string|max:60']);
+
+        $settings = self::loadSettings();
+        $index    = self::findMenuIndex($settings, $menuId);
+        abort_unless($index !== null, 404);
+
+        $settings['menus'][$index]['name'] = $data['name'];
+        self::saveAndBust($settings);
+
+        return back()->with('success', 'Menu renamed.');
+    }
+
+    public function activateMenu(string $menuId)
+    {
+        $this->requireAdmin();
+        $settings = self::loadSettings();
+        $index    = self::findMenuIndex($settings, $menuId);
+        abort_unless($index !== null, 404);
+
+        $menu = $settings['menus'][$index];
+        unset($settings['menus'][$index]);
+        array_unshift($settings['menus'], $menu);
+        $settings['menus'] = array_values($settings['menus']);
+        self::saveAndBust($settings);
+
+        return back()->with('success', "\"{$menu['name']}\" is now the active " . self::$positions[$menu['position']] . '.');
+    }
+
+    public function destroyMenu(string $menuId)
+    {
+        $this->requireAdmin();
+        $settings = self::loadSettings();
+        $index    = self::findMenuIndex($settings, $menuId);
+        abort_unless($index !== null, 404);
+
+        $position = $settings['menus'][$index]['position'];
+        $siblings = array_filter($settings['menus'], fn ($m) => $m['position'] === $position);
+        if (count($siblings) <= 1) {
+            return back()->with('error', 'Every position needs at least one menu — create another before deleting this one.');
+        }
+
+        unset($settings['menus'][$index]);
+        $settings['menus'] = array_values($settings['menus']);
+        self::saveAndBust($settings);
+
+        return back()->with('success', 'Menu deleted.');
+    }
+
+    /** Replace the items of whichever menu is currently active for $position — used by updateAppMenu/updateMobileNav,
+     *  which keep their own existing per-position validation and form markup. */
+    private function writeActiveMenuItems(string $position, array $items): void
+    {
+        $settings = self::loadSettings();
+        $index    = self::findActiveIndex($settings, $position);
+        $settings['menus'][$index]['items'] = $items;
+        self::saveAndBust($settings);
+    }
+
+    /** @return array<int, array{id:string,name:string,position:string,items:array}> */
+    private static function menusFor(array $settings, string $position): array
+    {
+        return array_values(array_filter($settings['menus'] ?? [], fn ($m) => $m['position'] === $position));
+    }
+
+    private static function activeMenu(array $settings, string $position): ?array
+    {
+        return self::menusFor($settings, $position)[0] ?? null;
+    }
+
+    private static function findMenuIndex(array $settings, string $menuId): ?int
+    {
+        foreach ($settings['menus'] ?? [] as $i => $menu) {
+            if ($menu['id'] === $menuId) {
+                return $i;
+            }
+        }
+        return null;
+    }
+
+    /** Index of the first (= active) menu for $position, guaranteed to exist once loadSettings() has migrated. */
+    private static function findActiveIndex(array $settings, string $position): int
+    {
+        foreach ($settings['menus'] as $i => $menu) {
+            if ($menu['position'] === $position) {
+                return $i;
+            }
+        }
+        // Should not happen — loadSettings() always seeds one menu per known position.
+        throw new \RuntimeException("No menu for position {$position}");
+    }
+
+    private static function loadSettings(): array
     {
         $path = storage_path('app/site_settings.json');
-        return file_exists($path) ? (json_decode(file_get_contents($path), true) ?? []) : [];
+        $settings = file_exists($path) ? (json_decode(file_get_contents($path), true) ?? []) : [];
+
+        if (!isset($settings['menus'])) {
+            $settings['menus'] = [
+                ['id' => 'app-menu-1',   'name' => 'App Menu',         'position' => 'app-menu-grid',     'items' => $settings['app_menu']   ?? self::$defaultAppMenu],
+                ['id' => 'mobile-nav-1', 'name' => 'Mobile Bottom Nav', 'position' => 'mobile-bottom-bar', 'items' => $settings['mobile_nav'] ?? self::$defaultMobileNav],
+            ];
+            unset($settings['app_menu'], $settings['mobile_nav']);
+            // Persist the migration once so the settings file itself reflects the new shape from here on,
+            // rather than re-deriving it in memory on every read (admin page visits are low-traffic either way).
+            file_put_contents(storage_path('app/site_settings.json'), json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        }
+
+        return $settings;
+    }
+
+    private static function saveAndBust(array $settings): void
+    {
+        file_put_contents(storage_path('app/site_settings.json'), json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        Cache::forget('app_menu_items');
+        Cache::forget('mobile_nav_items');
+    }
+
+    private function getSettings(): array
+    {
+        return self::loadSettings();
     }
 
     private function saveSettings(array $data): void
     {
-        file_put_contents(storage_path('app/site_settings.json'), json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        self::saveAndBust($data);
     }
 }

@@ -312,15 +312,9 @@
      MOBILE BOTTOM TAB BAR
 ═══════════════════════════════════════════════════════ --}}
 @php
-    $settingsFile  = storage_path('app/site_settings.json');
-    $rawSettings   = file_exists($settingsFile) ? (json_decode(file_get_contents($settingsFile), true) ?? []) : [];
-    $mobileNavCfg  = $rawSettings['mobile_nav'] ?? [
-        ['slot'=>0,'icon'=>'home',  'label'=>'Home',   'url'=>'/'],
-        ['slot'=>1,'icon'=>'search','label'=>'Explore','url'=>'/search'],
-        ['slot'=>2,'icon'=>'write', 'label'=>'Write',  'url'=>'/write',         'type'=>'center'],
-        ['slot'=>3,'icon'=>'bell',  'label'=>'Inbox',  'url'=>'/notifications'],
-        ['slot'=>4,'icon'=>'user',  'label'=>'Me',     'url'=>'/profile'],
-    ];
+    // Cached (see NavigationController::mobileNavItems()) instead of reading and
+    // json_decode-ing site_settings.json on every page load, on every visitor.
+    $mobileNavCfg  = \App\Domains\Pages\Http\Controllers\NavigationController::mobileNavItems();
     $mobileIconSvg = \App\Domains\Pages\Http\Controllers\NavigationController::$mobileNavIcons;
 @endphp
 <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-100 dark:border-gray-800 flex items-end"

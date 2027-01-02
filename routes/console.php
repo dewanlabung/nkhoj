@@ -132,6 +132,30 @@ Artisan::command('samaj:fix-nav-settings', function () {
     unset($slot);
     if (isset($settings['mobile_nav'])) { $settings['mobile_nav'] = $mobileNav; }
 
+    // Since the "multiple named menus" feature, app_menu/mobile_nav live as items inside
+    // settings.menus[*], keyed by position — fix every menu there too, whichever shape it is.
+    // (References only bind to a real array element, never to the "?? []" fallback, so this
+    // guards on isset() and loops the array directly rather than "$settings['menus'] ?? []".)
+    if (isset($settings['menus'])) {
+        foreach ($settings['menus'] as &$menu) {
+            if (!isset($menu['items'])) {
+                continue;
+            }
+            // "$menu['items'] ?? []" would look right here but silently breaks reference
+            // binding even when the key is set, so the isset() guard above stands in for it.
+            foreach ($menu['items'] as &$item) {
+                if ($menu['position'] === 'app-menu-grid') {
+                    if (($item['icon'] ?? null) === 'communities') { $item['icon'] = 'samaj'; $changed++; }
+                    if (($item['label'] ?? null) === 'Communities') { $item['label'] = 'Samaj'; $changed++; }
+                    if (($item['label'] ?? null) === 'Create Community') { $item['label'] = 'Create Samaj'; $changed++; }
+                }
+                if (isset($item['url'])) { $item['url'] = $fixUrl($item['url']); }
+            }
+            unset($item);
+        }
+        unset($menu);
+    }
+
     if ($changed === 0) {
         $this->info('Nothing to fix — no /communities or "communities" icon references found.');
         return;
@@ -139,6 +163,7 @@ Artisan::command('samaj:fix-nav-settings', function () {
 
     file_put_contents($path, json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
     \Illuminate\Support\Facades\Cache::forget('app_menu_items');
+    \Illuminate\Support\Facades\Cache::forget('mobile_nav_items');
     $this->info("Fixed {$changed} stale Communities reference(s) in site_settings.json.");
 })->purpose('Patch storage/app/site_settings.json: fix any stale /communities nav URL or icon key left from the Samaj rename');
 
