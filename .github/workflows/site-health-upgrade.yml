@@ -126,7 +126,13 @@ jobs:
               composer require $dev "$p" --no-update --no-interaction
             fi
           done
-          composer update $names --with-all-dependencies --no-interaction --no-scripts --no-progress
+          if [ "$TIER" = safe ]; then
+            # Only the named packages (and what they alone need). --with-all-dependencies here once
+            # pulled Symfony 7 -> 8 into a "safe" update, because it also updates shared packages.
+            composer update $names --with-dependencies --no-interaction --no-scripts --no-progress
+          else
+            composer update $names --with-all-dependencies --no-interaction --no-scripts --no-progress
+          fi
 
       - name: Update npm packages
         if: inputs.ecosystem == 'npm'
@@ -141,6 +147,18 @@ jobs:
             done
           fi
           npm run build
+
+      - name: Safe updates must not change any major version
+        if: inputs.tier == 'safe' && inputs.ecosystem == 'composer'
+        run: |
+          jq -r '(.packages + ."packages-dev")[] | "\(.name) \(.version)"' /tmp/before/composer.lock | sort > /tmp/old.txt
+          jq -r '(.packages + ."packages-dev")[] | "\(.name) \(.version)"' composer.lock | sort > /tmp/new.txt
+          majors=$(join /tmp/old.txt /tmp/new.txt | awk '{ a=$2; b=$3; sub(/^v/,"",a); sub(/^v/,"",b); split(a,x,"."); split(b,y,"."); if (x[1] != y[1] || (x[1] == "0" && x[2] != y[2])) print $1 " " $2 " -> " $3 }')
+          if [ -n "$majors" ]; then
+            echo "::error::A safe update would change these major versions, so nothing was changed. Use the Review button for them instead:"
+            echo "$majors"
+            exit 1
+          fi
 
       - name: Stop if nothing changed
         id: changed
@@ -214,4 +232,7 @@ jobs:
           git add -A -- composer.json composer.lock package.json package-lock.json public/build
           git commit -m "Site Health $TIER update: $PACKAGES"
           git push origin "$BRANCH"
-          gh pr create --base "$BASE" --head "$BRANCH" --title "Site Health $TIER update: $PACKAGES" --body-file /tmp/pr-body.md
+          gh pr create --base "$BASE" --head "$BRANCH" --title "Site Health $TIER update: $PACKAGES" --body-file /tmp/pr-body.md || {
+            echo "::error::The tests passed and branch $BRANCH is pushed, but GitHub did not let this run open the pull request. Turn on Settings > Actions > General > Workflow permissions > 'Allow GitHub Actions to create and approve pull requests', then open a pull request from $BRANCH or run the update again."
+            exit 1
+          }
