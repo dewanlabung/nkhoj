@@ -218,6 +218,10 @@
                 </select>
             </div>
 
+            @if($lang !== 'en')
+                <p class="px-5 py-2 text-xs text-amber-600 dark:text-amber-400">The site header shows the English menu only. Items added here are saved but not displayed yet.</p>
+            @endif
+
             {{-- Draggable list --}}
             <div id="nav-list" class="divide-y divide-gray-50 dark:divide-gray-700/40 min-h-[80px]">
                 @forelse($items as $item)

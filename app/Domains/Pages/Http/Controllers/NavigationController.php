@@ -5,6 +5,7 @@ namespace App\Domains\Pages\Http\Controllers;
 use App\Http\Controllers\Controller;
 
 use App\Models\Core\NavigationItem;
+use App\Services\SiteSettingsService;
 use App\Models\Blog\Category;
 use App\Models\SocialPages\Page;
 use App\Models\Blog\Tag;
@@ -36,6 +37,10 @@ class NavigationController extends Controller
         $tags       = Tag::orderBy('name_en')->get();
 
         $settings  = self::loadSettings();
+        // Opening this page stores the menus once; front-end reads never write the file.
+        if (!isset(app(SiteSettingsService::class)->get()['menus'])) {
+            self::saveAndBust($settings);
+        }
         $mobileMenus = self::menusFor($settings, 'mobile-bottom-bar');
         $appMenus    = self::menusFor($settings, 'app-menu-grid');
         $mobileNav = $mobileMenus[0]['items'] ?? self::$defaultMobileNav;
@@ -468,8 +473,8 @@ class NavigationController extends Controller
 
     private static function loadSettings(): array
     {
-        $path = storage_path('app/site_settings.json');
-        $settings = file_exists($path) ? (json_decode(file_get_contents($path), true) ?? []) : [];
+        // Through the service so a first save keeps the shipped defaults.
+        $settings = app(SiteSettingsService::class)->get();
 
         if (!isset($settings['menus'])) {
             $settings['menus'] = [
@@ -477,9 +482,6 @@ class NavigationController extends Controller
                 ['id' => 'mobile-nav-1', 'name' => 'Mobile Bottom Nav', 'position' => 'mobile-bottom-bar', 'items' => $settings['mobile_nav'] ?? self::$defaultMobileNav],
             ];
             unset($settings['app_menu'], $settings['mobile_nav']);
-            // Persist the migration once so the settings file itself reflects the new shape from here on,
-            // rather than re-deriving it in memory on every read (admin page visits are low-traffic either way).
-            file_put_contents(storage_path('app/site_settings.json'), json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         }
 
         return $settings;
@@ -487,7 +489,7 @@ class NavigationController extends Controller
 
     private static function saveAndBust(array $settings): void
     {
-        file_put_contents(storage_path('app/site_settings.json'), json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        app(SiteSettingsService::class)->save($settings);
         Cache::forget('app_menu_items');
         Cache::forget('mobile_nav_items');
     }

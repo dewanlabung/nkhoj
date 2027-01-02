@@ -172,19 +172,20 @@
     <style>
 
         /* ── Layout theme overrides ── */
-        /* minimal, news, grid: full-width content, hide sidebar */
+        /* The home page is three columns: menu, content, sidebar. */
+        /* minimal, news, grid: no sidebar, content takes its space */
         [data-layout="minimal"] #home-sidebar,
         [data-layout="news"]    #home-sidebar,
         [data-layout="grid"]    #home-sidebar    { display: none !important; }
         @media (min-width: 1024px) {
             /* Narrow page wrappers fill the middle column instead of floating inside it. */
-        @media (min-width: 1024px) { .shell-main > [class*="max-w-"] { max-width: none; } }
-        [data-layout="minimal"] #home-main,
-            [data-layout="news"]    #home-main,
-            [data-layout="grid"]    #home-main    { grid-column: span 4 / span 4; }
+            .shell-main > [class*="max-w-"] { max-width: none; }
+            [data-layout="minimal"] #home-layout,
+            [data-layout="news"]    #home-layout,
+            [data-layout="grid"]    #home-layout { grid-template-columns: 220px minmax(0, 1fr); }
         }
         /* minimal: generous whitespace, readable type */
-        [data-layout="minimal"] #home-main { max-width: 760px; margin-inline: auto; }
+        [data-layout="minimal"] #home-main { width: 100%; max-width: 760px; margin-inline: auto; }
         /* news: compact no-gap cards */
         [data-layout="news"] .rounded-xl { border-radius: 0 !important; }
         [data-layout="news"] #home-main  { gap: 0; }
@@ -192,9 +193,12 @@
         @media (min-width: 768px) {
             [data-layout="grid"] #posts-feed-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
         }
-        /* classic: sidebar on the left */
+        /* classic: sidebar on the left of the content, after the menu */
         @media (min-width: 1024px) {
-            [data-layout="classic"] #home-sidebar { order: -1; }
+            [data-layout="classic"] #home-layout  { grid-template-columns: 220px 300px minmax(0, 1fr); }
+            [data-layout="classic"] #home-sidebar { order: 1; }
+            [data-layout="classic"] #home-main    { order: 2; }
+            [data-layout="classic"] #home-layout > :first-child { order: 0; }
         }
     </style>
     <script>
