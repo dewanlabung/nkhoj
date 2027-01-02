@@ -194,7 +194,7 @@ class SamajController extends Controller
             ->where('is_spam_hidden', false)
             ->with(['author', 'comments.user'])
             ->withCount('comments')
-            ->when($sort === 'relevant', fn ($q) => $q->orderByRaw(\App\Domains\Samaj\Services\EngagementRanking::decayedScoreSql('likes_count + comments_count') . ' DESC')->latest())
+            ->when($sort === 'relevant', fn ($q) => $q->orderByRaw(\App\Services\EngagementRanking::decayedScoreSql('likes_count + comments_count') . ' DESC')->latest())
             ->when($sort === 'newest', fn ($q) => $q->latest())
             ->paginate(15)
             ->withQueryString();
@@ -299,7 +299,7 @@ class SamajController extends Controller
 
         $samajResources = $samaj->module_resources
             ? $samaj->resources()->approved()->withCount('vouches')->with('vouches')
-                ->orderByRaw(\App\Domains\Samaj\Services\EngagementRanking::decayedScoreSql('vouches_count') . ' DESC')->get()
+                ->orderByRaw(\App\Services\EngagementRanking::decayedScoreSql('vouches_count') . ' DESC')->get()
             : collect();
 
         $samajChapters = $samaj->module_chapters

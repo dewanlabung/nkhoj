@@ -1,16 +1,20 @@
 <?php
 
-namespace App\Domains\Samaj\Services;
+namespace App\Services;
 
 /**
- * A shared time-decayed "hot" score so every engagement-ranked list in a Samaj ages the
+ * A shared time-decayed "hot" score so every engagement-ranked list on the site ages the
  * same way, instead of each feature inventing its own formula. Borrowed from Hacker News's
  * ranking approach (raw score divided by (age_in_hours + 2)^gravity) rather than Reddit's
  * log-based "hot" formula — simpler to express as one SQL expression, and gravity=1.5 decays
- * gently enough that a well-engaged post/resource still has a day or two of visibility
- * instead of dropping off within hours. Without this, a flat "ORDER BY engagement DESC" (the
+ * gently enough that a well-engaged item still has a day or two of visibility instead of
+ * dropping off within hours. Without this, a flat "ORDER BY engagement DESC" (the Samaj
  * Wall's old "Most relevant" sort, and the Resource directory's vouch-count sort) lets an old
  * high-engagement item outrank everything forever.
+ *
+ * Used by the Samaj wall/resource directory, the site-wide Trending Topics page and the
+ * Hashtags "Trending this week" list — one formula, so a topic doesn't look "hot" by one
+ * page's math and "quiet" by another's.
  */
 class EngagementRanking
 {

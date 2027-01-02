@@ -10,7 +10,7 @@
     @if($trending->count())
     <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 overflow-hidden">
         @foreach($trending as $i => $topic)
-        <a href="/tags/{{ $topic->slug }}" class="flex items-center gap-4 px-5 py-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group">
+        <a href="/hashtags/{{ $topic->slug }}" class="flex items-center gap-4 px-5 py-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group">
             <span class="text-2xl font-black text-gray-200 dark:text-gray-600 w-8 text-center tabular-nums">{{ $i + 1 }}</span>
             <div class="flex-1">
                 <p class="font-bold text-gray-900 dark:text-white group-hover:text-brand-500 transition-colors">#{{ $topic->name }}</p>

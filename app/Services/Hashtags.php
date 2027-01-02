@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Domains\Blog\Http\Controllers\TrendingController;
 use App\Jobs\CreateNotification;
 use App\Models\Blog\Post;
 use App\Models\Blog\Tag;
@@ -121,16 +122,24 @@ class Hashtags
 
     // ── Reading ──────────────────────────────────────────────────
 
-    /** Published posts in the followed hashtags, minus anything muted. */
+    /**
+     * Published posts in the followed hashtags, minus anything muted -- ranked by the same
+     * decayed engagement score /trending and "Trending this week" use (see
+     * TrendingController::postScore()), recency as the tiebreaker. A big story can outrank a
+     * quiet post from ten minutes ago, the way a followed Facebook feed orders by more than
+     * just publish time, while two similarly-engaged posts still read newest first.
+     */
     public function feed(int $userId)
     {
         $followed = $this->followedIds($userId);
         $muted = $this->mutedIds($userId);
+        $score = EngagementRanking::decayedScoreSql(TrendingController::postScore(), 'posts.published_at');
 
         return Post::with(['author', 'category', 'tags'])->published()
             ->visibleTo(\App\Models\UserEngagement\User::find($userId))
             ->whereHas('tags', fn ($q) => $q->whereIn('tags.id', $followed))
             ->whereDoesntHave('tags', fn ($q) => $q->whereIn('tags.id', $muted))
+            ->orderByRaw("{$score} DESC")
             ->latest('published_at');
     }
 
@@ -161,6 +170,31 @@ class Hashtags
         ";
     }
 
+    /**
+     * Same idea as crossModuleCountSql(), but the last 7 days' items summed by their own
+     * time-decayed engagement score (the same formula and weights the site-wide /trending
+     * page uses — see TrendingController::postScore() and EngagementRanking) instead of a flat
+     * row count, so a handful of genuinely popular posts outrank a flood of barely-touched
+     * ones and "Trending this week" means the same thing everywhere it appears.
+     */
+    private function crossModuleEngagementScoreSql(): string
+    {
+        $postScore = TrendingController::postScore();
+        $postScoreSql = EngagementRanking::decayedScoreSql($postScore, 'posts.created_at');
+        $eventScoreSql = EngagementRanking::decayedScoreSql('events.going_count * 3 + events.interested_count', 'events.created_at');
+        $reelScoreSql = EngagementRanking::decayedScoreSql('reels.views_count + reels.likes_count * 3 + reels.comments_count * 5', 'reels.created_at');
+        $questionScoreSql = EngagementRanking::decayedScoreSql('questions.views_count + questions.answers_count * 5', 'questions.created_at');
+        $recipeScoreSql = EngagementRanking::decayedScoreSql('recipes.views_count + recipes.likes_count * 3', 'recipes.created_at');
+
+        return "
+            COALESCE((SELECT SUM({$postScoreSql}) FROM post_tag JOIN posts ON posts.id = post_tag.post_id WHERE post_tag.tag_id = tags.id AND posts.status = 'published' AND posts.deleted_at IS NULL AND posts.published_at >= NOW() - INTERVAL 7 DAY), 0)
+            + COALESCE((SELECT SUM({$eventScoreSql}) FROM event_tag JOIN events ON events.id = event_tag.event_id WHERE event_tag.tag_id = tags.id AND events.is_published = 1 AND events.created_at >= NOW() - INTERVAL 7 DAY), 0)
+            + COALESCE((SELECT SUM({$reelScoreSql}) FROM reel_tag JOIN reels ON reels.id = reel_tag.reel_id WHERE reel_tag.tag_id = tags.id AND reels.is_published = 1 AND reels.created_at >= NOW() - INTERVAL 7 DAY), 0)
+            + COALESCE((SELECT SUM({$questionScoreSql}) FROM question_tag JOIN questions ON questions.id = question_tag.question_id WHERE question_tag.tag_id = tags.id AND questions.is_private = 0 AND questions.created_at >= NOW() - INTERVAL 7 DAY), 0)
+            + COALESCE((SELECT SUM({$recipeScoreSql}) FROM recipe_tag JOIN recipes ON recipes.id = recipe_tag.recipe_id WHERE recipe_tag.tag_id = tags.id AND recipes.is_published = 1 AND recipes.created_at >= NOW() - INTERVAL 7 DAY), 0)
+        ";
+    }
+
     public function discover(?User $user): array
     {
         $show = $this->settings()['discover'];
@@ -172,7 +206,13 @@ class Hashtags
             $lists['Featured'] = $base()->where('is_featured', true)->orderByDesc('followers_total')->limit(12)->get();
         }
         if (in_array('trending', $show)) {
-            $lists['Trending this week'] = $base()->orderByDesc('week_total')->limit(9)->get()->where('week_total', '>', 0);
+            // Ranked by decayed engagement (the /trending page's own formula), not the raw
+            // week_total row count still shown as the caption -- a tag with a couple of
+            // genuinely popular items outranks one with many barely-touched ones.
+            $engagementScoreSql = $this->crossModuleEngagementScoreSql();
+            $lists['Trending this week'] = $base()
+                ->selectRaw("({$engagementScoreSql}) as week_score")
+                ->orderByDesc('week_score')->limit(9)->get()->where('week_total', '>', 0);
         }
         if (in_array('followed', $show)) {
             $lists['Most followed'] = $base()->orderByDesc('followers_total')->limit(9)->get()->where('followers_total', '>', 0);
