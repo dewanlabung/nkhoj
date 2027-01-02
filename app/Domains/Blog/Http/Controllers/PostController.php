@@ -90,17 +90,19 @@ class PostController extends Controller
         }
         if ($widgetTypes->contains('recommended_posts')) {
             $widgetData['recommended_posts'] = Post::with(['author','category'])
-                ->published()->latest('published_at')->limit(5)->get();
+                ->published()->visibleTo(auth()->user())->latest('published_at')->limit(5)->get();
         }
         if ($widgetTypes->contains('trending_now')) {
             $widgetData['trending_now'] = Post::with(['author','category'])
-                ->published()->where('published_at', '>=', now()->subHours(24))
+                ->published()->visibleTo(auth()->user())->where('published_at', '>=', now()->subHours(24))
                 ->orderByDesc('view_count')->limit(5)->get()
-                ->whenEmpty(fn() => Post::with(['author','category'])->published()->orderByDesc('view_count')->limit(5)->get());
+                ->whenEmpty(fn() => Post::with(['author','category'])->published()->visibleTo(auth()->user())->orderByDesc('view_count')->limit(5)->get());
         }
         if ($widgetTypes->contains('comment_highlights')) {
             $widgetData['comment_highlights'] = Comment::with(['post:id,slug,title','author:id,name,username'])
-                ->approved()->whereNotNull('body')->where('body','!=','')->latest()->limit(4)->get();
+                ->approved()->whereNotNull('body')->where('body','!=','')
+                ->whereHas('post', fn ($q) => $q->visibleTo(auth()->user()))
+                ->latest()->limit(4)->get();
         }
         if ($widgetTypes->contains('follow_us') || $widgetTypes->contains('about_us') || $widgetTypes->contains('social_proof')) {
             $path = storage_path('app/site_settings.json');
@@ -113,6 +115,7 @@ class PostController extends Controller
     public function share(string $slug)
     {
         $post = Post::published()->where('slug', $slug)->firstOrFail();
+        abort_unless($post->isVisibleTo(auth()->user()), 404);
         $post->increment('share_count');
         return response()->json(['share_count' => $post->share_count]);
     }

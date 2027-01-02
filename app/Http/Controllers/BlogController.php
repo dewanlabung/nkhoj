@@ -51,9 +51,9 @@ class BlogController extends Controller
         // $topStories/$picks are cached sitewide (one key per topic, not per viewer) — public only,
         // same reasoning as the homepage's hero strip/editor's pick.
         [$topStories, $picks] = Cache::remember($cacheKey, 300, fn () => [
-            $base()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+            $base()->visibleTo(null)
                 ->orderByDesc('is_featured')->orderByDesc('view_count')->limit(5)->get(),
-            $base()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+            $base()->visibleTo(null)
                 ->orderByDesc('view_count')->offset(5)->limit(5)->get(),
         ]);
 
@@ -61,7 +61,7 @@ class BlogController extends Controller
         $latest = $base()
             ->visibleTo(auth()->user())
             ->whereNotIn('id', $topStories->pluck('id')->merge($picks->pluck('id')))
-            ->latest('published_at')->paginate(12)->withQueryString();
+            ->latest('published_at')->paginate(\App\Services\SiteOption::limit('posts_per_page', 12))->withQueryString();
 
         $topAuthors = Cache::remember('blog_top_authors', 900, fn () =>
             User::withCount('followers')->where('role', '!=', 'reader')
@@ -96,7 +96,7 @@ class BlogController extends Controller
                     'topic' => $topic,
                     // Cached sitewide, so public only — same reasoning as $topStories/$picks above.
                     'posts' => Post::withoutBody()->with('author')->published()
-                        ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                        ->visibleTo(null)
                         ->where('category_id', $topic->id)
                         ->latest('published_at')->limit(3)->get(),
                 ])->filter(fn ($group) => $group['posts']->isNotEmpty())->values();

@@ -8,48 +8,12 @@
 @if(session('success'))<p class="bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 rounded-lg px-4 py-3 text-sm mb-4">{{ session('success') }}</p>@endif
 @if(session('error'))<p class="bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-lg px-4 py-3 text-sm mb-4">{{ session('error') }}</p>@endif
 
-<div class="{{ $card }} p-5 mb-5">
-    <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-1">AI Providers</h2>
-    <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">Paste the API key of the provider you want to use. You pay the provider directly for every check. Keys are kept in this plugin only.</p>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        @foreach($providers as $key => $p)
-        <div class="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-            <div class="flex items-center justify-between mb-2">
-                <span class="font-semibold text-sm text-gray-900 dark:text-white">{{ $p['label'] }}</span>
-                @if($settings['active_provider'] === $key)
-                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-50 dark:bg-green-900/20 text-green-600">In Use</span>
-                @else
-                    <span class="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500">{{ $p['has_key'] ? 'Key Saved' : 'No API key' }}</span>
-                @endif
-            </div>
-
-            <form method="POST" action="/admin/spam-guard/settings/{{ $key }}/key" class="space-y-2">
-                @csrf
-                <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 block">API Key</label>
-                <input type="password" name="api_key" placeholder="{{ $p['has_key'] ? 'Leave empty to keep the saved key' : 'Paste your API key' }}" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent text-sm px-3 py-2 text-gray-900 dark:text-white">
-                @if($p['has_key'])
-                <label class="text-xs text-gray-400 flex items-center gap-1.5"><input type="checkbox" name="remove_key" value="1"> Remove the saved key</label>
-                @endif
-
-                <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 block">Model</label>
-                <select name="model" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm px-3 py-2 text-gray-900 dark:text-white">
-                    @foreach($p['available_models'] as $id => $label)
-                    <option value="{{ $id }}" {{ $p['model'] === $id ? 'selected' : '' }}>{{ $label }}</option>
-                    @endforeach
-                </select>
-
-                <div class="flex items-center justify-between pt-1">
-                    <button formaction="/admin/spam-guard/settings/{{ $key }}/refresh-models" class="text-xs font-semibold text-gray-500 hover:underline">↻ Refresh model list</button>
-                    <div class="flex gap-2">
-                        <button formaction="/admin/spam-guard/settings/{{ $key }}/test" class="px-3 py-1.5 border border-gray-300 dark:border-gray-600 text-xs font-semibold text-gray-700 dark:text-gray-200 rounded-lg">Test Connection</button>
-                        <button class="px-3 py-1.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold rounded-lg">Save Changes</button>
-                    </div>
-                </div>
-            </form>
-        </div>
-        @endforeach
+<div class="{{ $card }} p-5 mb-5 flex items-center justify-between gap-4">
+    <div>
+        <h2 class="font-bold text-sm text-gray-900 dark:text-white mb-1">AI Providers</h2>
+        <p class="text-xs text-gray-500 dark:text-gray-400">API keys and models for every provider are set in Settings &rsaquo; AI. Keys saved: {{ collect($providers)->filter(fn ($p) => $p['has_key'])->pluck('label')->join(', ') ?: 'none yet' }}.</p>
     </div>
+    <a href="/admin/ai-settings" class="flex-shrink-0 px-3 py-1.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold rounded-lg">Open AI settings</a>
 </div>
 
 <form method="POST" action="/admin/spam-guard/settings">

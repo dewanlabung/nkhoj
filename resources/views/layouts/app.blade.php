@@ -5,6 +5,10 @@
     $taglineEn     = $__s['tagline_en']  ?? '';
     $siteDesc      = $__s['site_description'] ?? 'नेपालको अग्रणी समाचार र ब्लग प्लेटफर्म';
     $__activeTheme = $__s['active_theme'] ?? 'magazine';
+    // While the cookie banner is on, analytics and ads wait for the visitor's OK (partials/cookie-consent).
+    $__consent     = \App\Support\CookieConsent::forLocale(app()->getLocale(), $__s);
+    $__adsenseId   = preg_match('/^ca-pub-\d{10,20}$/', (string) ($__s['adsense_id'] ?? '')) ? $__s['adsense_id'] : null;
+    $__gaId        = !empty($__s['ga_id']) && ($__s['ga_enabled'] ?? true) ? $__s['ga_id'] : null;
     $showHome   = ($__s['nav_home_page_link'] ?? 'show') === 'show';
     try {
         $navItems = \App\Models\Core\NavigationItem::menu();
@@ -32,8 +36,8 @@
     @else
     <link rel="icon" type="image/png" sizes="192x192" href="/app-icons/icon-192.png">
     @endif
-    @if(preg_match('/^ca-pub-\d{10,20}$/', (string) ($__s['adsense_id'] ?? '')))
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ $__s['adsense_id'] }}" crossorigin="anonymous"></script>
+    @if($__adsenseId && !$__consent)
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ $__adsenseId }}" crossorigin="anonymous"></script>
     @endif
     @php
         $__pageTitle = trim(View::yieldContent('title', $siteName));
@@ -161,26 +165,27 @@
     @if($__customCss)
     <style id="site-custom-css">{!! $__customCss !!}</style>
     @endif
-    @if(!empty($__s['ga_id']) && ($__s['ga_enabled'] ?? true))
-    <script async src="https://www.googletagmanager.com/gtag/js?id={{ $__s['ga_id'] }}"></script>
-    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','{{ $__s['ga_id'] }}');</script>
+    @if($__gaId && !$__consent)
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ $__gaId }}"></script>
+    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','{{ $__gaId }}');</script>
     @endif
     <style>
 
         /* ── Layout theme overrides ── */
-        /* minimal, news, grid: full-width content, hide sidebar */
+        /* The home page is three columns: menu, content, sidebar. */
+        /* minimal, news, grid: no sidebar, content takes its space */
         [data-layout="minimal"] #home-sidebar,
         [data-layout="news"]    #home-sidebar,
         [data-layout="grid"]    #home-sidebar    { display: none !important; }
         @media (min-width: 1024px) {
             /* Narrow page wrappers fill the middle column instead of floating inside it. */
-        @media (min-width: 1024px) { .shell-main > [class*="max-w-"] { max-width: none; } }
-        [data-layout="minimal"] #home-main,
-            [data-layout="news"]    #home-main,
-            [data-layout="grid"]    #home-main    { grid-column: span 4 / span 4; }
+            .shell-main > [class*="max-w-"] { max-width: none; }
+            [data-layout="minimal"] #home-layout,
+            [data-layout="news"]    #home-layout,
+            [data-layout="grid"]    #home-layout { grid-template-columns: 220px minmax(0, 1fr); }
         }
         /* minimal: generous whitespace, readable type */
-        [data-layout="minimal"] #home-main { max-width: 760px; margin-inline: auto; }
+        [data-layout="minimal"] #home-main { width: 100%; max-width: 760px; margin-inline: auto; }
         /* news: compact no-gap cards */
         [data-layout="news"] .rounded-xl { border-radius: 0 !important; }
         [data-layout="news"] #home-main  { gap: 0; }
@@ -188,9 +193,12 @@
         @media (min-width: 768px) {
             [data-layout="grid"] #posts-feed-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
         }
-        /* classic: sidebar on the left */
+        /* classic: sidebar on the left of the content, after the menu */
         @media (min-width: 1024px) {
-            [data-layout="classic"] #home-sidebar { order: -1; }
+            [data-layout="classic"] #home-layout  { grid-template-columns: 220px 300px minmax(0, 1fr); }
+            [data-layout="classic"] #home-sidebar { order: 1; }
+            [data-layout="classic"] #home-main    { order: 2; }
+            [data-layout="classic"] #home-layout > :first-child { order: 0; }
         }
     </style>
     <script>
@@ -212,11 +220,13 @@
         },
         formatModal: false,
         mobileMenu: false,
+        profileOpen: false,
     }">
 
 
 @include('partials.site-header')
 @include('partials.announcements')
+@include('partials.ad-zone', ['position' => 'header'])
 
 {{-- Impersonation banner --}}
 @if(session('impersonating_admin_id'))
@@ -246,6 +256,11 @@
     </div>
     @endif
 </main>
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    @include('partials.widget-zone', ['position' => 'footer'])
+    @include('partials.ad-zone', ['position' => 'footer'])
+</div>
 
 {{-- FOOTER --}}
 <footer class="bg-gray-900 text-gray-400 mt-16">
@@ -291,7 +306,7 @@
                 </form>
             </div>
             <div class="mt-6 text-xs text-center text-gray-600">
-                © {{ date('Y') }} {{ $siteName }}. Built with Laravel {{ app()->version() }} · PHP {{ PHP_VERSION }}
+                © {{ date('Y') }} {{ $siteName }}.
             </div>
         </div>
     </div>
@@ -301,15 +316,9 @@
      MOBILE BOTTOM TAB BAR
 ═══════════════════════════════════════════════════════ --}}
 @php
-    $settingsFile  = storage_path('app/site_settings.json');
-    $rawSettings   = file_exists($settingsFile) ? (json_decode(file_get_contents($settingsFile), true) ?? []) : [];
-    $mobileNavCfg  = $rawSettings['mobile_nav'] ?? [
-        ['slot'=>0,'icon'=>'home',  'label'=>'Home',   'url'=>'/'],
-        ['slot'=>1,'icon'=>'search','label'=>'Explore','url'=>'/search'],
-        ['slot'=>2,'icon'=>'write', 'label'=>'Write',  'url'=>'/write',         'type'=>'center'],
-        ['slot'=>3,'icon'=>'bell',  'label'=>'Inbox',  'url'=>'/notifications'],
-        ['slot'=>4,'icon'=>'user',  'label'=>'Me',     'url'=>'/profile'],
-    ];
+    // Cached (see NavigationController::mobileNavItems()) instead of reading and
+    // json_decode-ing site_settings.json on every page load, on every visitor.
+    $mobileNavCfg  = \App\Domains\Pages\Http\Controllers\NavigationController::mobileNavItems();
     $mobileIconSvg = \App\Domains\Pages\Http\Controllers\NavigationController::$mobileNavIcons;
 @endphp
 <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-100 dark:border-gray-800 flex items-end"
@@ -380,8 +389,9 @@
     </a>
 
     @elseif($isProfileSlot && auth()->check())
-    {{-- Profile slot: show user avatar --}}
-    <a data-prefetch href="/profile/{{ auth()->user()->username ?? auth()->user()->id }}"
+    {{-- Profile slot: opens the account menu (avatar, wallet, badges, settings, sign out)
+         instead of jumping straight to the profile page --}}
+    <button @click="mobileMenu = true; profileOpen = true"
         class="flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1 min-w-0 group">
         <div class="w-6 h-6 flex items-center justify-center">
             @if(auth()->user()->avatar_url ?? false)
@@ -395,7 +405,7 @@
         </div>
         <span class="text-[10px] font-semibold {{ $isActive ? 'text-brand-600' : 'text-gray-400 dark:text-gray-500' }}">{{ $slotLabel }}</span>
         @if($isActive)<span class="w-1 h-1 rounded-full bg-brand-500 mt-0.5 -mb-0.5"></span>@endif
-    </a>
+    </button>
 
     @else
     {{-- Generic slot --}}
@@ -437,6 +447,9 @@ if ('serviceWorker' in navigator) {
 </script>
 @if(app(\App\Services\Hashtags::class)->settings()['card'])
 @include('hashtags._card')
+@endif
+@if($__consent)
+@include('partials.cookie-consent', ['consent' => $__consent, 'gaId' => $__gaId, 'adsenseId' => $__adsenseId])
 @endif
 </body>
 </html>

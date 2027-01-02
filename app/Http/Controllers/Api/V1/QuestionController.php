@@ -67,7 +67,7 @@ class QuestionController extends ContentController
             $question = Question::create($data + [
                 'user_id' => $user->id,
                 'slug'    => $this->slug('questions', $data['title'], 'question'),
-                'status'  => 'open',
+                'status'  => \App\Services\PostApproval::holdsNew($user) ? 'pending' : 'open',
             ]);
             CustomFieldValues::apply($question, 'question', $customFieldInput);
 
@@ -152,7 +152,7 @@ class QuestionController extends ContentController
 
     private function visible()
     {
-        return Question::where('status', '!=', 'pending')->where('is_private', false)->visibleTo(auth()->user());
+        return Question::where('status', '!=', 'pending')->visibleTo(auth()->user());
     }
 
     private function shape(Question $q): array

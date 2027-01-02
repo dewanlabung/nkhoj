@@ -195,7 +195,20 @@ $cronToken = $s['cron_token'] ?? null;
         {{-- Captcha Settings --}}
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6"
             x-data="{ provider: '{{ $cap['provider'] ?? 'turnstile' }}', enabled: {{ ($cap['enabled'] ?? false) ? 'true' : 'false' }}, showSecret: false }">
-            <h2 class="font-bold text-gray-900 dark:text-white mb-5">Captcha Settings</h2>
+            <h2 class="font-bold text-gray-900 dark:text-white mb-3">Captcha Settings</h2>
+
+            @if(\App\Services\Captcha::config())
+            <p class="mb-4 text-xs text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg px-3 py-2">
+                Active on sign-up, the contact form, password and username recovery, and guest comments. Sign-in is not covered; it uses the login limit and lockout instead.
+            </p>
+            @elseif($cap['enabled'] ?? false)
+            <p class="mb-4 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-lg px-3 py-2">
+                Switched on, but a key is missing, so no form asks for a captcha yet.
+            </p>
+            @endif
+            @foreach(['captcha_site_key', 'captcha_secret'] as $capField)
+                @error($capField)<p class="mb-3 text-xs text-red-600">{{ $message }}</p>@enderror
+            @endforeach
 
             <form method="POST" action="/admin/security/captcha" class="space-y-4">
                 @csrf

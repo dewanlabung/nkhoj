@@ -530,7 +530,11 @@ class AdminController extends Controller
     public function uploadMedia(Request $request)
     {
         $this->requireAdmin();
-        $request->validate(['files' => 'required', 'files.*' => 'file|max:51200']);
+        $request->validate(['files' => 'required', 'files.*' => 'file|max:512000']);
+        // Every file is checked before any is stored; 50 MB unless the settings say otherwise.
+        foreach ((array) $request->file('files', []) as $candidate) {
+            \App\Services\UploadRules::checkLibraryFile($candidate);
+        }
         foreach ($request->file('files', []) as $file) {
             $name = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
             $file->move(public_path('uploads'), $name);

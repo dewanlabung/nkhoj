@@ -83,25 +83,28 @@ $server = $latest?->findings['server'] ?? null;
     </div>
     @endif
 
+    @include('admin.site-health.partials.fix-plan')
+
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
         {{-- Vulnerabilities --}}
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
             <h2 class="font-bold text-gray-900 dark:text-white mb-4">Vulnerabilities</h2>
-            @if(empty($dependencies['advisories']))
+            @if(empty($plan['advisories']))
                 <p class="text-sm text-gray-400">None found in the last scan.</p>
             @else
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead><tr class="text-left text-xs text-gray-400 border-b border-gray-100 dark:border-gray-700">
-                        <th class="pb-2 font-semibold">Package</th><th class="pb-2 font-semibold">Severity</th><th class="pb-2 font-semibold">Issue</th>
+                        <th class="pb-2 font-semibold">Package</th><th class="pb-2 font-semibold">Severity</th><th class="pb-2 font-semibold">Issue</th><th class="pb-2 font-semibold text-right">Fix</th>
                     </tr></thead>
                     <tbody class="divide-y divide-gray-50 dark:divide-gray-700">
-                        @foreach($dependencies['advisories'] as $a)
+                        @foreach($plan['advisories'] as $a)
                         <tr>
                             <td class="py-2 font-mono text-xs text-gray-700 dark:text-gray-300">{{ $a['package'] }}</td>
                             <td class="py-2"><span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium {{ $riskColors[$a['severity']] ?? $riskColors['medium'] }}">{{ $a['severity'] }}</span></td>
                             <td class="py-2 text-xs text-gray-500 dark:text-gray-400">{{ Str::limit($a['title'], 70) }}</td>
+                            <td class="py-2">@include('admin.site-health.partials.fix-cell', ['fix' => $a['fix']])</td>
                         </tr>
                         @endforeach
                     </tbody>
@@ -113,20 +116,21 @@ $server = $latest?->findings['server'] ?? null;
         {{-- Outdated --}}
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
             <h2 class="font-bold text-gray-900 dark:text-white mb-4">Outdated packages</h2>
-            @if(empty($dependencies['outdated']))
+            @if(empty($plan['outdated']))
                 <p class="text-sm text-gray-400">Everything is up to date.</p>
             @else
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead><tr class="text-left text-xs text-gray-400 border-b border-gray-100 dark:border-gray-700">
-                        <th class="pb-2 font-semibold">Package</th><th class="pb-2 font-semibold">Current</th><th class="pb-2 font-semibold">Latest</th>
+                        <th class="pb-2 font-semibold">Package</th><th class="pb-2 font-semibold">Current</th><th class="pb-2 font-semibold">Latest</th><th class="pb-2 font-semibold text-right">Fix</th>
                     </tr></thead>
                     <tbody class="divide-y divide-gray-50 dark:divide-gray-700">
-                        @foreach($dependencies['outdated'] as $o)
+                        @foreach($plan['outdated'] as $o)
                         <tr>
                             <td class="py-2 font-mono text-xs text-gray-700 dark:text-gray-300">{{ $o['package'] }} <span class="text-gray-400">({{ $o['ecosystem'] }})</span></td>
                             <td class="py-2 text-xs text-gray-500">{{ $o['current'] }}</td>
                             <td class="py-2 text-xs {{ $o['kind'] === 'semver-safe-update' ? 'text-green-600 dark:text-green-400' : 'text-orange-600 dark:text-orange-400' }}">{{ $o['latest'] }}</td>
+                            <td class="py-2">@include('admin.site-health.partials.fix-cell', ['fix' => $o['fix']])</td>
                         </tr>
                         @endforeach
                     </tbody>
@@ -219,6 +223,8 @@ $server = $latest?->findings['server'] ?? null;
     @endif
 
     @endif
+
+    @include('admin.site-health.partials.upgrades')
 
     {{-- History --}}
     @if($history->isNotEmpty())

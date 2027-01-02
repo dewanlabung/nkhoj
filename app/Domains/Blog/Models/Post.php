@@ -117,25 +117,38 @@ class Post extends Model
                 $q->orWhere('author_id', $viewerId)
                   ->orWhere(function ($q2) use ($viewerId) {
                       $q2->where('audience', \App\Core\Services\AudienceVisibility::FRIENDS)
+                         // Both directions must be an approved follow, not merely a pending
+                         // request — see User::isMutualFollowOf, the same rule in one place.
                          ->whereExists(function ($sub) use ($viewerId) {
                              $sub->selectRaw(1)->from('followers as f1')
                                  ->whereColumn('f1.follower_id', 'posts.author_id')
-                                 ->where('f1.following_id', $viewerId);
+                                 ->where('f1.following_id', $viewerId)
+                                 ->where('f1.status', 'accepted');
                          })
                          ->whereExists(function ($sub) use ($viewerId) {
                              $sub->selectRaw(1)->from('followers as f2')
                                  ->where('f2.follower_id', $viewerId)
-                                 ->whereColumn('f2.following_id', 'posts.author_id');
+                                 ->whereColumn('f2.following_id', 'posts.author_id')
+                                 ->where('f2.status', 'accepted');
                          });
                   });
             }
+        })->where(function ($q) use ($viewer) {
+            // An article published inside a Samaj is only as visible as its parent
+            // Samaj — same rule as Event::scopeVisibleTo and Question::scopeVisibleTo;
+            // the audience check above is independent of, not a substitute for, this.
+            $q->whereNull('samaj_id')->orWhereHas('samaj', fn ($s) => $s->visibleTo($viewer));
         });
     }
 
     /** Single-row check for a show()-style controller action; use scopeVisibleTo for lists. */
     public function isVisibleTo(?\App\Models\UserEngagement\User $viewer): bool
     {
-        return \App\Core\Services\AudienceVisibility::canView($this->audience, $this->author_id, $viewer);
+        if (!\App\Core\Services\AudienceVisibility::canView($this->audience, $this->author_id, $viewer)) {
+            return false;
+        }
+
+        return $this->samaj_id === null || ($this->samaj && $this->samaj->isVisibleTo($viewer));
     }
 
     /** For post lists: every column except the (large) article body. */

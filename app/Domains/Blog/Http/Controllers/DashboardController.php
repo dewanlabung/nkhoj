@@ -99,6 +99,9 @@ class DashboardController extends Controller
         $postFormat  = request('format', 'article');
         $validFormats = ['article','sorted_list','table_of_contents','trivia_quiz','personality_quiz','poll'];
         if (!in_array($postFormat, $validFormats)) $postFormat = 'article';
+        if (!\App\Support\PostFormats::on($postFormat)) {
+            return redirect('/posts/create?format=article')->with('error', 'This kind of post is turned off.');
+        }
 
         $samaj = null;
         if (request()->filled('samaj')) {
@@ -153,7 +156,7 @@ class DashboardController extends Controller
         }
 
         $format = $data['post_format'] ?? 'article';
-        if ($format !== 'article' && !(\App\Services\SiteOption::get('formats_enabled', [])[$format] ?? true)) {
+        if (!\App\Support\PostFormats::on($format)) {
             throw \Illuminate\Validation\ValidationException::withMessages(['post_format' => 'This kind of post is turned off.']);
         }
 

@@ -21,7 +21,7 @@ class AdminMenu
                     ['Notifications', '/admin/notifications-settings'],
                     ['Accounts', '/admin/accounts-settings'],
                     ['Chat', '/admin/chat-settings'],
-                    ['SEO', '/admin/seo'], ['Google News', '/admin/google-news'],
+                    ['SEO', '/admin/seo'], ['Google News', '/admin/google-news'], ['AI', '/admin/ai-settings'],
                     ['Security', '/admin/security'], ['Storage', '/admin/storage'], ['Cache', '/admin/cache'], ['Queue', '/admin/queue-settings'],
                 ]],
                 ['Design', 'brush', [['Appearance', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Blog Layout', '/admin/blog-layout'], ['Questions Layout', '/admin/questions-layout'], ['Navigation', '/admin/navigation'], ['Widgets', '/admin/widgets']]],
@@ -54,6 +54,7 @@ class AdminMenu
                 ['Government sources', 'rss', '/admin/gov-sources'],
                 ['Visa center', 'spark', [['Visas and tests', '/admin/visa'], ['Path rules', '/admin/visa/rules'], ['AI updates', '/admin/visa/updates'], ['Insights', '/admin/visa/insights']]],
                 ['AI content', 'spark', '/admin/ai-content'],
+                ['Nepali conversion', 'spark', '/admin/nepali-conversion'],
             ],
             'Money' => [
                 ['Memberships', 'wallet', '/admin/memberships'],

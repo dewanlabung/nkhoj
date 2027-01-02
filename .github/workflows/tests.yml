@@ -1,0 +1,72 @@
+name: Tests
+
+# Runs the test suite on every pull request, so an upgrade or a change is
+# checked before anyone merges it and the deploy ships it.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      # MariaDB, as on the cPanel host: some migrations use MariaDB-only SQL (ADD COLUMN IF NOT EXISTS).
+      mysql:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: nkhoj_test
+          MARIADB_USER: nkhoj_test
+          MARIADB_PASSWORD: nkhoj_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: nkhoj_test
+      DB_USERNAME: nkhoj_test
+      DB_PASSWORD: nkhoj_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: gd, intl, mbstring, pdo_mysql, zip, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - name: Install PHP packages
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare the app
+        run: |
+          # These folders are git-ignored, so a fresh checkout doesn't have them; the server does.
+          mkdir -p storage/framework/views storage/framework/cache/data storage/framework/sessions storage/logs bootstrap/cache
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan config:clear
+
+      - name: Run the tests
+        run: vendor/bin/phpunit
+
+      - name: Boot check (the same check the deploy runs)
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan site-health:verify --http

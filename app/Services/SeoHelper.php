@@ -8,10 +8,18 @@ class SeoHelper
 
     public function __construct()
     {
-        $path = storage_path('app/site_settings.json');
-        $this->settings = file_exists($path)
-            ? (json_decode(file_get_contents($path), true) ?? [])
-            : [];
+        $this->settings = app(SiteSettingsService::class)->get();
+    }
+
+    /** The admin's own template if one is saved, otherwise the page's usual wording. */
+    public function savedTitle(string $page, string $fallback, array $vars = []): string
+    {
+        return empty($this->settings["seo_title_{$page}"]) ? $fallback : $this->title($page, $vars);
+    }
+
+    public function savedDescription(string $page, array $vars = []): string
+    {
+        return empty($this->settings["seo_desc_{$page}"]) ? '' : $this->description($page, $vars);
     }
 
     public function title(string $page, array $vars = []): string

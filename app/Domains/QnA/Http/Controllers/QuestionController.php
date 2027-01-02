@@ -54,11 +54,13 @@ class QuestionController extends Controller
             'bestAnswers'      => Answer::where('is_best', true)->count(),
             'totalUsers'       => User::count(),
             'popularQuestions' => Question::where('status', 'open')
+                ->visibleTo(auth()->user())
                 ->withCount('answers')
                 ->orderByDesc('views_count')
                 ->limit(5)
                 ->get(),
             'recentAnswered'   => Question::where('status', 'open')
+                ->visibleTo(auth()->user())
                 ->where('answers_count', '>', 0)
                 ->orderByDesc('updated_at')
                 ->limit(5)
@@ -95,6 +97,7 @@ class QuestionController extends Controller
         $results = Question::select('title', 'slug', 'votes', 'answers_count')
             ->selectRaw('MATCH(title) AGAINST (? IN NATURAL LANGUAGE MODE) as relevance', [$q])
             ->where('status', '!=', 'pending')
+            ->visibleTo(auth()->user())
             ->whereRaw('MATCH(title) AGAINST(? IN NATURAL LANGUAGE MODE)', [$q])
             ->orderByDesc('relevance')
             ->limit(5)
@@ -352,7 +355,7 @@ class QuestionController extends Controller
                 'is_anonymous'   => $request->boolean('is_anonymous'),
                 'is_private'     => $request->boolean('is_private'),
                 'notify_email'   => $request->boolean('notify_email', true),
-                'status'         => 'open',
+                'status'         => \App\Services\PostApproval::holdsNew(auth()->user()) ? 'pending' : 'open',
             ]);
 
             CustomFieldValues::apply($question, 'question', $customFieldInput);
@@ -381,6 +384,10 @@ class QuestionController extends Controller
         auth()->user()->increment('reputation', 2);
 
         $this->spamGuard->checkQuestion($question);
+
+        if ($question->status === 'pending') {
+            return redirect('/questions')->with('success', 'Your question is awaiting approval.');
+        }
 
         return redirect("/questions/{$question->slug}")->with('success', 'Your question has been published!');
     }

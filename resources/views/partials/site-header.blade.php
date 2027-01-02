@@ -400,7 +400,7 @@
 ═══════════════════════════════════════════════════════ --}}
 <div x-show="mobileMenu" x-cloak class="lg:hidden fixed inset-0 z-50 flex">
     {{-- Backdrop --}}
-    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="mobileMenu = false"
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="mobileMenu = false; profileOpen = false"
         x-transition:enter="transition-opacity ease-out duration-200"
         x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
         x-transition:leave="transition-opacity ease-in duration-150"
@@ -419,7 +419,7 @@
             <a href="/" @click="mobileMenu = false" class="text-xl font-black text-brand-600 tracking-tight">
                 {{ $siteName }}<span class="text-brand-400">.</span>
             </a>
-            <button @click="mobileMenu = false"
+            <button @click="mobileMenu = false; profileOpen = false"
                 class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors text-lg font-light">
                 ×
             </button>
@@ -430,7 +430,7 @@
         <div class="bg-gray-50 dark:bg-gray-950 flex-1 overflow-y-auto pb-4">
 
             {{-- Profile card --}}
-            <div class="mx-3 mt-3 mb-1" x-data="{ profileOpen: false }">
+            <div class="mx-3 mt-3 mb-1">
                 <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm overflow-hidden">
                     <button @click="profileOpen = !profileOpen"
                        class="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors">

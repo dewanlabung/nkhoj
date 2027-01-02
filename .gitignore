@@ -5,6 +5,8 @@
 /public/tinymce
 /storage/*.key
 /storage/app/public/*
+# Site Health snapshots: database backups and copies of the saved settings
+/storage/app/site-health/
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*

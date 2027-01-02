@@ -241,6 +241,8 @@
     </div>
 
     <aside class="space-y-6">
+        @include('partials.ad-zone', ['position' => 'sidebar'])
+        @include('partials.widget-zone', ['position' => 'category_page'])
         @if($members->isNotEmpty())
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
             <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-4">Active Members</h3>

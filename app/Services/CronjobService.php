@@ -269,7 +269,7 @@ class CronjobService
                 'title' => 'AI Auto-Posts',
                 'text' => 'Generates draft posts from configured topics, twice a day',
                 'reasons' => [
-                    [empty($settings['gemini_api_key']), 'No Gemini API key is set', $admin.'/content-settings', 'Settings'],
+                    [!\App\Services\AiKeys::has('gemini'), 'No Gemini API key is set', $admin.'/ai-settings', 'Settings'],
                 ],
             ],
             [
@@ -335,6 +335,13 @@ class CronjobService
                 'title' => 'Site Health Scan',
                 'text' => 'Checks dependencies for known vulnerabilities, outdated packages, uploads and database health once a day',
                 'reasons' => [],
+            ],
+            [
+                'title' => 'Site Health Auto-patch',
+                'text' => 'Once a week, asks GitHub to test the safe package updates and open a pull request for you to approve',
+                'reasons' => [
+                    [empty($settings['site_health']['auto_patch']), 'Weekly auto-patch is off', $admin.'/site-health', 'Site Health'],
+                ],
             ],
             [
                 'title' => 'Background Jobs',

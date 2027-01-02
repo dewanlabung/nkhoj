@@ -41,7 +41,8 @@ class MobileNavOrderTest extends TestCase
             ['bell', 'Inbox', '/notifications'], ['user', 'Me', '/profile'],
         ])])->assertSessionHas('success');
 
-        $nav = json_decode(file_get_contents(storage_path('app/site_settings.json')), true)['mobile_nav'];
+        $menus = json_decode(file_get_contents(storage_path('app/site_settings.json')), true)['menus'];
+        $nav = collect($menus)->firstWhere('position', 'mobile-bottom-bar')['items'];
         $this->assertSame(['Explore', 'Write', 'Home', 'Inbox', 'Me'], array_column($nav, 'label'));
         $this->assertSame('center', $nav[2]['type']);
         $this->assertSame('regular', $nav[1]['type']);
@@ -58,5 +59,18 @@ class MobileNavOrderTest extends TestCase
         $this->get('/admin/navigation')->assertOk()
             ->assertSee('Drag to reorder')
             ->assertSee('move(i, i - 1)', false);
+    }
+
+    /** The Me slot opens the account menu (wallet, badges, settings, sign out) instead of jumping straight to the profile page. */
+    public function test_the_me_slot_opens_the_account_menu_not_the_profile_page(): void
+    {
+        $this->signIn();
+
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertStringContainsString('mobileMenu = true; profileOpen = true', $html);
+        $this->assertDoesNotMatchRegularExpression('#<a data-prefetch href="/profile/[^"]+"\s+class="flex-1 flex flex-col#', $html);
+        // The account menu itself (Hashtags/Badges/Wallet/Settings/Sign Out) is still reachable, now from the shared profileOpen state.
+        $this->assertStringContainsString('profileOpen', $html);
+        $this->assertStringContainsString('My wallet', $html);
     }
 }

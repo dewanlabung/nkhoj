@@ -186,7 +186,7 @@ class SamajController extends ContentController
         abort_if($samaj->memberHitDailyPostLimit($request->user()), 429, "You've reached this Samaj's limit of {$samaj->member_post_limit_per_day} posts a day. Try again tomorrow.");
 
         $data = $request->validate(['body' => 'required|string|max:5000']);
-        $status = $samaj->require_post_approval && !$samaj->isAdminOrMod($request->user()) ? 'pending' : 'published';
+        $status = ($samaj->require_post_approval || \App\Services\PostApproval::holdsNew($request->user())) && !$samaj->isAdminOrMod($request->user()) ? 'pending' : 'published';
 
         $post = SamajPost::create([
             'uuid'     => Str::uuid(),

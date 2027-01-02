@@ -3,6 +3,7 @@
 namespace App\Domains\Admin\Http\Controllers;
 
 use App\Models\SocialPages\PageCategory;
+use App\Models\SocialPages\PagePost;
 use App\Models\SocialPages\PageVerificationRequest;
 use App\Models\SocialPages\SocialPage;
 use Illuminate\Http\Request;
@@ -62,7 +63,32 @@ class SocialPageAdminController extends BaseAdminController
 
         $categories = PageCategory::active()->get();
 
-        return view('admin.social-pages', compact('pages', 'pendingVerifications', 'stats', 'categories'));
+        // Page posts held by the post approval switches in Admin > Settings.
+        $pendingPosts = \Illuminate\Support\Facades\Schema::hasColumn('page_posts', 'status')
+            ? PagePost::with(['page:id,name,slug', 'author:id,name,username'])->where('status', 'pending')->oldest()->limit(50)->get()
+            : collect();
+
+        return view('admin.social-pages', compact('pages', 'pendingVerifications', 'stats', 'categories', 'pendingPosts'));
+    }
+
+    /** Approve or reject a page post that is waiting for approval. */
+    public function pagePostAction(Request $request, int $postId)
+    {
+        $this->requireAdmin();
+
+        $post   = PagePost::where('status', 'pending')->findOrFail($postId);
+        $action = $request->validate(['action' => 'required|in:approve,reject'])['action'];
+
+        if ($action === 'approve') {
+            $post->update(['status' => 'published']);
+            if (\Illuminate\Support\Facades\Schema::hasColumn('social_pages', 'last_post_at')) {
+                SocialPage::whereKey($post->social_page_id)->update(['last_post_at' => now()]);
+            }
+            return back()->with('success', 'Page post approved and published.');
+        }
+
+        $post->update(['status' => 'rejected']);
+        return back()->with('success', 'Page post rejected. It stays hidden.');
     }
 
     public function adminSocialPageAction(Request $request, int $id)

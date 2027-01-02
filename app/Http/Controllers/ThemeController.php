@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
 
 class ThemeController extends Controller
 {
@@ -64,12 +63,11 @@ class ThemeController extends Controller
 
     private function getSettings(): array
     {
-        $path = storage_path('app/site_settings.json');
-        return File::exists($path) ? (json_decode(File::get($path), true) ?? []) : [];
+        return app(\App\Services\SiteSettingsService::class)->get();
     }
 
     private function saveSettings(array $data): void
     {
-        File::put(storage_path('app/site_settings.json'), json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        app(\App\Services\SiteSettingsService::class)->save($data);
     }
 }
