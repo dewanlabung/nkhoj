@@ -352,7 +352,7 @@ class QuestionController extends Controller
                 'is_anonymous'   => $request->boolean('is_anonymous'),
                 'is_private'     => $request->boolean('is_private'),
                 'notify_email'   => $request->boolean('notify_email', true),
-                'status'         => 'open',
+                'status'         => \App\Services\PostApproval::holdsNew(auth()->user()) ? 'pending' : 'open',
             ]);
 
             CustomFieldValues::apply($question, 'question', $customFieldInput);
@@ -381,6 +381,10 @@ class QuestionController extends Controller
         auth()->user()->increment('reputation', 2);
 
         $this->spamGuard->checkQuestion($question);
+
+        if ($question->status === 'pending') {
+            return redirect('/questions')->with('success', 'Your question is awaiting approval.');
+        }
 
         return redirect("/questions/{$question->slug}")->with('success', 'Your question has been published!');
     }

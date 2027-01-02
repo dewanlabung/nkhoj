@@ -54,7 +54,7 @@ class ReelController extends Controller
             'title'       => 'nullable|string|max:200',
             'description' => 'nullable|string|max:500',
             'category_id' => 'nullable|exists:categories,id',
-            'video'       => 'required|file|mimetypes:video/mp4,video/webm,video/quicktime|max:102400',
+            'video'       => 'required|file|mimetypes:video/mp4,video/webm,video/quicktime|max:' . \App\Services\UploadRules::maxKb('max_video_size', 100),
             'thumbnail'   => 'nullable|image|max:4096',
             'tags'        => 'nullable|string',
         ]);
@@ -64,7 +64,7 @@ class ReelController extends Controller
         }
 
         $video = $request->file('video');
-        $videoName = time() . '_' . Str::random(8) . '.' . $video->getClientOriginalExtension();
+        $videoName = time() . '_' . Str::random(8) . '.' . $video->extension();
         $dir = public_path('uploads/reels');
         if (!is_dir($dir)) mkdir($dir, 0755, true);
         $video->move($dir, $videoName);

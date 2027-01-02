@@ -22,7 +22,7 @@
 @if($recipe->thumbnail_url)<meta name="twitter:image" content="{{ $recipe->thumbnail_url }}">@endif
 <script type="application/ld+json">
 {
-    "@context": "https://schema.org",
+    "@@context": "https://schema.org",
     "@type": "Recipe",
     "name": "{{ addslashes($recipe->title) }}",
     @if($recipe->description)"description": "{{ addslashes(strip_tags($recipe->description)) }}",@endif

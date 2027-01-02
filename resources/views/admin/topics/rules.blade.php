@@ -51,9 +51,9 @@
             <option value="delete">Delete</option>
         </select>
         <button class="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-semibold text-gray-700 dark:text-gray-200">Apply</button>
-        <form method="GET" class="ml-auto flex gap-2">
-            <input name="search" value="{{ request('search') }}" placeholder="Search" class="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent text-sm px-3 py-2 text-gray-900 dark:text-white">
-        </form>
+        <div class="ml-auto flex gap-2">
+            <input form="rule-search-form" name="search" value="{{ request('search') }}" placeholder="Search" class="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent text-sm px-3 py-2 text-gray-900 dark:text-white">
+        </div>
     </div>
     <div class="{{ $card }} overflow-x-auto">
         <table class="w-full text-sm text-gray-700 dark:text-gray-200">
@@ -75,7 +75,6 @@
                 <td class="p-3">{{ $rule->topic?->name_en ?? '—' }}</td>
                 <td class="p-3 text-right">
                     <button form="delete-rule-{{ $rule->id }}" class="text-red-400 hover:text-red-600 text-xs font-semibold">Delete</button>
-                    <form id="delete-rule-{{ $rule->id }}" method="POST" action="/admin/topics/rules/{{ $rule->id }}" class="hidden">@csrf @method('DELETE')</form>
                 </td>
             </tr>
             @empty
@@ -85,6 +84,12 @@
         </table>
     </div>
 </form>
+
+{{-- Kept outside the bulk form: a form inside another form is dropped by the browser, and its fields end up in the outer one. --}}
+<form id="rule-search-form" method="GET" class="hidden"></form>
+@foreach($rules as $rule)
+<form id="delete-rule-{{ $rule->id }}" method="POST" action="/admin/topics/rules/{{ $rule->id }}" class="hidden">@csrf @method('DELETE')</form>
+@endforeach
 
 <div class="mt-4">{{ $rules->links() }}</div>
 @endsection

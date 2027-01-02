@@ -26,7 +26,7 @@ class ThumbnailAiController extends Controller
         $data = $request->validate(['title' => 'required|string|max:200', 'label' => 'nullable|string|max:60']);
 
         $s = $settings->get();
-        $key = $s['gemini_api_key'] ?? '';
+        $key = (\App\Services\AiKeys::get('gemini') ?? '');
         $limit = (int) ($s['ai_thumbnail_daily_limit'] ?? self::DEFAULT_DAILY_LIMIT);
         if (!$key || $limit < 1) {
             return response()->json(['message' => 'AI backgrounds are switched off. Set the Gemini key and daily limit in Admin → AI content.'], 422);

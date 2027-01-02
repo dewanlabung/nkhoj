@@ -5,6 +5,8 @@
 /public/tinymce
 /storage/*.key
 /storage/app/public/*
+# Site Health snapshots: database backups and copies of the saved settings
+/storage/app/site-health/
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
@@ -86,6 +88,9 @@ _common_ref/
 
 # Web push VAPID keypair — generated once per server, never shared or committed (private key)
 /storage/app/webpush_vapid.json
+
+# Site Health's cached online advisory scan — generated at runtime, not repo content
+/storage/app/security/
 
 # ThumbnailGenerator output — generated at runtime on the server, not repo content
 /public/uploads/thumbnails/*

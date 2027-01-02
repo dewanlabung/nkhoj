@@ -16,10 +16,13 @@ class VisaRule extends Model
 
     protected $casts = ['checked_on' => 'date', 'is_active' => 'boolean', 'min_months' => 'integer'];
 
-    /** What members may be shown: switched on, and compared with a source by a person. */
+    /**
+     * What members may be shown: every rule that is switched on. A rule with no checked date is shown too,
+     * marked as not yet compared with an official source. To hide a rule, switch it off.
+     */
     public function scopeVisible($query)
     {
-        return $query->where('is_active', true)->whereNotNull('checked_on');
+        return $query->where('is_active', true);
     }
 
     /** @return array<int, array{fact: ?string, op: ?string, value: ?int, label: string}> */

@@ -1,6 +1,10 @@
 @extends('layouts.app')
 @section('shell', 'off')
-@section('title', 'nkhoj — नेपाली समाचार')
+@php $__seo = app(\App\Services\SeoHelper::class); @endphp
+@section('title', $__seo->savedTitle('home', 'nkhoj — नेपाली समाचार'))
+@if($__homeDesc = $__seo->savedDescription('home'))
+@section('description', $__homeDesc)
+@endif
 
 @section('content')
 @include('hashtags._welcome')
@@ -88,6 +92,7 @@ $sections = $homepageSections ?? \App\Http\Controllers\HomeController::getDefaul
             @elseif($section['key'] === 'editors_pick')
                 <div class="hidden sm:block">@include('homepage._editors_pick')</div>
             @elseif($section['key'] === 'posts_feed')
+                @include('partials.widget-zone', ['position' => 'latest_posts'])
                 @include('homepage._posts_feed')
             @elseif($section['key'] === 'home_bottom_widgets')
                 @include('homepage._widgets_zone', ['zoneWidgets' => $homeBottomWidgets])

@@ -37,7 +37,7 @@
     {{-- JSON-LD structured data --}}
     <script type="application/ld+json">
     {
-      "@context": "https://schema.org",
+      "@@context": "https://schema.org",
       "@type": "{{ $page->page_type === 'business' ? 'LocalBusiness' : 'Organization' }}",
       "name": "{{ addslashes($page->name) }}",
       "url": "{{ url('/pages/'.$page->slug) }}",
@@ -667,6 +667,7 @@
                                     @endif
                                 </div>
                                 <p class="text-xs text-gray-400">{{ $post->created_at->diffForHumans() }}</p>
+                                @if($post->isPending())<p class="text-xs font-semibold text-amber-600">Waiting for an admin to approve</p>@endif
                             </div>
                             {{-- Post "..." menu --}}
                             <div class="relative flex-shrink-0" x-data="{ postMenuOpen: false }" @click.outside="postMenuOpen = false">
@@ -963,13 +964,16 @@
                             {{ $userReview ? 'Update Review' : 'Submit Review' }}
                         </button>
                         @if($userReview)
-                        <form method="POST" action="/pages/{{ $page->slug }}/reviews">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 font-semibold rounded-xl text-sm transition">Delete</button>
-                        </form>
+                        <button type="submit" form="delete-review-form" class="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 font-semibold rounded-xl text-sm transition">Delete</button>
                         @endif
                     </div>
                 </form>
+                @if($userReview)
+                {{-- Kept outside the review form: a nested form is dropped by the browser and its DELETE would be sent with "Update Review". --}}
+                <form id="delete-review-form" method="POST" action="/pages/{{ $page->slug }}/reviews" class="hidden">
+                    @csrf @method('DELETE')
+                </form>
+                @endif
             </div>
             @endif
             @endauth
