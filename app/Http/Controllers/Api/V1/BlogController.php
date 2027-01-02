@@ -32,9 +32,9 @@ class BlogController extends ContentController
 
         // Cached sitewide (one key per topic, not per viewer) — public only.
         [$topStories, $picks] = Cache::remember($cacheKey, 300, fn () => [
-            $base()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+            $base()->visibleTo(null)
                 ->orderByDesc('is_featured')->orderByDesc('view_count')->limit(3)->get(),
-            $base()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+            $base()->visibleTo(null)
                 ->orderByDesc('view_count')->offset(3)->limit(5)->get(),
         ]);
 

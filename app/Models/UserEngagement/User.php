@@ -186,7 +186,12 @@ class User extends Authenticatable
         return $viewer !== null && $viewer->following()->where('following_id', $this->id)->exists();
     }
 
-    /** True if this user and $otherUserId follow each other (not just one-directional). */
+    /**
+     * True if this user and $otherUserId follow each other (not just one-directional) —
+     * AND both follows are actually approved, not merely requested. A pending row (created
+     * while waiting on a private account's approval) must not count, or a "friends"-only
+     * post/email/last-seen would leak to someone a private account hasn't approved yet.
+     */
     public function isMutualFollowOf(int $otherUserId): bool
     {
         if ($this->id === $otherUserId) {
@@ -196,6 +201,7 @@ class User extends Authenticatable
         $thisFollowsOther = \DB::table('followers')
             ->where('follower_id', $this->id)
             ->where('following_id', $otherUserId)
+            ->where('status', 'accepted')
             ->exists();
 
         if (!$thisFollowsOther) {
@@ -205,6 +211,7 @@ class User extends Authenticatable
         return \DB::table('followers')
             ->where('follower_id', $otherUserId)
             ->where('following_id', $this->id)
+            ->where('status', 'accepted')
             ->exists();
     }
 

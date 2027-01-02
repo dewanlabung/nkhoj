@@ -41,17 +41,42 @@ class Question extends Model
      * is only as visible as its parent Samaj — same rule and same bug class as Event::isVisibleTo,
      * and Post::isVisibleTo before it: a closed/secret Samaj's question must not leak through
      * the public /questions routes, search, or the sitemap.
+     *
+     * Independently, is_private hides a question from everyone except its own asker and
+     * admins/editors (moderation) — same exception QuestionController already grants them for
+     * editing/closing a question, so a private question isn't also invisible to the person who
+     * asked it or to staff who need to review it.
      */
     public function isVisibleTo(?User $viewer): bool
     {
-        return $this->samaj_id === null || ($this->samaj && $this->samaj->isVisibleTo($viewer));
+        if ($this->samaj_id !== null && !($this->samaj && $this->samaj->isVisibleTo($viewer))) {
+            return false;
+        }
+
+        return !$this->is_private || $this->canSeePrivate($viewer);
     }
 
     public function scopeVisibleTo($query, ?User $viewer)
     {
-        return $query->where(function ($q) use ($viewer) {
+        $query->where(function ($q) use ($viewer) {
             $q->whereNull('samaj_id')->orWhereHas('samaj', fn ($s) => $s->visibleTo($viewer));
         });
+
+        if ($viewer && in_array($viewer->role, ['admin', 'editor'], true)) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($viewer) {
+            $q->where('is_private', false);
+            if ($viewer) {
+                $q->orWhere('user_id', $viewer->id);
+            }
+        });
+    }
+
+    private function canSeePrivate(?User $viewer): bool
+    {
+        return $viewer && ($viewer->id === $this->user_id || in_array($viewer->role, ['admin', 'editor'], true));
     }
     /** Accepted answer first, then highest-voted, then newest — not just reverse-chronological. */
     public function answers()    { return $this->hasMany(\App\Models\QnA\Answer::class)->orderByDesc('is_best')->orderByDesc('votes')->latest(); }

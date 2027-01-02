@@ -412,7 +412,7 @@ class Widget extends Model
 
         if (in_array('post', $types)) {
             // Cached sitewide (not per-viewer) — public only.
-            $q = Post::withoutBody()->published()->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_);
+            $q = Post::withoutBody()->published()->visibleTo(null);
             if ($since) {
                 $q->where('published_at', '>=', $since);
             }
@@ -434,7 +434,7 @@ class Widget extends Model
         }
 
         if (in_array('question', $types)) {
-            $q = Question::where('status', '!=', 'pending');
+            $q = Question::where('status', '!=', 'pending')->where('is_private', false);
             if ($since) {
                 $q->where('created_at', '>=', $since);
             }
@@ -523,7 +523,7 @@ class Widget extends Model
             // Cached sitewide (not per-viewer) — public only.
             $data['popular_posts'] = Cache::remember("widget_popular_posts_{$limit}", 600, fn () =>
                 Post::withoutBody()->with(['author', 'category'])->published()
-                    ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                    ->visibleTo(null)
                     ->orderByDesc('view_count')->limit($limit)->get());
         }
         if ($types->contains('popular_tags') || $types->contains('related_searches')) {
@@ -537,7 +537,7 @@ class Widget extends Model
             // Cached sitewide (not per-viewer) — public only.
             $data['recommended_posts'] = Cache::remember("widget_recommended_posts_{$limit}", 600, fn () =>
                 Post::withoutBody()->with(['author', 'category'])->published()
-                    ->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                    ->visibleTo(null)
                     ->latest('published_at')->limit($limit)->get());
         }
         if ($types->contains('voting_poll')) {
@@ -557,7 +557,7 @@ class Widget extends Model
                     ->approved()
                     ->whereNotNull('body')
                     ->where('body', '!=', '')
-                    ->whereHas('post', fn ($q) => $q->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_))
+                    ->whereHas('post', fn ($q) => $q->visibleTo(null))
                     ->latest()
                     ->limit($limit)
                     ->get());
