@@ -68,14 +68,20 @@ class VisaPathTest extends TestCase
         $this->assertSame(['E-7-4>F-2'], $this->codes($blocked));
     }
 
-    public function test_members_see_only_checked_rules(): void
+    public function test_members_see_switched_on_rules_and_unchecked_ones_carry_a_warning(): void
     {
+        $active = VisaRule::where('is_active', true)->count();
+        $this->get('/visa/path?from=E-9&to=E-7-4')->assertOk()->assertSee('रोजगारदाताको सिफारिस')->assertSee('⚠ जाँच भएको छैन');
+        $this->getJson('/api/v1/visa/rules')->assertOk()->assertJsonCount($active, 'data');
+
+        // Switching a rule off is how an admin hides it.
+        VisaRule::where('from_code', 'E-9')->where('to_code', 'E-7-4')->update(['is_active' => false]);
         $this->get('/visa/path?from=E-9&to=E-7-4')->assertOk()->assertSee('भेटिएन')->assertDontSee('रोजगारदाताको सिफारिस');
-        $this->getJson('/api/v1/visa/rules')->assertOk()->assertJsonCount(0, 'data');
-        VisaRule::where('from_code', 'E-9')->where('to_code', 'E-7-4')->update(['checked_on' => now()]);
-        $this->getJson('/api/v1/visa/rules')->assertOk()->assertJsonCount(1, 'data');
-        $this->get('/visa/path?from=E-9&to=E-7-4')->assertOk()->assertSee('रोजगारदाताको सिफारिस');
-        $this->actingAs($this->user('admin'))->get('/visa/path?from=D-2&to=D-10')->assertOk()->assertSee('Admin preview')->assertSee('डिग्री पूरा');
+        $this->getJson('/api/v1/visa/rules')->assertOk()->assertJsonCount($active - 1, 'data');
+
+        // A checked rule shows its date instead of the warning.
+        VisaRule::where('from_code', 'E-9')->where('to_code', 'E-7-4')->update(['is_active' => true, 'checked_on' => '2027-01-02']);
+        $this->get('/visa/path?from=E-9&to=E-7-4')->assertOk()->assertSee('जाँच: 2027-01-02')->assertDontSee('⚠ जाँच भएको छैन');
     }
 
     public function test_every_visa_page_has_content_that_is_still_marked_unchecked(): void
@@ -86,7 +92,7 @@ class VisaPathTest extends TestCase
             $this->assertNull($type->checked_on, $type->code);
         }
         $this->get('/visa/F-5')->assertOk()->assertSee('५ वर्ष')->assertSee('जाँच भएको छैन');
-        $this->assertSame(0, VisaRule::visible()->count(), 'no rule reaches members before a person checks it');
+        $this->assertSame(0, VisaRule::whereNotNull('checked_on')->count(), 'no rule is marked checked before a person checks it');
 
         // Running it again never overwrites an admin's text.
         VisaType::where('code', 'E-9')->update(['requirements' => 'admin text']);
@@ -128,7 +134,7 @@ class VisaPathTest extends TestCase
         $this->assertContains(['fact' => 'kiip', 'op' => '>=', 'value' => 4], array_map(fn ($c) => array_diff_key($c, ['label' => 1]), $rule('E-7-4', 'F-2')->conditionList()));
         $this->assertSame(36, $rule('E-7-4R', 'F-2-R')->min_months);
         $this->assertNotNull($rule('E-7-4R', 'F-2-R')->source_url);
-        $this->assertSame(0, VisaRule::visible()->count(), 'fixing a rule never marks it checked');
+        $this->assertSame(0, VisaRule::whereNotNull('checked_on')->count(), 'fixing a rule never marks it checked');
 
         // 2026 income bands: six of them.
         $quiz = VisaQuiz::where('slug', 'k-point-e74')->firstOrFail();

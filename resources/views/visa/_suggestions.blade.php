@@ -1,7 +1,7 @@
 @if($suggested)
 <section>
     <h2 class="font-bold text-gray-900 dark:text-white mb-2">तपाईंका लागि सम्भावित बाटो</h2>
-    @if($preview)<p class="text-xs font-semibold text-amber-600 mb-2">Admin preview: includes unchecked rules that members cannot see.</p>@endif
+    @if(collect($suggested)->flatMap(fn ($r) => $r['steps'])->contains(fn ($s) => !$s['rule']->checked_on))<p class="text-xs text-amber-600 mb-2">⚠ केही नियम अझै आधिकारिक स्रोतसँग जाँच भएको छैन। आवेदन अघि HiKorea वा 1345 मा पक्का गर्नुहोस्।</p>@endif
     <div class="grid {{ ($stacked ?? false) ? '' : 'md:grid-cols-3' }} gap-3">
         @foreach($suggested as $n => $route)
         <div class="{{ $card }}">

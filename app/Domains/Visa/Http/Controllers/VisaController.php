@@ -51,7 +51,7 @@ class VisaController extends Controller
     {
         $goal = $profile?->details['goal_code'] ?? null;
         $preview = (bool) auth()->user()?->isAdmin();
-        $rules = $preview ? VisaRule::where('is_active', true)->get() : VisaRule::visible()->get();
+        $rules = VisaRule::visible()->get();
         $routes = $profile?->visa_code && $goal ? $finder->find($rules, $profile->visa_code, $goal, $finder->facts($profile))['routes'] : [];
         $plans = $profile ? $planner->targets($profile, $rules) : [];
 
@@ -94,9 +94,8 @@ class VisaController extends Controller
         $pick = fn (string $key, ?string $default) => $types->contains('code', $v = $request->query($key, $default)) ? $v : null;
         $from = $pick('from', $profile?->visa_code);
         $to = $pick('to', $profile?->details['goal_code'] ?? null);
-        // An admin can try the finder before the rules are checked.
         $preview = (bool) auth()->user()?->isAdmin();
-        $rules = $preview ? VisaRule::where('is_active', true)->get() : VisaRule::visible()->get();
+        $rules = VisaRule::visible()->get();
         $result = $from && $to ? $finder->find($rules, $from, $to, $finder->facts($profile)) : ['routes' => [], 'forbidden' => false];
 
         return view('visa.path', compact('types', 'from', 'to', 'result', 'preview'));

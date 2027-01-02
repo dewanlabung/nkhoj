@@ -15,7 +15,6 @@
         <button class="px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-semibold">बाटो हेर्नुहोस्</button>
     </form>
     @include('visa._routes')
-    @if($preview)<p class="text-xs font-semibold text-amber-600">Admin preview: includes unchecked rules that members cannot see.</p>@endif
     @if($from && $to)
         @if($from === $to)<p class="{{ $card }} text-sm text-gray-700 dark:text-gray-200">तपाईं यही भिसामा हुनुहुन्छ।</p>
         @else
@@ -34,7 +33,7 @@
                 @endforeach
             </section>
             @empty
-            <p class="{{ $card }} text-sm text-gray-700 dark:text-gray-200">जाँच गरिएका नियमहरूमा {{ $from }} बाट {{ $to }} को बाटो भेटिएन। यसको अर्थ “निषेध” होइन। 1345 मा सोध्नुहोस्।</p>
+            <p class="{{ $card }} text-sm text-gray-700 dark:text-gray-200">अहिलेका नियमहरूमा {{ $from }} बाट {{ $to }} को बाटो भेटिएन। यसको अर्थ “निषेध” होइन। 1345 मा सोध्नुहोस्।</p>
             @endforelse
         @endif
     @endif
