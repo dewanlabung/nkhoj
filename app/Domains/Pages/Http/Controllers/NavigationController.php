@@ -38,15 +38,18 @@ class NavigationController extends Controller
         $settings  = self::loadSettings();
         $mobileMenus = self::menusFor($settings, 'mobile-bottom-bar');
         $appMenus    = self::menusFor($settings, 'app-menu-grid');
-        $mobileNav = $mobileMenus[0]['items'] ?? self::$defaultMobileNav;
         $mobileNavIcons = array_keys(self::$mobileNavIcons);
         $mobileNavIconPaths = self::$mobileNavIcons;
-
-        $appMenu = $appMenus[0]['items'] ?? self::$defaultAppMenu;
         $appMenuIcons = self::$appMenuIcons;
         $appMenuGradients = self::$appMenuGradients;
 
-        return view('admin.navigation.index', compact('items', 'categories', 'pages', 'tags', 'lang', 'settings', 'mobileNav', 'mobileNavIcons', 'mobileNavIconPaths', 'appMenu', 'appMenuIcons', 'appMenuGradients', 'mobileMenus', 'appMenus'));
+        // One flat, BeMusic-style list of every menu regardless of position — each knows
+        // its own position, so the view can pick the right item editor (slots vs. tiles)
+        // and mark it "Active" when it's the first (= active) menu for that position.
+        $allMenus = $settings['menus'] ?? [];
+        $activeMenuIds = [$mobileMenus[0]['id'] ?? null, $appMenus[0]['id'] ?? null];
+
+        return view('admin.navigation.index', compact('items', 'categories', 'pages', 'tags', 'lang', 'settings', 'mobileNavIcons', 'mobileNavIconPaths', 'appMenuIcons', 'appMenuGradients', 'allMenus', 'activeMenuIds'));
     }
 
     public function store(Request $request)
@@ -201,12 +204,12 @@ class NavigationController extends Controller
         }
 
         if (count($nav) !== 5) {
-            return back()->with('error', 'Mobile nav must have exactly 5 slots.');
+            return back()->with('error', 'Mobile nav must have exactly 5 slots.')->withFragment('menus');
         }
 
-        $this->writeActiveMenuItems('mobile-bottom-bar', $nav);
+        $this->writeMenuItems('mobile-bottom-bar', $nav, $request->input('menu_id'));
 
-        return back()->with('success', 'Mobile navigation saved.')->withFragment('mobile-nav');
+        return back()->with('success', 'Mobile navigation saved.')->withFragment('menus');
     }
 
     // ── App Menu (module shortcuts: desktop sidebar + mobile "More" grid) ──
@@ -332,9 +335,9 @@ class NavigationController extends Controller
             'admin_only' => (bool) ($item['admin_only'] ?? false),
         ], $data['items']);
 
-        $this->writeActiveMenuItems('app-menu-grid', $items);
+        $this->writeMenuItems('app-menu-grid', $items, $request->input('menu_id'));
 
-        return back()->with('success', 'App menu saved.')->withFragment('app-menu');
+        return back()->with('success', 'App menu saved.')->withFragment('menus');
     }
 
     // ── Menus: multiple named menus per position (borrowed from BeMusic's ──
@@ -369,7 +372,7 @@ class NavigationController extends Controller
         ];
         self::saveAndBust($settings);
 
-        return back()->with('success', "\"{$data['name']}\" created.");
+        return back()->with('success', "\"{$data['name']}\" created.")->withFragment('menus');
     }
 
     public function renameMenu(Request $request, string $menuId)
@@ -384,7 +387,7 @@ class NavigationController extends Controller
         $settings['menus'][$index]['name'] = $data['name'];
         self::saveAndBust($settings);
 
-        return back()->with('success', 'Menu renamed.');
+        return back()->with('success', 'Menu renamed.')->withFragment('menus');
     }
 
     public function activateMenu(string $menuId)
@@ -400,7 +403,7 @@ class NavigationController extends Controller
         $settings['menus'] = array_values($settings['menus']);
         self::saveAndBust($settings);
 
-        return back()->with('success', "\"{$menu['name']}\" is now the active " . self::$positions[$menu['position']] . '.');
+        return back()->with('success', "\"{$menu['name']}\" is now the active " . self::$positions[$menu['position']] . '.')->withFragment('menus');
     }
 
     public function destroyMenu(string $menuId)
@@ -413,22 +416,31 @@ class NavigationController extends Controller
         $position = $settings['menus'][$index]['position'];
         $siblings = array_filter($settings['menus'], fn ($m) => $m['position'] === $position);
         if (count($siblings) <= 1) {
-            return back()->with('error', 'Every position needs at least one menu — create another before deleting this one.');
+            return back()->with('error', 'Every position needs at least one menu — create another before deleting this one.')->withFragment('menus');
         }
 
         unset($settings['menus'][$index]);
         $settings['menus'] = array_values($settings['menus']);
         self::saveAndBust($settings);
 
-        return back()->with('success', 'Menu deleted.');
+        return back()->with('success', 'Menu deleted.')->withFragment('menus');
     }
 
-    /** Replace the items of whichever menu is currently active for $position — used by updateAppMenu/updateMobileNav,
-     *  which keep their own existing per-position validation and form markup. */
-    private function writeActiveMenuItems(string $position, array $items): void
+    /** Replace the items of one specific menu (any menu, active or a draft) — used by updateAppMenu/updateMobileNav,
+     *  which keep their own existing per-position validation and form markup. Falls back to whichever menu is
+     *  currently active for $position when no $menuId is given (old form markup, and the public save buttons
+     *  on the active menu's own card, don't need to know their own id). */
+    private function writeMenuItems(string $position, array $items, ?string $menuId = null): void
     {
         $settings = self::loadSettings();
-        $index    = self::findActiveIndex($settings, $position);
+
+        if ($menuId !== null) {
+            $index = self::findMenuIndex($settings, $menuId);
+            abort_if($index === null || $settings['menus'][$index]['position'] !== $position, 404);
+        } else {
+            $index = self::findActiveIndex($settings, $position);
+        }
+
         $settings['menus'][$index]['items'] = $items;
         self::saveAndBust($settings);
     }
