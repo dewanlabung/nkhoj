@@ -53,8 +53,14 @@ class SiteHealthFixer
         $snapshot = $this->safetyNet->snapshot('fix-all-safe');
         $actions = $this->runInSafetyNet($keys, $snapshot, $userId);
 
+        // Without a GitHub connection there is nowhere to run package updates: say so instead of logging a failure.
+        $waiting = [];
         foreach ($plan['safe_packages'] as $ecosystem => $packages) {
-            $actions[] = $this->github->dispatch('safe', $ecosystem, $packages, $userId);
+            if ($this->github->configured()) {
+                $actions[] = $this->github->dispatch('safe', $ecosystem, $packages, $userId);
+            } else {
+                $waiting = [...$waiting, ...$packages];
+            }
         }
 
         $done = collect($actions)->where('status', 'succeeded')->count();
@@ -62,8 +68,12 @@ class SiteHealthFixer
         $failed = collect($actions)->whereIn('status', ['failed', 'rolled_back']);
 
         $summary = "$done fix(es) applied".($started ? ", $started upgrade run(s) started on GitHub" : '').'.';
-        if ($failed->isNotEmpty()) {
-            $summary .= ' Not done: '.$failed->map(fn ($a) => FixPlanner::LIVE_FIXES[$a->action] ?? $a->target)->implode(', ').' (see Fix history).';
+        foreach ($failed as $action) {
+            $summary .= ' Not done: '.(FixPlanner::LIVE_FIXES[$action->action] ?? 'update '.$action->target).' — '
+                .($action->detail['message'] ?? 'see Fix history').'';
+        }
+        if ($waiting) {
+            $summary .= ' Safe package updates ('.implode(', ', $waiting).') wait until GitHub is connected under "GitHub connection and weekly auto-patch".';
         }
 
         return ['actions' => $actions, 'summary' => $summary];

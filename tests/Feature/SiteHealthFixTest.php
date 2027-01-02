@@ -307,4 +307,27 @@ class SiteHealthFixTest extends TestCase
         $this->assertLessThanOrEqual(SafetyNet::KEEP, $remaining->count());
         $this->assertContains(end($names), $remaining->all());
     }
+
+    public function test_fix_all_safe_without_github_applies_live_fixes_and_says_what_waits(): void
+    {
+        $this->report();
+        Http::fake();
+
+        $this->actingAs($this->user())->post('/admin/site-health/fix-all-safe')
+            ->assertSessionHas('success', fn ($message) => str_contains($message, 'laravel/sanctum') && str_contains($message, 'GitHub is connected'));
+
+        $this->assertTrue($this->headersOn());
+        $this->assertFalse(SiteHealthAction::where('status', 'failed')->exists(), 'A missing connection is not logged as a failed fix');
+        Http::assertNothingSent();
+    }
+
+    public function test_a_failed_upgrade_shows_its_reason_in_fix_history(): void
+    {
+        $this->actingAs($this->user())
+            ->post('/admin/site-health/upgrade', ['tier' => 'safe', 'ecosystem' => 'composer', 'packages' => ['laravel/sanctum']]);
+
+        $this->actingAs($this->user())->get('/admin/site-health')
+            ->assertOk()
+            ->assertSee('Connect GitHub first');
+    }
 }
