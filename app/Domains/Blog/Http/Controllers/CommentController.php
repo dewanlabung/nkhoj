@@ -19,6 +19,7 @@ class CommentController extends Controller
     public function store(Request $request, string $slug)
     {
         $post = Post::where('slug', $slug)->published()->firstOrFail();
+        abort_unless($post->isVisibleTo(auth()->user()), 404);
 
         abort_unless(\App\Services\SiteOption::on('comment_system'), 403, 'Comments are turned off.');
 

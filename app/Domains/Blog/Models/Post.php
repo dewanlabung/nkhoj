@@ -111,7 +111,26 @@ class Post extends Model
         $viewerId = $viewer?->id;
 
         return $query->where(function ($q) use ($viewerId) {
-            $q->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_);
+            $q->where(function ($q1) use ($viewerId) {
+                // A private account hides even its own public-audience posts from
+                // everyone but an approved follower — the account-level privacy gate
+                // (User::is_private) always wins over a post's own, more permissive
+                // audience. The friends/only_me audiences already imply at least as
+                // strict a check, so this only has to bite for the public audience.
+                $q1->where('audience', \App\Core\Services\AudienceVisibility::PUBLIC_)
+                   ->where(function ($q1a) use ($viewerId) {
+                       $q1a->whereDoesntHave('author', fn ($a) => $a->where('is_private', true));
+
+                       if ($viewerId) {
+                           $q1a->orWhereExists(function ($sub) use ($viewerId) {
+                               $sub->selectRaw(1)->from('followers as fpriv')
+                                   ->where('fpriv.follower_id', $viewerId)
+                                   ->whereColumn('fpriv.following_id', 'posts.author_id')
+                                   ->where('fpriv.status', 'accepted');
+                           });
+                       }
+                   });
+            });
 
             if ($viewerId) {
                 $q->orWhere('author_id', $viewerId)
@@ -138,13 +157,40 @@ class Post extends Model
             // Samaj — same rule as Event::scopeVisibleTo and Question::scopeVisibleTo;
             // the audience check above is independent of, not a substitute for, this.
             $q->whereNull('samaj_id')->orWhereHas('samaj', fn ($s) => $s->visibleTo($viewer));
+        })->when($viewerId, function ($q) use ($viewerId) {
+            // A block between the viewer and the author hides the post either way —
+            // see User::hasBlockRelationshipWith, the single place this rule lives.
+            $q->whereNotExists(function ($sub) use ($viewerId) {
+                $sub->selectRaw(1)->from('blocks')
+                    ->where(function ($w) use ($viewerId) {
+                        $w->where('blocker_id', $viewerId)->whereColumn('blocked_id', 'posts.author_id');
+                    })
+                    ->orWhere(function ($w) use ($viewerId) {
+                        $w->whereColumn('blocker_id', 'posts.author_id')->where('blocked_id', $viewerId);
+                    });
+            });
         });
     }
 
     /** Single-row check for a show()-style controller action; use scopeVisibleTo for lists. */
     public function isVisibleTo(?\App\Models\UserEngagement\User $viewer): bool
     {
+        if ($viewer && $viewer->hasBlockRelationshipWith($this->author_id)) {
+            return false;
+        }
+
         if (!\App\Core\Services\AudienceVisibility::canView($this->audience, $this->author_id, $viewer)) {
+            return false;
+        }
+
+        // Same account-level privacy gate as scopeVisibleTo's public-audience branch:
+        // a private account's public post still needs an approved follower (or the
+        // author). Friends/only_me already imply at least this, via canView() above.
+        if ($this->audience === \App\Core\Services\AudienceVisibility::PUBLIC_
+            && (!$viewer || $viewer->id !== $this->author_id)
+            && $this->author && $this->author->is_private
+            && !($viewer && $viewer->following()->where('following_id', $this->author_id)->exists())
+        ) {
             return false;
         }
 

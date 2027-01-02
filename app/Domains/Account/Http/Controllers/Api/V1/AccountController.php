@@ -72,6 +72,9 @@ class AccountController extends Controller
     public function profile(string $username)
     {
         $user = User::where('username', $username)->firstOrFail();
+        // Same rule as the web profile page: a private account (or either side of a
+        // block) is not readable here either — this was missing entirely before.
+        abort_unless($user->isVisibleTo(auth('sanctum')->user()), 404);
         $isFollowing = auth('sanctum')->check()
             ? auth('sanctum')->user()->following()->where('following_id', $user->id)->exists()
             : false;
@@ -97,8 +100,36 @@ class AccountController extends Controller
         }
 
         $action = $this->follow->toggle($request->user(), $userId);
+        if ($action === 'blocked') {
+            return response()->json(['error' => 'Not available.'], 422);
+        }
         $count  = $this->follow->followerCount($userId);
 
         return response()->json(compact('action', 'count'));
+    }
+
+    public function block(Request $request, int $userId)
+    {
+        if ($request->user()->id === $userId) {
+            return response()->json(['error' => 'Cannot block yourself'], 422);
+        }
+
+        app(\App\Domains\Account\Services\BlockService::class)->block($request->user(), $userId);
+
+        return response()->json(['action' => 'blocked']);
+    }
+
+    public function unblock(Request $request, int $userId)
+    {
+        app(\App\Domains\Account\Services\BlockService::class)->unblock($request->user(), $userId);
+
+        return response()->json(['action' => 'unblocked']);
+    }
+
+    public function blockedUsers(Request $request)
+    {
+        $users = app(\App\Domains\Account\Services\BlockService::class)->blockedByMe($request->user());
+
+        return response()->json($users);
     }
 }

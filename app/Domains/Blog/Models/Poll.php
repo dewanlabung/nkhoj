@@ -19,7 +19,26 @@ class Poll extends Model
 
     public function canBeSeenBy(?User $viewer): bool
     {
-        return $viewer?->role === 'admin' || \App\Core\Services\AudienceVisibility::canView((string) $this->audience, (int) $this->author_id, $viewer);
+        if ($viewer?->role === 'admin') {
+            return true;
+        }
+
+        if (!\App\Core\Services\AudienceVisibility::canView((string) $this->audience, (int) $this->author_id, $viewer)) {
+            return false;
+        }
+
+        // Same account-level privacy gate as Post::isVisibleTo: a private account's
+        // public-audience poll still needs an approved follower (or the author).
+        // Friends/only_me audiences already imply at least as strict a check.
+        if ($this->audience === \App\Core\Services\AudienceVisibility::PUBLIC_
+            && (!$viewer || $viewer->id !== $this->author_id)
+            && $this->author && $this->author->is_private
+            && !($viewer && $viewer->following()->where('following_id', $this->author_id)->exists())
+        ) {
+            return false;
+        }
+
+        return true;
     }
 
     public function canBeManagedBy(?User $viewer): bool

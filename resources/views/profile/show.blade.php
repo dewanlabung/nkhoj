@@ -104,6 +104,15 @@ $socialDefs = [
                     <span x-text="state === 'following' ? '✓ फलो गरिएको' : (state === 'requested' ? 'अनुरोध पठाइयो' : '+ फलो गर्नुहोस्')"></span>
                 </button>
             </div>
+            <div x-data="{ loading: false }">
+                <button
+                    @click="if (confirm('{{ $user->name }} लाई रोक्ने हो? उनीहरूले तपाईंको पोस्ट देख्न र कमेन्ट गर्न सक्नेछैनन्।')) { loading = true; fetch('/users/{{ $user->id }}/block', { method: 'POST', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content } }).then(() => location.reload()).catch(() => loading = false); }"
+                    :disabled="loading"
+                    class="px-3 py-1.5 text-sm text-gray-400 hover:text-red-600 dark:hover:text-red-400 disabled:opacity-50"
+                    title="Block">
+                    रोक्नुहोस्
+                </button>
+            </div>
             @else
             <a href="/login" class="px-5 py-1.5 bg-brand-500 text-white text-sm font-semibold rounded-full border border-brand-500">+ फलो गर्नुहोस्</a>
             @endauth

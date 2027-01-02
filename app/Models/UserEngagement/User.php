@@ -173,13 +173,54 @@ class User extends Authenticatable
             ->exists();
     }
 
-    /** Whether $viewer may see this user's full profile and posts (always true unless locked). */
+    /** Accounts this user has blocked. Stored one-directional — see Block and hasBlockRelationshipWith(). */
+    public function blockedUsers()
+    {
+        return $this->belongsToMany(User::class, 'blocks', 'blocker_id', 'blocked_id');
+    }
+
+    public function hasBlocked(int $otherUserId): bool
+    {
+        return \DB::table('blocks')->where('blocker_id', $this->id)->where('blocked_id', $otherUserId)->exists();
+    }
+
+    public function isBlockedBy(int $otherUserId): bool
+    {
+        return \DB::table('blocks')->where('blocker_id', $otherUserId)->where('blocked_id', $this->id)->exists();
+    }
+
+    /**
+     * True if either user has blocked the other. A block is stored one-directional
+     * (only the blocker's row exists) but read as mutual everywhere — the single
+     * function every feed/profile/comment/message check must call, so the rule
+     * can't drift out of sync between features.
+     */
+    public function hasBlockRelationshipWith(int $otherUserId): bool
+    {
+        if ($this->id === $otherUserId) {
+            return false;
+        }
+
+        return \DB::table('blocks')
+            ->where(function ($q) use ($otherUserId) {
+                $q->where('blocker_id', $this->id)->where('blocked_id', $otherUserId);
+            })
+            ->orWhere(function ($q) use ($otherUserId) {
+                $q->where('blocker_id', $otherUserId)->where('blocked_id', $this->id);
+            })
+            ->exists();
+    }
+
+    /** Whether $viewer may see this user's full profile and posts (always true unless locked or blocked). */
     public function isVisibleTo(?User $viewer): bool
     {
-        if (!$this->is_private) {
+        if ($viewer && $viewer->id === $this->id) {
             return true;
         }
-        if ($viewer && $viewer->id === $this->id) {
+        if ($viewer && $viewer->hasBlockRelationshipWith($this->id)) {
+            return false;
+        }
+        if (!$this->is_private) {
             return true;
         }
 

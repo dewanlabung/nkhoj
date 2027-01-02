@@ -377,6 +377,10 @@
                 {{-- Position-specific item editor --}}
                 @if($menu['position'] === 'mobile-bottom-bar')
                     @include('admin.navigation._mobile-nav-editor', ['menu' => $menu, 'mobileNavIcons' => $mobileNavIcons, 'mobileNavIconPaths' => $mobileNavIconPaths, 'isActive' => $isActive])
+                @elseif($menu['position'] === 'profile-drawer')
+                    @include('admin.navigation._profile-menu-editor', ['menu' => $menu, 'profileMenuIcons' => $profileMenuIcons, 'isActive' => $isActive])
+                @elseif($menu['position'] === 'create-menu')
+                    @include('admin.navigation._create-menu-editor', ['menu' => $menu, 'createMenuIcons' => $createMenuIcons, 'appMenuGradients' => $appMenuGradients, 'isActive' => $isActive])
                 @else
                     @include('admin.navigation._app-menu-editor', ['menu' => $menu, 'appMenuIcons' => $appMenuIcons, 'appMenuGradients' => $appMenuGradients, 'isActive' => $isActive])
                 @endif

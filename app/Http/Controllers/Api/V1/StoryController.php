@@ -45,6 +45,7 @@ class StoryController extends ContentController
 
         if (!empty($data['post_id'])) {
             $post = Post::published()->findOrFail($data['post_id']);
+            abort_unless($post->isVisibleTo($request->user()), 404);
             [$url, $type, $caption] = [$post->thumbnail_url ?? '', 'image', $data['caption'] ?? $post->title];
         } else {
             $file = $request->file('media');

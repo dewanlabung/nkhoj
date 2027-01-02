@@ -39,6 +39,7 @@ class StoryController extends Controller
             ]);
 
             $post = Post::findOrFail($request->post_id);
+            abort_unless($post->isVisibleTo(auth()->user()), 404);
 
             Story::create([
                 'user_id'    => auth()->id(),
