@@ -24,39 +24,19 @@
         <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
             <h3 class="font-bold text-gray-900 dark:text-white text-sm mb-5">Active Storage</h3>
 
-            <div class="space-y-3">
-                @php
-                    $drivers = [
-                        'local' => ['label' => 'Local Storage', 'desc' => 'Store files on the server (default)', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12H3a2 2 0 00-2 2v4a2 2 0 002 2h18a2 2 0 002-2v-4a2 2 0 00-2-2h-2M9 5l3-3 3 3M12 2v13"/>'],
-                        's3'    => ['label' => 'Amazon S3',     'desc' => 'AWS Simple Storage Service',          'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>'],
-                        'r2'    => ['label' => 'Cloudflare R2', 'desc' => 'Zero-egress object storage',          'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>'],
-                        'b2'    => ['label' => 'Backblaze B2',  'desc' => 'Affordable cloud object storage',     'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>'],
-                    ];
-                @endphp
-                @foreach($drivers as $key => $driver)
-                <label class="flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all
-                    {{ ($s['active_storage'] ?? 'local') === $key
-                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
-                        : 'border-gray-100 dark:border-gray-700 hover:border-gray-200 dark:hover:border-gray-600' }}">
-                    <input type="radio" name="active_storage" value="{{ $key }}"
-                        {{ ($s['active_storage'] ?? 'local') === $key ? 'checked' : '' }}
-                        @if($key !== 'local') x-on:change="activeTab = '{{ $key }}'" @endif
-                        class="w-4 h-4 text-brand-500 border-gray-300 focus:ring-brand-500">
-                    <div class="flex items-center gap-2.5 flex-1">
-                        <div class="w-8 h-8 rounded-lg {{ ($s['active_storage'] ?? 'local') === $key ? 'bg-brand-100 dark:bg-brand-900/40 text-brand-600' : 'bg-gray-100 dark:bg-gray-700 text-gray-500' }} flex items-center justify-center flex-shrink-0">
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">{!! $driver['icon'] !!}</svg>
-                        </div>
-                        <div>
-                            <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ $driver['label'] }}</p>
-                            <p class="text-[11px] text-gray-400">{{ $driver['desc'] }}</p>
-                        </div>
-                    </div>
-                </label>
-                @endforeach
+            <div class="flex items-center gap-3 p-3 rounded-xl border-2 border-brand-500 bg-brand-50 dark:bg-brand-900/20">
+                <input type="hidden" name="active_storage" value="local">
+                <div class="w-8 h-8 rounded-lg bg-brand-100 dark:bg-brand-900/40 text-brand-600 flex items-center justify-center flex-shrink-0">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12H3a2 2 0 00-2 2v4a2 2 0 002 2h18a2 2 0 002-2v-4a2 2 0 00-2-2h-2M9 5l3-3 3 3M12 2v13"/></svg>
+                </div>
+                <div>
+                    <p class="text-sm font-semibold text-gray-900 dark:text-white">Local Storage</p>
+                    <p class="text-[11px] text-gray-400">Files are stored on this server</p>
+                </div>
             </div>
 
             <div class="mt-5 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-100 dark:border-yellow-800/40 rounded-lg text-xs text-yellow-700 dark:text-yellow-400">
-                <strong>Note:</strong> Changing active storage does not migrate existing files. Configure the credentials first, then switch.
+                <strong>Note:</strong> Switching to S3, R2 or B2 is turned off for now. Uploads are always saved on this server, and there is no tool yet to move existing files. You can still keep provider keys below.
             </div>
         </div>
     </div>

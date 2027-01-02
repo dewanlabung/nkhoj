@@ -81,6 +81,38 @@
 </div>
 @endif
 
+{{-- Page posts waiting for approval --}}
+@if(($pendingPosts ?? collect())->count())
+<div class="bg-white dark:bg-gray-800 rounded-xl border border-amber-200 dark:border-amber-700 shadow-sm mb-6 overflow-hidden">
+    <div class="px-5 py-3 border-b border-amber-100 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20">
+        <span class="font-bold text-amber-700 dark:text-amber-400 text-sm">Page Posts Waiting for Approval ({{ $pendingPosts->count() }})</span>
+    </div>
+    <div class="divide-y divide-gray-50 dark:divide-gray-700/50">
+        @foreach($pendingPosts as $pp)
+        <div class="px-5 py-3 flex items-center gap-4">
+            <div class="flex-1 min-w-0">
+                <p class="font-semibold text-sm text-gray-900 dark:text-white truncate">{{ $pp->article_title ?: \Illuminate\Support\Str::limit($pp->body ?: ucfirst($pp->type).' post', 90) }}</p>
+                <p class="text-xs text-gray-400 dark:text-gray-500">{{ $pp->page->name ?? '—' }} · {{ $pp->author->name ?? '—' }} · {{ $pp->created_at->diffForHumans() }}</p>
+            </div>
+            <div class="flex gap-2 flex-shrink-0">
+                <form method="POST" action="/admin/social-pages/posts/{{ $pp->id }}/action">
+                    @csrf
+                    <input type="hidden" name="action" value="approve">
+                    <button class="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg transition">Approve</button>
+                </form>
+                <form method="POST" action="/admin/social-pages/posts/{{ $pp->id }}/action">
+                    @csrf
+                    <input type="hidden" name="action" value="reject">
+                    <button class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg transition">Reject</button>
+                </form>
+                <a href="/pages/{{ $pp->page->slug ?? '' }}" target="_blank" class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 text-xs font-semibold rounded-lg transition">View</a>
+            </div>
+        </div>
+        @endforeach
+    </div>
+</div>
+@endif
+
 {{-- Filters --}}
 <form method="GET" class="flex flex-wrap gap-3 mb-5 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-4 shadow-sm">
     <input type="text" name="q" value="{{ request('q') }}" placeholder="Search pages..."

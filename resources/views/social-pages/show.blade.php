@@ -667,6 +667,7 @@
                                     @endif
                                 </div>
                                 <p class="text-xs text-gray-400">{{ $post->created_at->diffForHumans() }}</p>
+                                @if($post->isPending())<p class="text-xs font-semibold text-amber-600">Waiting for an admin to approve</p>@endif
                             </div>
                             {{-- Post "..." menu --}}
                             <div class="relative flex-shrink-0" x-data="{ postMenuOpen: false }" @click.outside="postMenuOpen = false">

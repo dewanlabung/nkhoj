@@ -11,13 +11,24 @@ class PagePost extends Model
         'social_page_id', 'user_id', 'type', 'post_format', 'article_title',
         'body', 'image_url', 'video_url',
         'event_title', 'event_start', 'event_end', 'event_venue', 'event_ticket_url',
-        'likes_count', 'comments_count',
+        'likes_count', 'comments_count', 'status',
     ];
 
     protected $casts = [
         'event_start' => 'datetime',
         'event_end'   => 'datetime',
     ];
+
+    /** Posts anyone may see: not waiting for an admin's approval. */
+    public function scopePublished($query)
+    {
+        return $query->where(fn ($q) => $q->where('status', 'published')->orWhereNull('status'));
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === 'pending';
+    }
 
     public function page()
     {
