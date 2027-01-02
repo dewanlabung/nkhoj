@@ -1,0 +1,214 @@
+name: Site Health upgrade
+run-name: "Site Health ${{ inputs.tier }} ${{ inputs.ecosystem }} update: ${{ inputs.packages }}"
+
+# Started from Admin > Tools > Site Health (the Fix buttons, "Fix all safe"
+# and the weekly auto-patch). Updates the chosen packages on a new branch,
+# runs the tests and a boot check, and opens a pull request only if they
+# pass. It never merges and never deploys: the owner merges the pull request,
+# and the deploy (with its own health check and rollback) ships it.
+#
+# GitHub setting needed once: Settings > Actions > General > Workflow
+# permissions: "Read and write permissions" and "Allow GitHub Actions to
+# create and approve pull requests".
+on:
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: safe (same major version) or review (new major version)
+        type: choice
+        options: [safe, review]
+        required: true
+      ecosystem:
+        type: choice
+        options: [composer, npm]
+        default: composer
+      packages:
+        description: Space-separated, e.g. "laravel/sanctum laravel/socialite" or "laravel/framework:^13.0"
+        type: string
+        required: true
+      source:
+        type: string
+        default: manual
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: site-health-upgrade
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: nkhoj_test
+          MYSQL_USER: nkhoj_test
+          MYSQL_PASSWORD: nkhoj_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+
+    env:
+      # Inputs only ever reach the shell as environment variables, never pasted into a script.
+      TIER: ${{ inputs.tier }}
+      ECOSYSTEM: ${{ inputs.ecosystem }}
+      PACKAGES: ${{ inputs.packages }}
+      SOURCE: ${{ inputs.source }}
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: nkhoj_test
+      DB_USERNAME: nkhoj_test
+      DB_PASSWORD: nkhoj_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the package list
+        run: |
+          set -f
+          if [ "$ECOSYSTEM" = composer ]; then
+            re='^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*(:[~^]?[0-9]+(\.[0-9]+){0,2})?$'
+          else
+            re='^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*(@[~^]?[0-9]+(\.[0-9]+){0,2})?$'
+          fi
+          count=0
+          for p in $PACKAGES; do
+            printf '%s\n' "$p" | grep -Eq "$re" || { echo "::error::Not a valid package name: $p"; exit 1; }
+            count=$((count + 1))
+          done
+          [ "$count" -ge 1 ] && [ "$count" -le 20 ] || { echo "::error::Give 1 to 20 packages"; exit 1; }
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: gd, intl, mbstring, pdo_mysql, zip, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@v4
+        if: inputs.ecosystem == 'npm'
+        with:
+          node-version: '22'
+
+      - name: Save the lock files as they were
+        run: |
+          mkdir -p /tmp/before
+          cp composer.json composer.lock package.json package-lock.json /tmp/before/ 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lock-files-before
+          path: /tmp/before/
+
+      - name: Update composer packages
+        if: inputs.ecosystem == 'composer'
+        run: |
+          set -f
+          names=""
+          for p in $PACKAGES; do
+            name="${p%%:*}"
+            names="$names $name"
+            if [ "$TIER" = review ] && [ "$name" != "$p" ]; then
+              # A new major version: raise the constraint in composer.json, in require or require-dev as it is now.
+              if jq -e --arg n "$name" '."require-dev"[$n]' composer.json > /dev/null; then dev=--dev; else dev=; fi
+              composer require $dev "$p" --no-update --no-interaction
+            fi
+          done
+          composer update $names --with-all-dependencies --no-interaction --no-scripts --no-progress
+
+      - name: Update npm packages
+        if: inputs.ecosystem == 'npm'
+        run: |
+          set -f
+          if [ "$TIER" = safe ]; then
+            npm update $PACKAGES
+          else
+            for p in $PACKAGES; do
+              name="${p%@*}"; [ -z "$name" ] && name="$p"
+              if jq -e --arg n "$name" '.devDependencies[$n]' package.json > /dev/null; then npm install --save-dev "$p"; else npm install "$p"; fi
+            done
+          fi
+          npm run build
+
+      - name: Stop if nothing changed
+        id: changed
+        run: |
+          if git diff --quiet; then
+            echo "::notice::Nothing to update: these packages are already at the newest version their constraints allow."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install and prepare the app
+        if: steps.changed.outputs.changed == 'true'
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan config:clear
+
+      - name: Run the tests
+        if: steps.changed.outputs.changed == 'true'
+        run: vendor/bin/phpunit
+
+      - name: Boot check (the same check the deploy runs)
+        if: steps.changed.outputs.changed == 'true'
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan site-health:verify --http
+
+      - name: Open a pull request
+        if: steps.changed.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BRANCH: site-health/${{ inputs.tier }}-${{ github.run_id }}
+        run: |
+          set -f
+          {
+            echo "Started from Site Health ($SOURCE). Tier: **$TIER**. Packages: \`$PACKAGES\`."
+            echo
+            echo "### What changed"
+            if [ "$ECOSYSTEM" = composer ]; then
+              jq -r '(.packages + ."packages-dev")[] | "\(.name) \(.version)"' /tmp/before/composer.lock | sort > /tmp/old.txt
+              jq -r '(.packages + ."packages-dev")[] | "\(.name) \(.version)"' composer.lock | sort > /tmp/new.txt
+              join -a1 -a2 -e '(none)' -o 0,1.2,2.2 /tmp/old.txt /tmp/new.txt | awk '$2 != $3 { print "- `" $1 "`: " $2 " → " $3 }'
+              echo
+              echo "### composer audit after the update"
+              echo '```'
+              composer audit --no-interaction 2>&1 | tail -40 || true
+              echo '```'
+            else
+              git diff --stat -- package.json package-lock.json
+            fi
+            echo
+            echo "### Checks"
+            echo "- Tests passed and the boot check passed in [this run]($RUN_URL)."
+            echo "- Lock files from before the update are saved as the \`lock-files-before\` artifact of that run."
+            if [ "$TIER" = review ]; then
+              echo "- This is a new major version. Read its upgrade notes before merging; the tests cover a lot but not every page."
+            fi
+            echo
+            echo "Merging this pull request deploys it. After the deploy the site runs its health check and goes back to the previous version by itself if the check fails."
+          } > /tmp/pr-body.md
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A -- composer.json composer.lock package.json package-lock.json public/build
+          git commit -m "Site Health $TIER update: $PACKAGES"
+          git push origin "$BRANCH"
+          gh pr create --base "$BASE" --head "$BRANCH" --title "Site Health $TIER update: $PACKAGES" --body-file /tmp/pr-body.md

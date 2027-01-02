@@ -337,6 +337,13 @@ class CronjobService
                 'reasons' => [],
             ],
             [
+                'title' => 'Site Health Auto-patch',
+                'text' => 'Once a week, asks GitHub to test the safe package updates and open a pull request for you to approve',
+                'reasons' => [
+                    [empty($settings['site_health']['auto_patch']), 'Weekly auto-patch is off', $admin.'/site-health', 'Site Health'],
+                ],
+            ],
+            [
                 'title' => 'Background Jobs',
                 'text' => 'Drains the blog, QnA, support, account and notification job queues',
                 'reasons' => [],
