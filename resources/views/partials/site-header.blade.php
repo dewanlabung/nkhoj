@@ -346,29 +346,38 @@
         $_createMenuItems = \App\Domains\Pages\Http\Controllers\NavigationController::createMenuItems(auth()->check() && auth()->user()->isAdmin());
         $_createMenuIcons = \App\Domains\Pages\Http\Controllers\NavigationController::$createMenuIcons;
         $_createMenuGradients = \App\Domains\Pages\Http\Controllers\NavigationController::$appMenuGradients;
+
+        // The first "Popular" item gets a full-width hero card (Sngine's "Post" tile); the rest
+        // sit in a small-icon 2-column grid, with a lone trailing item spanning both columns.
+        $_heroItem = null;
+        $_gridItems = $_createMenuItems;
+        foreach ($_createMenuItems as $_idx => $_it) {
+            if ($_it['popular'] ?? false) { $_heroItem = $_it; unset($_gridItems[$_idx]); break; }
+        }
+        $_gridItems = array_values($_gridItems);
         @endphp
-        <div class="p-4 flex flex-col divide-y divide-gray-50 dark:divide-gray-800">
-            @foreach($_createMenuItems as $_item)
-            @php [$_from, $_to] = $_createMenuGradients[$_item['gradient']] ?? ['#6366f1', '#8b5cf6']; @endphp
-            <a href="{{ $_item['url'] }}" @click="formatModal = false"
-                class="flex items-center gap-4 px-3 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors cursor-pointer group">
-                <div class="w-12 h-12 rounded-2xl shadow flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform duration-150" style="background:linear-gradient(135deg,{{ $_from }},{{ $_to }})">
-                    <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="{{ $_createMenuIcons[$_item['icon']] ?? '' }}"/>
-                    </svg>
-                </div>
-                <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2">
-                        <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ $_item['label'] }}</p>
-                        @if($_item['popular'] ?? false)
-                        <span class="text-[10px] font-bold px-1.5 py-0.5 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-full leading-none">Popular</span>
-                        @endif
-                    </div>
-                    <p class="text-xs text-gray-400 mt-0.5 truncate">{{ $_item['description'] ?? '' }}</p>
-                </div>
-                <svg class="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-400 flex-shrink-0 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+        <div class="p-4 grid grid-cols-2 gap-3">
+            @if($_heroItem)
+            @php [$_hFrom] = $_createMenuGradients[$_heroItem['gradient']] ?? ['#6366f1']; @endphp
+            <a href="{{ $_heroItem['url'] }}" @click="formatModal = false"
+                class="col-span-2 flex flex-col items-center justify-center gap-2 px-4 py-6 rounded-2xl bg-gray-100 dark:bg-gray-800/60 hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors cursor-pointer">
+                <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="{{ $_hFrom }}">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="{{ $_createMenuIcons[$_heroItem['icon']] ?? '' }}"/>
                 </svg>
+                <span class="text-sm font-medium text-gray-900 dark:text-white">{{ $_heroItem['label'] }}</span>
+            </a>
+            @endif
+            @foreach($_gridItems as $_i => $_item)
+            @php
+                [$_from] = $_createMenuGradients[$_item['gradient']] ?? ['#6366f1'];
+                $_isLastOdd = $_i === count($_gridItems) - 1 && count($_gridItems) % 2 === 1;
+            @endphp
+            <a href="{{ $_item['url'] }}" @click="formatModal = false"
+                class="{{ $_isLastOdd ? 'col-span-2' : '' }} flex flex-col items-center justify-center gap-2 px-4 py-6 rounded-2xl bg-gray-100 dark:bg-gray-800/60 hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors cursor-pointer">
+                <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="{{ $_from }}">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="{{ $_createMenuIcons[$_item['icon']] ?? '' }}"/>
+                </svg>
+                <span class="text-sm font-medium text-gray-900 dark:text-white">{{ $_item['label'] }}</span>
             </a>
             @endforeach
         </div>
