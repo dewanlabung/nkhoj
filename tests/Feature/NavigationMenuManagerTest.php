@@ -42,9 +42,10 @@ class NavigationMenuManagerTest extends TestCase
         $this->get('/admin/navigation')->assertOk()->assertSee('App Menu')->assertSee('Mobile Bottom Nav');
 
         $menus = $this->menus();
-        $this->assertSame(['app-menu-grid', 'mobile-bottom-bar'], array_column($menus, 'position'));
+        $this->assertSame(['app-menu-grid', 'mobile-bottom-bar', 'profile-drawer'], array_column($menus, 'position'));
         $this->assertSame(NavigationController::$defaultAppMenu, $menus[0]['items']);
         $this->assertSame(NavigationController::$defaultMobileNav, $menus[1]['items']);
+        $this->assertSame(NavigationController::$defaultProfileMenu, $menus[2]['items']);
     }
 
     public function test_a_new_menu_starts_as_a_copy_and_does_not_render_until_activated(): void
@@ -82,11 +83,11 @@ class NavigationMenuManagerTest extends TestCase
 
         // Only one menu for mobile-bottom-bar — refuse to delete it.
         $this->delete("/admin/navigation/menus/{$mobileNavId}")->assertSessionHas('error');
-        $this->assertCount(2, $this->menus());
+        $this->assertCount(3, $this->menus());
 
         $this->post('/admin/navigation/menus', ['name' => 'Backup Bottom Nav', 'position' => 'mobile-bottom-bar']);
         $this->delete("/admin/navigation/menus/{$mobileNavId}")->assertSessionHas('success');
-        $this->assertCount(2, $this->menus());
+        $this->assertCount(3, $this->menus());
         $this->assertSame(['Backup Bottom Nav'], array_column(array_filter($this->menus(), fn ($m) => $m['position'] === 'mobile-bottom-bar'), 'name'));
     }
 
