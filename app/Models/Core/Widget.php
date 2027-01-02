@@ -434,7 +434,7 @@ class Widget extends Model
         }
 
         if (in_array('question', $types)) {
-            $q = Question::where('status', '!=', 'pending');
+            $q = Question::where('status', '!=', 'pending')->where('is_private', false);
             if ($since) {
                 $q->where('created_at', '>=', $since);
             }
