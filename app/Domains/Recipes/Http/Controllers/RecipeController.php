@@ -12,6 +12,7 @@ use App\Domains\Recipes\Models\RecipeCategory;
 use App\Domains\Recipes\Models\RecipeRating;
 use App\Http\Controllers\Controller;
 use App\Models\Core\Widget;
+use App\Services\EngagementRanking;
 use App\Traits\SavesOptimizedThumbnail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,13 +38,11 @@ class RecipeController extends Controller
 
         $query = $base();
 
-        // Trending: view_count decayed by age (same gravity as site-wide hashtag trending), not a flat
-        // 6-month view-count sort — a recipe racking up views fast outranks an older one with a bigger
-        // raw total, and it fades out gradually instead of dropping off a hard cutoff.
-        // GREATEST(...,0) floors age at zero: a clock skew between the app's writes and the DB's own
-        // NOW() can otherwise make a brand new row look negative hours old, and POW() of a negative
-        // base to this fractional exponent is undefined -- MySQL errors instead of returning NaN.
-        $decayScore = 'views_count / POW(GREATEST(TIMESTAMPDIFF(HOUR, created_at, NOW()), 0) + 2, ' . TrendingController::GRAVITY . ')';
+        // Trending: view_count decayed by age (the same formula every engagement-ranked list on
+        // the site uses, see EngagementRanking), not a flat 6-month view-count sort — a recipe
+        // racking up views fast outranks an older one with a bigger raw total, and it fades out
+        // gradually instead of dropping off a hard cutoff.
+        $decayScore = EngagementRanking::decayedScoreSql('views_count');
 
         $recipes = match ($tab) {
             'newest'    => $query->latest('created_at'),

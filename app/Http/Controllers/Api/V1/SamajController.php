@@ -286,7 +286,7 @@ class SamajController extends ContentController
 
         return $this->paged(
             $samaj->resources()->approved()->withCount('vouches')
-                ->orderByRaw(\App\Domains\Samaj\Services\EngagementRanking::decayedScoreSql('vouches_count') . ' DESC')
+                ->orderByRaw(\App\Services\EngagementRanking::decayedScoreSql('vouches_count') . ' DESC')
         );
     }
 

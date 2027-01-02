@@ -3,19 +3,18 @@
 namespace App\Domains\Blog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-
 use App\Models\Blog\Tag;
+use App\Services\EngagementRanking;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class TrendingController extends Controller
 {
-    /** Hacker-News-style time decay: higher = older items fall off faster. Shared with other content-trending sorts (e.g. RecipeController). */
-    public const GRAVITY = 1.8;
-
     public function index()
     {
         $trending = $this->getTrending();
+
         return view('trending.index', compact('trending'));
     }
 
@@ -25,15 +24,21 @@ class TrendingController extends Controller
     }
 
     /**
-     * `score / POW(age_hours + 2, gravity)`, as a raw SQL fragment correlated to the row the caller
-     * joins it against. Floors age_hours at 0: a clock skew between the app's `now()` writes and the
-     * DB server's own NOW() (e.g. an app timezone that isn't UTC) can otherwise make a just-created
-     * row look negative hours old, and POW() of a negative base to a fractional exponent is undefined
-     * -- MySQL errors with "DOUBLE value is out of range" rather than returning NaN.
+     * A post's own view count understates it next to events/reels/questions/recipes, which
+     * already fold in likes/RSVPs/answers above their raw view count -- two posts with equal
+     * views but very different comment and reaction counts shouldn't score the same. Counted
+     * with correlated subqueries rather than a denormalized column: posts carries no
+     * comments_count/reactions_count of its own (unlike reels/recipes, which do).
+     *
+     * Public: Hashtags::discover()'s own "Trending this week" score reuses this so a post's
+     * contribution to a tag's trend score means the same thing in both places.
      */
-    private static function decay(string $score, string $createdAtColumn): string
+    public static function postScore(): string
     {
-        return "({$score}) / POW(GREATEST(TIMESTAMPDIFF(HOUR, {$createdAtColumn}, NOW()), 0) + 2, " . self::GRAVITY . ")";
+        $comments = '(SELECT COUNT(*) FROM comments WHERE comments.post_id = posts.id AND comments.is_approved = 1)';
+        $reactions = '(SELECT COUNT(*) FROM reactions WHERE reactions.post_id = posts.id)';
+
+        return "posts.view_count + {$reactions} * 3 + {$comments} * 5";
     }
 
     /**
@@ -45,7 +50,7 @@ class TrendingController extends Controller
      * age, so a handful of genuinely popular items outrank a flood of barely-touched ones,
      * and old items fade out gradually instead of vanishing at a hard 24h cutoff.
      */
-    public static function getTrending(int $limit = 15, ?string $postFormat = null): \Illuminate\Support\Collection
+    public static function getTrending(int $limit = 15, ?string $postFormat = null): Collection
     {
         $cacheKey = $postFormat ? "trending_topics_{$postFormat}" : 'trending_topics';
 
@@ -53,7 +58,7 @@ class TrendingController extends Controller
             $since = now()->subDays(7);
 
             if ($postFormat === 'recipe') {
-                $score = self::decay('recipes.views_count', 'recipes.created_at');
+                $score = EngagementRanking::decayedScoreSql('recipes.views_count', 'recipes.created_at');
 
                 return DB::table('tags')
                     ->join('recipe_tag', 'tags.id', '=', 'recipe_tag.tag_id')
@@ -64,11 +69,11 @@ class TrendingController extends Controller
                     ->orderByDesc('score')
                     ->limit($limit)
                     ->get()
-                    ->map(fn($t) => (object)['id' => $t->id, 'slug' => $t->slug, 'name' => $t->name_en ?: '#' . $t->slug, 'count' => round($t->score, 2)]);
+                    ->map(fn ($t) => (object) ['id' => $t->id, 'slug' => $t->slug, 'name' => $t->name_en ?: '#'.$t->slug, 'count' => round($t->score, 2)]);
             }
 
             if ($postFormat) {
-                $score = self::decay('posts.view_count', 'posts.created_at');
+                $score = EngagementRanking::decayedScoreSql(self::postScore(), 'posts.created_at');
 
                 return DB::table('tags')
                     ->join('post_tag', 'tags.id', '=', 'post_tag.tag_id')
@@ -80,14 +85,14 @@ class TrendingController extends Controller
                     ->orderByDesc('score')
                     ->limit($limit)
                     ->get()
-                    ->map(fn($t) => (object)['id' => $t->id, 'slug' => $t->slug, 'name' => $t->name_en ?: '#' . $t->slug, 'count' => round($t->score, 2)]);
+                    ->map(fn ($t) => (object) ['id' => $t->id, 'slug' => $t->slug, 'name' => $t->name_en ?: '#'.$t->slug, 'count' => round($t->score, 2)]);
             }
 
-            $postScore = self::decay('posts.view_count', 'posts.created_at');
-            $eventScore = self::decay('events.going_count * 3 + events.interested_count', 'events.created_at');
-            $reelScore = self::decay('reels.views_count + reels.likes_count * 3 + reels.comments_count * 5', 'reels.created_at');
-            $questionScore = self::decay('questions.views_count + questions.answers_count * 5', 'questions.created_at');
-            $recipeScore = self::decay('recipes.views_count + recipes.likes_count * 3', 'recipes.created_at');
+            $postScore = EngagementRanking::decayedScoreSql(self::postScore(), 'posts.created_at');
+            $eventScore = EngagementRanking::decayedScoreSql('events.going_count * 3 + events.interested_count', 'events.created_at');
+            $reelScore = EngagementRanking::decayedScoreSql('reels.views_count + reels.likes_count * 3 + reels.comments_count * 5', 'reels.created_at');
+            $questionScore = EngagementRanking::decayedScoreSql('questions.views_count + questions.answers_count * 5', 'questions.created_at');
+            $recipeScore = EngagementRanking::decayedScoreSql('recipes.views_count + recipes.likes_count * 3', 'recipes.created_at');
 
             $scores = DB::table('post_tag')->select('tag_id', DB::raw("{$postScore} as score"))
                 ->join('posts', 'posts.id', '=', 'post_tag.post_id')->where('posts.created_at', '>=', $since)
@@ -107,7 +112,7 @@ class TrendingController extends Controller
                 ->orderByDesc('score')
                 ->limit($limit)
                 ->get()
-                ->map(fn($t) => (object)['id' => $t->id, 'slug' => $t->slug, 'name' => $t->name_en ?: '#' . $t->slug, 'count' => round($t->score, 2)]);
+                ->map(fn ($t) => (object) ['id' => $t->id, 'slug' => $t->slug, 'name' => $t->name_en ?: '#'.$t->slug, 'count' => round($t->score, 2)]);
         });
     }
 }
