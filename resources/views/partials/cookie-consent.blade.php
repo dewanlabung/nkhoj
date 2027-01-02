@@ -1,4 +1,4 @@
-{{-- Cookie consent banner (App\Support\CookieConsent). Analytics and ads load only after "Accept all". --}}
+{{-- Cookie consent banner (App\Support\CookieConsent). Analytics, AdSense and Admin > Ads zones load only after "Accept all". --}}
 <style>#cookie-consent{left:.75rem;right:.75rem}@media (min-width:640px){#cookie-consent{left:auto;right:1rem;bottom:1rem;max-width:28rem}}</style>
 <div id="cookie-consent" hidden role="dialog" aria-live="polite" aria-labelledby="cookie-consent-title"
      class="fixed bottom-3 z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg p-4">
@@ -42,6 +42,17 @@
         if (adsenseId) {
             load('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(adsenseId), { crossorigin: 'anonymous' });
         }
+        // Ad zones from Admin > Ads wait in templates; scripts copied from a template don't run, so remake them.
+        document.querySelectorAll('template[data-consent-ad]').forEach(function (tpl) {
+            var frag = tpl.content.cloneNode(true);
+            frag.querySelectorAll('script').forEach(function (old) {
+                var s = document.createElement('script');
+                for (var i = 0; i < old.attributes.length; i++) s.setAttribute(old.attributes[i].name, old.attributes[i].value);
+                s.text = old.text;
+                old.replaceWith(s);
+            });
+            tpl.replaceWith(frag);
+        });
     }
 
     var choice = read();

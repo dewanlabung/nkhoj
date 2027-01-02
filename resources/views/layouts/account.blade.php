@@ -290,5 +290,9 @@ $__navTitle = match(true) {
 </div>
 
 @auth @include('partials.push-signout') @endauth
+@php $__consent = \App\Support\CookieConsent::forLocale(app()->getLocale()); @endphp
+@if($__consent)
+@include('partials.cookie-consent', ['consent' => $__consent, 'gaId' => null, 'adsenseId' => null])
+@endif
 </body>
 </html>

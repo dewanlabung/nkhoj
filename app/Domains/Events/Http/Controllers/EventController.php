@@ -87,6 +87,7 @@ class EventController extends Controller
 
     public function create(Request $request)
     {
+        \App\Support\PostFormats::require('event');
         $categories = EventCategory::active()->get();
         $customFields = CustomField::activeFor('event')->where('show_in_registration', true)->values();
         $topics = Topic::roots()->enabled()->orderBy('sort_order')->with(['children' => fn ($q) => $q->enabled()->orderBy('sort_order')])->get()
@@ -120,6 +121,7 @@ class EventController extends Controller
 
     public function store(Request $request)
     {
+        \App\Support\PostFormats::require('event');
         $data = $request->validate([
             'title'            => 'required|string|max:200',
             'description'      => 'nullable|string|max:5000',

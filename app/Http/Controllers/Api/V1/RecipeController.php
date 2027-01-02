@@ -72,6 +72,7 @@ class RecipeController extends ContentController
 
     public function store(Request $request)
     {
+        \App\Support\PostFormats::require('recipe');
         $data = $this->check($request, true);
         $data['servings'] ??= 2;
 
