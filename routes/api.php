@@ -152,6 +152,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         // Social graph
         Route::post('/users/{id}/follow',[AccountApiController::class, 'follow']);
+        Route::post('/users/{id}/block', [AccountApiController::class, 'block'])->whereNumber('id');
+        Route::post('/users/{id}/unblock', [AccountApiController::class, 'unblock'])->whereNumber('id');
+        Route::get('/me/blocked-users', [AccountApiController::class, 'blockedUsers'])->withoutMiddleware($writer);
 
         // Comments System
         Route::apiResource('comments', \App\Core\Http\Controllers\CommentController::class);

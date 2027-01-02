@@ -167,6 +167,9 @@ Route::post('/follow/{id}', [\App\Http\Controllers\ProfileController::class, 'fo
 Route::get('/account/follow-requests', [\App\Http\Controllers\ProfileController::class, 'followRequests'])->middleware('auth');
 Route::post('/account/follow-requests/{id}/approve', [\App\Http\Controllers\ProfileController::class, 'approveFollowRequest'])->middleware('auth');
 Route::post('/account/follow-requests/{id}/decline', [\App\Http\Controllers\ProfileController::class, 'declineFollowRequest'])->middleware('auth');
+Route::post('/users/{id}/block', [\App\Http\Controllers\ProfileController::class, 'block'])->middleware('auth', 'throttle:30,1');
+Route::post('/users/{id}/unblock', [\App\Http\Controllers\ProfileController::class, 'unblock'])->middleware('auth', 'throttle:30,1');
+Route::get('/account/blocked-users', [\App\Http\Controllers\ProfileController::class, 'blockedUsers'])->middleware('auth');
 
 // Reactions (works guest + auth)
 Route::post('/react/{postId}', [\App\Http\Controllers\ReactionController::class, 'store'])->middleware('throttle:30,1');

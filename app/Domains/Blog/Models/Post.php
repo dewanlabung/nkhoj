@@ -157,12 +157,28 @@ class Post extends Model
             // Samaj — same rule as Event::scopeVisibleTo and Question::scopeVisibleTo;
             // the audience check above is independent of, not a substitute for, this.
             $q->whereNull('samaj_id')->orWhereHas('samaj', fn ($s) => $s->visibleTo($viewer));
+        })->when($viewerId, function ($q) use ($viewerId) {
+            // A block between the viewer and the author hides the post either way —
+            // see User::hasBlockRelationshipWith, the single place this rule lives.
+            $q->whereNotExists(function ($sub) use ($viewerId) {
+                $sub->selectRaw(1)->from('blocks')
+                    ->where(function ($w) use ($viewerId) {
+                        $w->where('blocker_id', $viewerId)->whereColumn('blocked_id', 'posts.author_id');
+                    })
+                    ->orWhere(function ($w) use ($viewerId) {
+                        $w->whereColumn('blocker_id', 'posts.author_id')->where('blocked_id', $viewerId);
+                    });
+            });
         });
     }
 
     /** Single-row check for a show()-style controller action; use scopeVisibleTo for lists. */
     public function isVisibleTo(?\App\Models\UserEngagement\User $viewer): bool
     {
+        if ($viewer && $viewer->hasBlockRelationshipWith($this->author_id)) {
+            return false;
+        }
+
         if (!\App\Core\Services\AudienceVisibility::canView($this->audience, $this->author_id, $viewer)) {
             return false;
         }

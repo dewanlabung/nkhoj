@@ -13,6 +13,11 @@ class FollowService
     public function toggle(User $actor, int $targetId): string
     {
         $target  = User::findOrFail($targetId);
+
+        if ($actor->hasBlockRelationshipWith($targetId)) {
+            return 'blocked';
+        }
+
         $pivot   = DB::table('followers')->where('follower_id', $actor->id)->where('following_id', $targetId)->first();
 
         if ($pivot) {
