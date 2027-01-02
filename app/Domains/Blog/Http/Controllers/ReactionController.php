@@ -15,6 +15,7 @@ class ReactionController extends Controller
     {
         abort_unless(\App\Services\SiteOption::on('emoji_reactions'), 403, 'Reactions are turned off.');
         $post = Post::published()->findOrFail($postId);
+        abort_unless($post->isVisibleTo(auth()->user()), 404);
         $keys = ReactionType::activeKeys();
         $emoji = in_array($request->emoji, $keys, true) ? $request->emoji : ($keys[0] ?? 'heart');
 
