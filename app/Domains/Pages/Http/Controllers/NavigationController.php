@@ -37,24 +37,28 @@ class NavigationController extends Controller
         $tags       = Tag::orderBy('name_en')->get();
 
         $settings  = self::loadSettings();
-        // Opening this page stores the menus once; front-end reads never write the file.
-        if (!isset(app(SiteSettingsService::class)->get()['menus'])) {
+        // Opening this page stores the menus once — including seeding any newly-added position
+        // (e.g. profile-drawer) that existed only in memory until now; front-end reads never write the file.
+        $onDiskMenus = app(SiteSettingsService::class)->get()['menus'] ?? null;
+        if ($onDiskMenus === null || !in_array('profile-drawer', array_column($onDiskMenus, 'position'))) {
             self::saveAndBust($settings);
         }
-        $mobileMenus = self::menusFor($settings, 'mobile-bottom-bar');
-        $appMenus    = self::menusFor($settings, 'app-menu-grid');
+        $mobileMenus  = self::menusFor($settings, 'mobile-bottom-bar');
+        $appMenus     = self::menusFor($settings, 'app-menu-grid');
+        $profileMenus = self::menusFor($settings, 'profile-drawer');
         $mobileNavIcons = array_keys(self::$mobileNavIcons);
         $mobileNavIconPaths = self::$mobileNavIcons;
         $appMenuIcons = self::$appMenuIcons;
         $appMenuGradients = self::$appMenuGradients;
+        $profileMenuIcons = self::$profileMenuIcons;
 
         // One flat, BeMusic-style list of every menu regardless of position — each knows
         // its own position, so the view can pick the right item editor (slots vs. tiles)
         // and mark it "Active" when it's the first (= active) menu for that position.
         $allMenus = $settings['menus'] ?? [];
-        $activeMenuIds = [$mobileMenus[0]['id'] ?? null, $appMenus[0]['id'] ?? null];
+        $activeMenuIds = [$mobileMenus[0]['id'] ?? null, $appMenus[0]['id'] ?? null, $profileMenus[0]['id'] ?? null];
 
-        return view('admin.navigation.index', compact('items', 'categories', 'pages', 'tags', 'lang', 'settings', 'mobileNavIcons', 'mobileNavIconPaths', 'appMenuIcons', 'appMenuGradients', 'allMenus', 'activeMenuIds'));
+        return view('admin.navigation.index', compact('items', 'categories', 'pages', 'tags', 'lang', 'settings', 'mobileNavIcons', 'mobileNavIconPaths', 'appMenuIcons', 'appMenuGradients', 'profileMenuIcons', 'allMenus', 'activeMenuIds'));
     }
 
     public function store(Request $request)
@@ -345,6 +349,66 @@ class NavigationController extends Controller
         return back()->with('success', 'App menu saved.')->withFragment('menus');
     }
 
+    // ── Profile Drawer (mobile "Me" pull-up menu's configurable middle section) ──
+    // The profile card (avatar + name, top) and Sign Out (bottom) stay pinned in the
+    // Blade view — they depend on the logged-in user and a CSRF logout form, so they
+    // don't fit a generic label/url/icon list. Only the items between them are this.
+
+    public static array $profileMenuIcons = [
+        'hashtag'  => 'M9 4L7 20M17 4l-2 16M5 9h15M4 15h15',
+        'badge'    => 'M12 3a6 6 0 110 12 6 6 0 010-12zM9 14l-2 7 5-3 5 3-2-7',
+        'wallet'   => 'M3 7a2 2 0 012-2h11a2 2 0 012 2v1h1a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm14 4a1.5 1.5 0 100 3 1.5 1.5 0 000-3z',
+        'settings' => 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065zM15 12a3 3 0 11-6 0 3 3 0 016 0z',
+        'star'     => 'M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z',
+        'support'  => 'M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z',
+        'grid'     => 'M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z',
+        'admin'    => 'M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18',
+    ];
+
+    public static array $defaultProfileMenu = [
+        ['icon' => 'hashtag',  'label' => 'Hashtags',   'url' => '/hashtags', 'is_active' => true, 'admin_only' => false],
+        ['icon' => 'badge',    'label' => 'Badges',     'url' => '/badges',   'is_active' => true, 'admin_only' => false],
+        ['icon' => 'wallet',   'label' => 'My wallet',  'url' => '/wallet',   'is_active' => true, 'admin_only' => false],
+        ['icon' => 'settings', 'label' => 'My Account', 'url' => '/account',  'is_active' => true, 'admin_only' => false],
+    ];
+
+    /** Active (and, for a guest/non-admin caller, non-admin-only) items for the mobile "Me" drawer's middle section. */
+    public static function profileMenuItems(bool $isAdmin): array
+    {
+        $all = Cache::remember('profile_menu_items', 600, fn () =>
+            self::activeMenu(self::loadSettings(), 'profile-drawer')['items'] ?? self::$defaultProfileMenu
+        );
+
+        return array_values(array_filter($all, fn ($item) =>
+            ($item['is_active'] ?? true) && (!($item['admin_only'] ?? false) || $isAdmin)
+        ));
+    }
+
+    public function updateProfileMenu(Request $request)
+    {
+        $this->requireAdmin();
+        $data = $request->validate([
+            'items'               => 'required|array|min:1|max:12',
+            'items.*.icon'        => 'required|string|in:' . implode(',', array_keys(self::$profileMenuIcons)),
+            'items.*.label'       => 'required|string|max:40',
+            'items.*.url'         => 'required|string|max:255',
+            'items.*.is_active'   => 'nullable|boolean',
+            'items.*.admin_only'  => 'nullable|boolean',
+        ]);
+
+        $items = array_map(fn ($item) => [
+            'icon'       => $item['icon'],
+            'label'      => $item['label'],
+            'url'        => $item['url'],
+            'is_active'  => (bool) ($item['is_active'] ?? false),
+            'admin_only' => (bool) ($item['admin_only'] ?? false),
+        ], $data['items']);
+
+        $this->writeMenuItems('profile-drawer', $items, $request->input('menu_id'));
+
+        return back()->with('success', 'Profile menu saved.')->withFragment('menus');
+    }
+
     // ── Menus: multiple named menus per position (borrowed from BeMusic's ──
     // ── admin "Menus" manager) — each position still has its own item     ──
     // ── shape and validation (mobile nav's forced 5-slot/center rule,     ──
@@ -356,6 +420,7 @@ class NavigationController extends Controller
     public static array $positions = [
         'app-menu-grid'     => 'App Menu (hamburger grid + desktop sidebar)',
         'mobile-bottom-bar' => 'Mobile Bottom Nav',
+        'profile-drawer'    => 'Profile Drawer (mobile "Me" menu)',
     ];
 
     public function storeMenu(Request $request)
@@ -373,7 +438,11 @@ class NavigationController extends Controller
             'name'     => $data['name'],
             'position' => $data['position'],
             // Start from a copy of whatever is live there now, so the admin edits a duplicate instead of an empty menu.
-            'items'    => $current['items'] ?? ($data['position'] === 'mobile-bottom-bar' ? self::$defaultMobileNav : self::$defaultAppMenu),
+            'items'    => $current['items'] ?? match ($data['position']) {
+                'mobile-bottom-bar' => self::$defaultMobileNav,
+                'profile-drawer'    => self::$defaultProfileMenu,
+                default             => self::$defaultAppMenu,
+            },
         ];
         self::saveAndBust($settings);
 
@@ -496,6 +565,13 @@ class NavigationController extends Controller
             unset($settings['app_menu'], $settings['mobile_nav']);
         }
 
+        // Ensure every known position has at least one menu in memory, even before it's
+        // ever been persisted — e.g. profile-drawer, added after mobile-bottom-bar/app-menu-grid
+        // already existed on deployed sites.
+        if (!self::menusFor($settings, 'profile-drawer')) {
+            $settings['menus'][] = ['id' => 'profile-drawer-1', 'name' => 'Profile Drawer', 'position' => 'profile-drawer', 'items' => self::$defaultProfileMenu];
+        }
+
         return $settings;
     }
 
@@ -504,6 +580,7 @@ class NavigationController extends Controller
         app(SiteSettingsService::class)->save($settings);
         Cache::forget('app_menu_items');
         Cache::forget('mobile_nav_items');
+        Cache::forget('profile_menu_items');
     }
 
     private function getSettings(): array
