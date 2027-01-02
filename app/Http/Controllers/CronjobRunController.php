@@ -79,6 +79,8 @@ class CronjobRunController extends Controller
         $this->task(fn () => Artisan::call('visa:watch'));
         $this->task(fn () => PurgeDeletedAccounts::dispatchSync());
         $this->task(fn () => Artisan::call('site-health:scan', ['--source' => 'cron']));
+        // Opens a tested pull request with safe updates at most once a week, only when switched on.
+        $this->task(fn () => Artisan::call('site-health:auto-patch'));
     }
 
     private function runEveryTimeTasks(CronjobService $cron, ?string $lastRun): void

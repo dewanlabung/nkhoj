@@ -879,6 +879,9 @@ class SettingsController extends BaseAdminController
         $log     = [];
         $success = true;
 
+        $guard    = app(\App\Services\Deploy\DeployGuard::class);
+        $snapshot = $guard->before();
+
         $composerBin = trim(shell_exec('which composer 2>/dev/null') ?: 'composer');
         $commands = [
             'git fetch origin master',
@@ -907,7 +910,12 @@ class SettingsController extends BaseAdminController
             }
         }
 
-        return response()->json(['success' => $success, 'log' => $log]);
+        // Health check in a fresh process with the new code; rolls back to the snapshot's commit if it fails.
+        $check = $guard->after($snapshot, noDev: true);
+        $log = [...$log, ...$check['log']];
+        $success = $success && $check['ok'];
+
+        return response()->json(['success' => $success, 'log' => $log, 'health' => $check['message'], 'rolled_back' => $check['rolled_back']]);
     }
 
     public function webhookDeploy(Request $request)
@@ -923,6 +931,9 @@ class SettingsController extends BaseAdminController
             || ($signature !== '' && hash_equals('sha256=' . hash_hmac('sha256', $request->getContent(), $secret), $signature));
 
         if (!$authorized) return response('Unauthorized', 401);
+
+        $guard    = app(\App\Services\Deploy\DeployGuard::class);
+        $snapshot = $guard->before();
 
         $composerBin = trim(shell_exec('which composer 2>/dev/null') ?: 'composer');
         $commands = [
@@ -953,6 +964,12 @@ class SettingsController extends BaseAdminController
                 logger()->error('Deploy step failed', ['cmd' => $cmd, 'output' => implode("\n", $output)]);
                 $failed[] = $step + 1;
             }
+        }
+
+        // Health check in a fresh process with the new code; rolls back to the snapshot's commit if it fails.
+        $check = $guard->after($snapshot);
+        if (!$check['ok']) {
+            return response(($failed ? 'Deploy step(s) failed: ' . implode(', ', $failed) . '. ' : '') . $check['message'], 500);
         }
 
         return $failed

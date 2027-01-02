@@ -565,6 +565,10 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/site-health',               [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'index']);
     Route::post('/site-health/run',          [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'run']);
     Route::post('/site-health/optimize-table', [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'optimizeTable']);
+    Route::post('/site-health/fix',          [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'fix']);
+    Route::post('/site-health/fix-all-safe', [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'fixAllSafe']);
+    Route::post('/site-health/upgrade',      [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'upgrade']);
+    Route::post('/site-health/github',       [\App\Domains\Admin\Http\Controllers\SiteHealthController::class, 'saveGithub']);
 
     // Logs
     Route::get('/logs',                      [AdminLogs::class, 'index']);
