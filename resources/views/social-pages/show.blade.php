@@ -964,13 +964,16 @@
                             {{ $userReview ? 'Update Review' : 'Submit Review' }}
                         </button>
                         @if($userReview)
-                        <form method="POST" action="/pages/{{ $page->slug }}/reviews">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 font-semibold rounded-xl text-sm transition">Delete</button>
-                        </form>
+                        <button type="submit" form="delete-review-form" class="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 font-semibold rounded-xl text-sm transition">Delete</button>
                         @endif
                     </div>
                 </form>
+                @if($userReview)
+                {{-- Kept outside the review form: a nested form is dropped by the browser and its DELETE would be sent with "Update Review". --}}
+                <form id="delete-review-form" method="POST" action="/pages/{{ $page->slug }}/reviews" class="hidden">
+                    @csrf @method('DELETE')
+                </form>
+                @endif
             </div>
             @endif
             @endauth
